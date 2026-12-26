@@ -40,16 +40,18 @@ export function Term({ word, children }: { word: Word; children?: string }) {
 
 export function Lexicon() {
   return (
-    <section className="lexicon">
-      <h2>Les mots à connaître</h2>
-      {(Object.keys(LEXICON) as Word[])
-        .sort((a, b) => a.localeCompare(b, "fr"))
-        .map((w) => (
-          <details key={w}>
-            <summary>{w}</summary>
-            <p>{LEXICON[w]}</p>
-          </details>
-        ))}
-    </section>
+    <details className="lexicon">
+      <summary>Les mots à connaître</summary>
+      <dl>
+        {(Object.keys(LEXICON) as Word[])
+          .sort((a, b) => a.localeCompare(b, "fr"))
+          .map((w) => (
+            <div key={w}>
+              <dt>{w}</dt>
+              <dd>{LEXICON[w]}</dd>
+            </div>
+          ))}
+      </dl>
+    </details>
   );
 }

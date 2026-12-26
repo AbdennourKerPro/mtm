@@ -68,37 +68,39 @@ const PLATFORMS: Platform[] = [
 export function Platforms() {
   const sorted = PLATFORMS.toSorted((a, b) => (a.monthly ?? 1e9) - (b.monthly ?? 1e9));
   return (
-    <section className="platforms">
-      <h2>Où ouvrir ton PEA</h2>
-      <p>
-        Coût de douze achats de 500 €, un par mois, dans un <Term word="PEA" />. Les frais internes de l’<Term word="ETF" /> s’ajoutent partout.
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Plateforme</th>
-            <th scope="col">Frais sur un an</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((p) => (
-            <tr key={p.name}>
-              <th scope="row">
-                {p.name}
-                <small>{p.how}</small>
-                <small>
-                  <a href={p.source.url} target="_blank" rel="noreferrer">
-                    {p.source.label}
-                  </a>
-                  {p.official ? ", site officiel" : ", comparateur"} ({p.date})
-                </small>
-              </th>
-              <td data-label="Frais sur un an">{p.monthly === null ? "Pas de PEA" : money(new Decimal(p.monthly).times(12))}</td>
+    <details className="platforms">
+      <summary>Comparer les plateformes</summary>
+      <div>
+        <p>
+          Coût de douze achats de 500 €, un par mois, dans un <Term word="PEA" />. Les frais internes de l’<Term word="ETF" /> s’ajoutent partout.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Plateforme</th>
+              <th scope="col">Frais sur un an</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="hint">Les comparateurs touchent souvent une commission. Relis la grille tarifaire officielle avant d’ouvrir un compte.</p>
-    </section>
+          </thead>
+          <tbody>
+            {sorted.map((p) => (
+              <tr key={p.name}>
+                <th scope="row">
+                  {p.name}
+                  <small>{p.how}</small>
+                  <small>
+                    <a href={p.source.url} target="_blank" rel="noreferrer">
+                      {p.source.label}
+                    </a>
+                    {p.official ? ", site officiel" : ", comparateur"} ({p.date})
+                  </small>
+                </th>
+                <td data-label="Frais sur un an">{p.monthly === null ? "Pas de PEA" : money(new Decimal(p.monthly).times(12))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="hint">Les comparateurs touchent souvent une commission. Relis la grille tarifaire officielle avant d’ouvrir un compte.</p>
+      </div>
+    </details>
   );
 }
