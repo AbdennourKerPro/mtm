@@ -1,6 +1,8 @@
 import {
   type Account,
   type LedgerEvent,
+  type Profile,
+  parseEvent,
   PUSH_LIMIT,
   type SettingsDocument,
   type StoredEvent,
@@ -24,14 +26,18 @@ export type SyncStatus = "en cours" | "à jour" | "expiré" | "hors connexion" |
 export interface Snapshot {
   ready: boolean;
   events: LocalEvent[];
+  /** Comptes suivis. */
   accounts: Account[];
+  /** Tous les comptes, y compris ceux qui ne sont plus suivis. */
+  allAccounts: Account[];
+  profile: Profile | null;
   pending: number;
   sync: SyncStatus;
   /** Dernière synchronisation réussie, en millisecondes. */
   syncedAt: number | null;
 }
 
-let snapshot: Snapshot = { ready: false, events: [], accounts: [], pending: 0, sync: "en cours", syncedAt: null };
+let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, pending: 0, sync: "en cours", syncedAt: null };
 const listeners = new Set<() => void>();
 const publish = (change: Partial<Snapshot>) => {
   snapshot = { ...snapshot, ...change };
@@ -65,13 +71,16 @@ async function reload() {
     db.getAll("documents"),
     db.get("meta", "syncedAt"),
   ]);
+  const allAccounts = documents
+    .filter((d) => d.key.startsWith("account:"))
+    .map((d) => d.body as Account)
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
   publish({
     ready: true,
     events,
-    accounts: documents
-      .filter((d) => d.key.startsWith("account:"))
-      .map((d) => d.body as Account)
-      .sort((a, b) => a.name.localeCompare(b.name, "fr")),
+    accounts: allAccounts.filter((a) => !a.hidden),
+    allAccounts,
+    profile: (documents.find((d) => d.key === "profile")?.body as Profile | undefined) ?? null,
     pending: events.filter((e) => e.seq === undefined).length + documents.filter((d) => d.pending).length,
     syncedAt: typeof syncedAt === "number" ? syncedAt : null,
   });
@@ -105,15 +114,27 @@ export async function addEvents(events: LedgerEvent[]) {
   return added;
 }
 
-export async function saveAccount(account: Account) {
-  await (await database).put("documents", {
-    key: `account:${account.id}`,
-    updatedAt: new Date().toISOString(),
-    body: account,
-    pending: true,
-  });
+async function saveDocument(key: string, body: unknown) {
+  await (await database).put("documents", { key, updatedAt: new Date().toISOString(), body, pending: true });
   await changed();
   void synchronize();
+}
+export const saveAccount = (account: Account) => saveDocument(`account:${account.id}`, account);
+export const saveProfile = (profile: Profile) => saveDocument("profile", profile);
+
+/** Le solde constaté remplace le précédent. */
+export async function addBalance(accountId: string, amount: string) {
+  const now = new Date();
+  await addEvents([
+    parseEvent({
+      id: crypto.randomUUID(),
+      type: "balance",
+      date: now.toLocaleDateString("sv-SE"),
+      recordedAt: now.toISOString(),
+      deviceId: await deviceId(),
+      payload: { accountId, currency: "EUR", rate: "1", amount },
+    }),
+  ]);
 }
 
 async function exchange(request: SyncRequest): Promise<SyncResponse | Exclude<SyncStatus, "à jour" | "en cours">> {

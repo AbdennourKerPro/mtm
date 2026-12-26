@@ -39,20 +39,21 @@ interface EventRow {
   payload: string;
 }
 
+/** Un événement déjà connu est ignoré : renvoyer un lot est sans effet. */
+export const insertEvents = (db: D1Database, events: LedgerEvent[]) =>
+  db
+    .prepare(
+      `INSERT INTO events (id, type, occurred_on, recorded_at, device_id, payload)
+       SELECT value ->> 'id', value ->> 'type', value ->> 'date', value ->> 'recordedAt', value ->> 'deviceId', value -> 'payload'
+       FROM json_each(?1) WHERE true ORDER BY key
+       ON CONFLICT (id) DO NOTHING`,
+    )
+    .bind(JSON.stringify(events));
+
 /** Une requête SQL par nature d'écriture, quel que soit le nombre de lignes : l'offre gratuite les compte. */
 export async function sync(db: D1Database, request: SyncRequest, now: Date): Promise<SyncResponse> {
   const writes: D1PreparedStatement[] = [];
-  if (request.events.length > 0)
-    writes.push(
-      db
-        .prepare(
-          `INSERT INTO events (id, type, occurred_on, recorded_at, device_id, payload)
-           SELECT value ->> 'id', value ->> 'type', value ->> 'date', value ->> 'recordedAt', value ->> 'deviceId', value -> 'payload'
-           FROM json_each(?1) WHERE true ORDER BY key
-           ON CONFLICT (id) DO NOTHING`,
-        )
-        .bind(JSON.stringify(request.events)),
-    );
+  if (request.events.length > 0) writes.push(insertEvents(db, request.events));
   if (request.documents.length > 0) {
     // Une horloge en avance ne doit pas bloquer les écritures suivantes : on ramène au présent.
     const limit = now.toISOString();

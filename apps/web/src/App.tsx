@@ -1,13 +1,16 @@
 import { computePortfolio, type Pocket as PocketId, sumTotals } from "@mtm/core";
 import { type ReactNode, useEffect, useMemo } from "react";
+import { useBanks } from "./useBanks.ts";
 import { money } from "./format.ts";
 import { useInstall } from "./install.ts";
 import { Journal } from "./Journal.tsx";
+import { Plan, stepTitle } from "./Plan.tsx";
 import { Pocket } from "./Pocket.tsx";
 import { Portfolio } from "./Portfolio.tsx";
 import { follow, usePath } from "./router.ts";
 import { type SessionState, useSession } from "./session.ts";
 import { type Snapshot, synchronize, useStore } from "./store.ts";
+import { usePlan } from "./usePlan.ts";
 
 const icons: Record<string, ReactNode> = {
   "/": <path d="M4 18h16M7 18a5 5 0 0 1 10 0M12 6v3M4.5 10.5l2 1.6M19.5 10.5l-2 1.6" />,
@@ -25,14 +28,9 @@ const screens = [
     path: "/indicateurs",
     name: "Indicateurs",
     empty: "Rien à mesurer pour l’instant",
-    next: "Performance, risque et répartition s’afficheront dès que les cours des titres seront branchés, à la prochaine étape.",
+    next: "Performance, risque et répartition s’afficheront quand tu auras un premier placement et que les cours des titres seront branchés.",
   },
-  {
-    path: "/plan",
-    name: "Plan",
-    empty: "Ton plan reste à définir",
-    next: "Tu y fixeras ton profil, ta répartition cible, tes versements programmés et le plafond de la poche court terme.",
-  },
+  { path: "/plan", name: "Plan" },
   { path: "/journal", name: "Journal" },
   {
     path: "/assistant",
@@ -46,6 +44,7 @@ export function App() {
   const path = usePath();
   const store = useStore();
   const state = useSession(store.sync);
+  const banks = useBanks(store.sync);
   const screen = screens.find((s) => s.path === path) ?? screens[0];
 
   useEffect(() => {
@@ -82,7 +81,9 @@ export function App() {
         ) : !store.ready ? null : screen.path === "/journal" ? (
           <Journal store={store} />
         ) : screen.path === "/portefeuille" ? (
-          <Portfolio store={store} />
+          <Portfolio store={store} banks={banks} />
+        ) : screen.path === "/plan" ? (
+          <Plan store={store} />
         ) : (
           <Today state={state} store={store} />
         )}
@@ -123,17 +124,25 @@ function SyncNotice({ store }: { store: Snapshot }) {
 
 function Today({ state, store }: { state: SessionState; store: Snapshot }) {
   const portfolio = useMemo(() => computePortfolio(store.events), [store.events]);
+  const view = usePlan(store);
+  const next = view?.plan.steps.find((s) => s.state === "maintenant");
   const summary = (pocket: PocketId) => {
     const totals = store.accounts.flatMap((a) => (a.pocket === pocket ? (portfolio.accounts.get(a.id) ?? []) : []));
-    if (totals.length === 0) return "Aucune opération";
+    if (totals.length === 0) return pocket === "reserve" ? "Ajoute tes livrets et comptes dans le portefeuille" : "Rien de placé pour l’instant";
     const { cost, cash } = sumTotals(totals);
+    if (pocket === "reserve") return `${money(cash)} disponibles`;
     return `${money(cost)} investis, ${money(cash)} de liquidités`;
   };
   return (
     <>
+      <a className="next" href="/plan" onClick={follow}>
+        <span>{next ? "Ta prochaine étape" : view ? "Ton plan" : "Pour commencer"}</span>
+        <strong>{next ? stepTitle(view!, next.id) : view ? "Continue tes versements chaque mois" : "Décris ta situation, MTM te propose un plan"}</strong>
+      </a>
       <div className="pockets">
-        <Pocket horizon="court" name="Court terme" purpose="Des gains rapides, avec un risque plafonné." state={summary("court")} />
+        <Pocket horizon="reserve" name="Réserve" purpose="L’argent disponible à tout moment, sans risque." state={summary("reserve")} />
         <Pocket horizon="long" name="Long terme" purpose="Un patrimoine qui se construit par versements réguliers." state={summary("long")} />
+        <Pocket horizon="court" name="Court terme" purpose="Des gains rapides mais incertains, avec un risque plafonné." state={summary("court")} />
       </div>
       <Device state={state} store={store} />
     </>

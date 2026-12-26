@@ -1,10 +1,11 @@
-import { InvalidEvent, type Session } from "@mtm/core";
+import { type BankStatus, InvalidEvent, type Session } from "@mtm/core";
 import { Hono } from "hono";
 import type { JWTVerifyGetKey } from "jose";
 import { authenticate, type Identity } from "./access.ts";
+import { bankClient, BankError, type BankSecrets, complete, connect, disconnect, listBanks, listConnections, refresh } from "./bank.ts";
 import { parseSyncRequest, sync } from "./sync.ts";
 
-export interface Env {
+export interface Env extends BankSecrets {
   DB: D1Database;
   ACCESS_TEAM_DOMAIN: string;
   ACCESS_AUD: string;
@@ -12,7 +13,7 @@ export interface Env {
   DEV_EMAIL?: string;
 }
 
-export function createApp(keys?: JWTVerifyGetKey) {
+export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
   const app = new Hono<{ Bindings: Env; Variables: { identity: Identity } }>();
 
   app.use("/api/*", async (c, next) => {
@@ -26,6 +27,8 @@ export function createApp(keys?: JWTVerifyGetKey) {
             keys,
           );
     if (!identity) return c.json({ error: "Connexion requise" }, 401);
+    // Une page étrangère ne peut pas écrire : le navigateur annonce toujours l'origine d'un POST.
+    if (c.req.method !== "GET" && c.req.header("origin") !== new URL(c.req.url).origin) return c.json({ error: "Origine refusée" }, 403);
     c.set("identity", identity);
     await next();
     c.header("Cache-Control", "no-store");
@@ -43,8 +46,6 @@ export function createApp(keys?: JWTVerifyGetKey) {
   });
 
   app.post("/api/sync", async (c) => {
-    // Une page étrangère ne peut pas écrire : le navigateur annonce toujours l'origine d'un POST.
-    if (c.req.header("origin") !== new URL(c.req.url).origin) return c.json({ error: "Origine refusée" }, 403);
     try {
       const request = parseSyncRequest(await c.req.json().catch(() => null));
       return c.json(await sync(c.env.DB, request, new Date()));
@@ -52,6 +53,77 @@ export function createApp(keys?: JWTVerifyGetKey) {
       if (error instanceof InvalidEvent) return c.json({ error: error.message }, 400);
       console.error("Synchronisation impossible", error);
       return c.json({ error: "Synchronisation impossible" }, 500);
+    }
+  });
+
+  const callback = (url: string) => new URL("/api/bank/callback", url).href;
+  const status = async (env: Env, url: string): Promise<BankStatus> => ({
+    configured: Boolean(env.ENABLE_BANKING_APP_ID && env.ENABLE_BANKING_KEY),
+    callback: callback(url),
+    connections: await listConnections(env.DB),
+  });
+  const bankFailure = (error: unknown) => {
+    console.error("Connexion bancaire", error);
+    // 401 et 403 viennent presque toujours d'un identifiant ou d'une clé mal copiés.
+    const refused = error instanceof BankError && (error.status === 401 || error.status === 403);
+    return refused ? "Enable Banking refuse l’identifiant ou la clé de MTM." : "Enable Banking ne répond pas comme prévu.";
+  };
+
+  app.get("/api/bank", async (c) => c.json(await status(c.env, c.req.url)));
+
+  app.get("/api/bank/choices", async (c) => {
+    try {
+      const call = bankClient(c.env, request);
+      return call ? c.json(await listBanks(call)) : c.json({ error: "Connexion bancaire non configurée" }, 409);
+    } catch (error) {
+      return c.json({ error: bankFailure(error) }, 502);
+    }
+  });
+
+  app.post("/api/bank/connect", async (c) => {
+    try {
+      const call = bankClient(c.env, request);
+      if (!call) return c.json({ error: "Connexion bancaire non configurée" }, 409);
+      const { bank } = await c.req.json<{ bank?: unknown }>();
+      return c.json({ url: await connect(c.env.DB, call, String(bank), callback(c.req.url), new Date()) });
+    } catch (error) {
+      return c.json({ error: bankFailure(error) }, 502);
+    }
+  });
+
+  app.get("/api/bank/callback", async (c) => {
+    const { state, code } = c.req.query();
+    if (!state || !code) return c.redirect("/portefeuille?banque=refus");
+    try {
+      const call = bankClient(c.env, request);
+      if (!call) return c.redirect("/portefeuille?banque=erreur");
+      await complete(c.env.DB, call, state, code, new Date());
+      return c.redirect("/portefeuille?banque=ok");
+    } catch (error) {
+      bankFailure(error);
+      return c.redirect("/portefeuille?banque=erreur");
+    }
+  });
+
+  app.post("/api/bank/refresh", async (c) => {
+    try {
+      const call = bankClient(c.env, request);
+      if (call) await refresh(c.env.DB, call, c.req.raw.headers, new Date());
+      return c.json(await status(c.env, c.req.url));
+    } catch (error) {
+      return c.json({ error: bankFailure(error) }, 502);
+    }
+  });
+
+  app.post("/api/bank/disconnect", async (c) => {
+    try {
+      const call = bankClient(c.env, request);
+      if (!call) return c.json({ error: "Connexion bancaire non configurée" }, 409);
+      const { id } = await c.req.json<{ id?: unknown }>();
+      await disconnect(c.env.DB, call, String(id));
+      return c.json(await status(c.env, c.req.url));
+    } catch (error) {
+      return c.json({ error: bankFailure(error) }, 502);
     }
   });
 

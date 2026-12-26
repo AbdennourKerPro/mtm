@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js";
 
-export const OPERATIONS = ["deposit", "withdrawal", "buy", "sell", "dividend", "fee", "tax", "split"] as const;
+export const OPERATIONS = ["deposit", "withdrawal", "buy", "sell", "dividend", "fee", "tax", "split", "balance"] as const;
 export type OperationType = (typeof OPERATIONS)[number];
 
 export interface Asset {
@@ -34,6 +34,12 @@ export interface SplitPayload {
   ratio: string;
   note?: string;
 }
+/** Solde constaté à une date, sur un livret ou un compte courant dont on ne suit pas chaque mouvement. */
+export interface BalancePayload extends Common {
+  /** Négatif pour un découvert. */
+  amount: string;
+  asset?: undefined;
+}
 export interface VoidPayload {
   targetId: string;
 }
@@ -53,6 +59,7 @@ export type LedgerEvent = Base &
     | { type: "buy"; payload: TradePayload }
     | { type: "sell"; payload: TradePayload }
     | { type: "split"; payload: SplitPayload }
+    | { type: "balance"; payload: BalancePayload }
     | { type: "void"; payload: VoidPayload }
   );
 
@@ -66,8 +73,8 @@ const record = (v: unknown, name: string) =>
 const text = (v: unknown, name: string, max = 200) =>
   typeof v === "string" && v.trim() && v.length <= max ? v.trim() : fail(`${name} manquant ou trop long`);
 
-function decimal(v: unknown, name: string, min: "positive" | "zero") {
-  if (typeof v !== "string" || !/^\d{1,15}(\.\d{1,12})?$/.test(v)) return fail(`${name} : nombre attendu`);
+function decimal(v: unknown, name: string, min: "positive" | "zero" | "any") {
+  if (typeof v !== "string" || !(min === "any" ? /^-?\d{1,15}(\.\d{1,12})?$/ : /^\d{1,15}(\.\d{1,12})?$/).test(v)) return fail(`${name} : nombre attendu`);
   if (min === "positive" && new Decimal(v).isZero()) return fail(`${name} : doit être supérieur à zéro`);
   return v;
 }
@@ -120,6 +127,8 @@ export function parseEvent(input: unknown): LedgerEvent {
           fees: decimal(p.fees, "Frais", "zero"),
         },
       };
+    case "balance":
+      return { ...base, type: "balance", payload: { ...common, amount: decimal(p.amount, "Solde", "any") } };
     case "deposit":
     case "withdrawal":
     case "dividend":

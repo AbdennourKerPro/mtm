@@ -1,0 +1,285 @@
+import { type Account, BANK_DEVICE, BANK_INTERVAL_MS, type BankChoice, type BankConnection, type LedgerEvent, parseEvent } from "@mtm/core";
+import { importPKCS8, SignJWT } from "jose";
+import { insertEvents } from "./sync.ts";
+
+/**
+ * Connexion bancaire en lecture seule par Enable Banking (accès DSP2, usage personnel).
+ * On ne demande que les soldes : ni le détail des opérations, ni le droit de payer.
+ */
+const API = "https://api.enablebanking.com";
+const COUNTRY = "FR";
+const MAX_CONSENT_S = 180 * 86_400;
+const REQUEST_TTL_MS = 30 * 60_000;
+const RETRY_MS = 15 * 60_000;
+
+export interface BankSecrets {
+  ENABLE_BANKING_APP_ID?: string;
+  ENABLE_BANKING_KEY?: string;
+}
+export class BankError extends Error {
+  constructor(
+    message: string,
+    readonly status = 0,
+  ) {
+    super(message);
+  }
+}
+
+/** Un champ de formulaire peut avoir écrasé les retours à la ligne de la clé. */
+export function normalizeKey(key: string) {
+  if (key.includes("RSA PRIVATE KEY")) throw new BankError("Clé au format PKCS#1 : convertis-la avec openssl pkcs8 -topk8 -nocrypt");
+  const body = key.replaceAll("\\n", "").replace(/-----[^-]+-----/g, "").replace(/\s/g, "");
+  return `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g)?.join("\n") ?? ""}\n-----END PRIVATE KEY-----`;
+}
+
+export type Call = <T>(method: string, path: string, body?: unknown, headers?: Record<string, string>) => Promise<T>;
+
+export function bankClient(env: BankSecrets, request: typeof fetch = fetch): Call | null {
+  const { ENABLE_BANKING_APP_ID: id, ENABLE_BANKING_KEY: key } = env;
+  if (!id || !key) return null;
+  let token: Promise<string> | undefined;
+  const sign = async () =>
+    new SignJWT()
+      .setProtectedHeader({ alg: "RS256", typ: "JWT", kid: id.trim() })
+      .setIssuer("enablebanking.com")
+      .setAudience("api.enablebanking.com")
+      .setIssuedAt()
+      .setExpirationTime("10m")
+      .sign(await importPKCS8(normalizeKey(key), "RS256"));
+  return async <T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const res = await request(API + path, {
+      method,
+      headers: { ...headers, Authorization: `Bearer ${await (token ??= sign())}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    if (!res.ok) throw new BankError(`Enable Banking ${res.status} : ${(await res.text()).slice(0, 300)}`, res.status);
+    return (await res.json()) as T;
+  };
+}
+
+interface Aspsp {
+  name: string;
+  beta?: boolean;
+  psu_types?: string[];
+  /** En secondes. */
+  maximum_consent_validity?: number;
+  required_psu_headers?: string[];
+}
+interface SessionAccount {
+  uid?: string | null;
+  identification_hash?: string;
+  name?: string | null;
+  product?: string | null;
+  details?: string | null;
+  cash_account_type?: string;
+  currency?: string;
+  account_id?: { iban?: string | null } | null;
+}
+interface Balance {
+  balance_amount: { currency: string; amount: string };
+  balance_type: string;
+}
+interface Row {
+  id: string;
+  bank: string;
+  valid_until: string;
+  accounts: string;
+  skipped: string;
+  psu_headers: string;
+  attempted_at: string | null;
+  fetched_at: string | null;
+  error: BankConnection["error"];
+}
+
+const banks = async (call: Call) =>
+  (await call<{ aspsps: Aspsp[] }>("GET", `/aspsps?country=${COUNTRY}&psu_type=personal&service=AIS`)).aspsps;
+
+export async function listBanks(call: Call): Promise<BankChoice[]> {
+  return (await banks(call)).map((b) => ({ name: b.name, beta: b.beta === true })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
+export async function listConnections(db: D1Database): Promise<BankConnection[]> {
+  const [result] = await db.batch<Row>([db.prepare("SELECT * FROM bank_connections ORDER BY bank")]);
+  return result!.results.map((r) => ({
+    id: r.id,
+    bank: r.bank,
+    validUntil: r.valid_until,
+    fetchedAt: r.fetched_at,
+    error: r.error,
+    accounts: JSON.parse(r.accounts).length,
+    skipped: JSON.parse(r.skipped),
+  }));
+}
+
+/** Prépare la demande d'accord et renvoie la page de la banque où la donner. */
+export async function connect(db: D1Database, call: Call, bank: string, callback: string, now: Date) {
+  const found = (await banks(call)).find((b) => b.name === bank);
+  if (!found) throw new BankError("Banque inconnue");
+  const seconds = Math.min(found.maximum_consent_validity ?? MAX_CONSENT_S, MAX_CONSENT_S) - 3600;
+  const state = crypto.randomUUID();
+  await db.batch([
+    db.prepare("DELETE FROM bank_requests WHERE created_at < ?1").bind(new Date(now.getTime() - REQUEST_TTL_MS).toISOString()),
+    db
+      .prepare("INSERT INTO bank_requests (state, bank, psu_headers, created_at) VALUES (?1, ?2, ?3, ?4)")
+      .bind(state, bank, JSON.stringify(found.required_psu_headers ?? []), now.toISOString()),
+  ]);
+  const { url } = await call<{ url: string }>("POST", "/auth", {
+    access: { valid_until: new Date(now.getTime() + seconds * 1000).toISOString(), balances: true, transactions: false },
+    aspsp: { name: bank, country: COUNTRY },
+    psu_type: "personal",
+    language: "fr",
+    state,
+    redirect_url: callback,
+  });
+  if (!url.startsWith("https://")) throw new BankError("Adresse de la banque invalide");
+  return url;
+}
+
+/** Le même compte garde le même identifiant MTM quand l'accord est renouvelé. */
+async function accountIdOf(a: SessionAccount) {
+  const source = a.identification_hash ?? a.account_id?.iban ?? a.uid ?? "";
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source)));
+  return `bank-${[...hash.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
+export function describeAccount(bank: string, a: SessionAccount): Pick<Account, "name" | "envelope" | "pocket"> {
+  const words = [a.product, a.details, a.name].filter(Boolean).join(" ");
+  const envelope: Account["envelope"] = /livret\s*a\b/i.test(words)
+    ? "Livret A"
+    : /\blep\b|[ée]pargne populaire/i.test(words)
+      ? "LEP"
+      : /\bldds?\b|d[ée]veloppement durable/i.test(words)
+        ? "LDDS"
+        : a.cash_account_type === "SVGS"
+          ? "Autre livret"
+          : "Compte courant";
+  return { name: `${envelope} ${bank}`, envelope, pocket: "reserve" };
+}
+
+/** Retour de la banque : échange le code contre une session, puis crée les comptes qui manquent. */
+export async function complete(db: D1Database, call: Call, state: string, code: string, now: Date) {
+  const request = await db
+    .prepare("DELETE FROM bank_requests WHERE state = ?1 AND created_at >= ?2 RETURNING bank, psu_headers")
+    .bind(state, new Date(now.getTime() - REQUEST_TTL_MS).toISOString())
+    .first<{ bank: string; psu_headers: string }>();
+  if (!request) throw new BankError("Demande inconnue ou trop ancienne");
+  const session = await call<{ session_id: string; accounts: SessionAccount[]; access: { valid_until: string } }>("POST", "/sessions", { code });
+
+  const linked: { uid: string; accountId: string }[] = [];
+  const skipped: string[] = [];
+  const documents: { key: string; body: Account }[] = [];
+  for (const a of session.accounts) {
+    if (!a.uid) continue;
+    if (a.currency && a.currency !== "EUR") {
+      skipped.push(a.currency);
+      continue;
+    }
+    const id = await accountIdOf(a);
+    linked.push({ uid: a.uid, accountId: id });
+    documents.push({ key: `account:${id}`, body: { id, ...describeAccount(request.bank, a) } });
+  }
+  const old = (await db.batch<Row>([db.prepare("SELECT * FROM bank_connections WHERE bank = ?1").bind(request.bank)]))[0]!.results;
+  await db.batch([
+    db.prepare("DELETE FROM bank_connections WHERE bank = ?1").bind(request.bank),
+    db
+      .prepare("INSERT INTO bank_connections (id, bank, valid_until, accounts, skipped, psu_headers) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
+      .bind(session.session_id, request.bank, session.access.valid_until, JSON.stringify(linked), JSON.stringify(skipped), request.psu_headers),
+    // Un compte déjà connu garde le nom et l'enveloppe choisis dans l'application.
+    db
+      .prepare(
+        `INSERT INTO documents (key, version, updated_at, body)
+         SELECT value ->> 'key', 1, ?2, value -> 'body' FROM json_each(?1) WHERE true ON CONFLICT (key) DO NOTHING`,
+      )
+      .bind(JSON.stringify(documents), now.toISOString()),
+  ]);
+  // L'ancien accord ne sert plus. S'il est déjà clos, il n'y a rien à faire.
+  for (const o of old) await call("DELETE", `/sessions/${encodeURIComponent(o.id)}`).catch(() => {});
+}
+
+export async function disconnect(db: D1Database, call: Call, id: string) {
+  const row = await db.prepare("SELECT id FROM bank_connections WHERE id = ?1").bind(id).first();
+  if (!row) return;
+  try {
+    await call("DELETE", `/sessions/${encodeURIComponent(id)}`);
+  } catch (error) {
+    // Un accord déjà clos ou expiré n'est plus à fermer. Toute autre panne doit se voir.
+    if (!(error instanceof BankError) || ![401, 403, 404, 422].includes(error.status)) throw error;
+  }
+  await db.batch([db.prepare("DELETE FROM bank_connections WHERE id = ?1").bind(id)]);
+}
+
+/** Le solde comptable d'abord : un solde « disponible » peut inclure le découvert autorisé. */
+const PREFERENCE = ["ITBD", "CLBD", "XPCD", "OPBD", "ITAV", "CLAV"];
+export function pickBalance(list: Balance[]) {
+  const euros = list.filter((b) => b.balance_amount.currency === "EUR");
+  const best = PREFERENCE.flatMap((type) => euros.find((b) => b.balance_type === type) ?? [])[0];
+  return (best ?? euros[0])?.balance_amount.amount;
+}
+
+/** Les banques n'exigent pas toutes les mêmes informations : on n'envoie que celles qu'elles demandent. */
+function psuHeaders(required: string[], incoming: Headers) {
+  const from: Record<string, string> = { "psu-ip-address": "cf-connecting-ip" };
+  const out: Record<string, string> = {};
+  for (const name of required) {
+    const value = incoming.get(from[name.toLowerCase()] ?? name.toLowerCase().replace(/^psu-/, ""));
+    if (value) out[name] = value;
+  }
+  return out;
+}
+
+/** Relève les soldes des connexions lues il y a plus de six heures, ou un quart d'heure après une panne. */
+export async function refresh(db: D1Database, call: Call, incoming: Headers, now: Date) {
+  const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  // La tentative est notée avant l'appel : deux appareils ouverts ensemble ne consomment qu'une lecture.
+  const [due] = await db.batch<Row>([
+    db
+      .prepare(
+        `UPDATE bank_connections SET attempted_at = ?1
+         WHERE attempted_at IS NULL OR attempted_at < CASE WHEN error = 'échec' THEN ?3 ELSE ?2 END RETURNING *`,
+      )
+      .bind(now.toISOString(), before(BANK_INTERVAL_MS), before(RETRY_MS)),
+  ]);
+  const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(now);
+  for (const row of due!.results) {
+    let error: BankConnection["error"] = null;
+    const events: LedgerEvent[] = [];
+    if (row.valid_until <= now.toISOString()) error = "expiré";
+    else
+      try {
+        const headers = psuHeaders(JSON.parse(row.psu_headers), incoming);
+        for (const { uid, accountId } of JSON.parse(row.accounts) as { uid: string; accountId: string }[]) {
+          const { balances } = await call<{ balances: Balance[] }>("GET", `/accounts/${encodeURIComponent(uid)}/balances`, undefined, headers);
+          const amount = pickBalance(balances);
+          if (amount === undefined) throw new BankError("Aucun solde en euros");
+          const last = await db
+            .prepare(
+              `SELECT occurred_on AS date, payload ->> 'amount' AS amount FROM events
+               WHERE type = 'balance' AND payload ->> 'accountId' = ?1 ORDER BY seq DESC LIMIT 1`,
+            )
+            .bind(accountId)
+            .first<{ date: string; amount: string }>();
+          if (last?.date === date && last.amount === amount) continue;
+          events.push(
+            parseEvent({
+              id: `bank:${accountId}:${now.toISOString()}`,
+              type: "balance",
+              date,
+              recordedAt: now.toISOString(),
+              deviceId: BANK_DEVICE,
+              payload: { accountId, currency: "EUR", rate: "1", amount },
+            }),
+          );
+        }
+      } catch (e) {
+        console.error(`Lecture des soldes impossible (${row.bank})`, e);
+        if (e instanceof BankError && e.status === 429) error = "limite";
+        else error = e instanceof BankError && /(EXPIRED|CLOSED|REVOKED|INVALID)_SESSION|SESSION_(EXPIRED|CLOSED|REVOKED)/.test(e.message) ? "expiré" : "échec";
+      }
+    await db.batch([
+      ...(events.length > 0 ? [insertEvents(db, events)] : []),
+      db
+        .prepare("UPDATE bank_connections SET error = ?2, fetched_at = CASE WHEN ?2 IS NULL THEN ?3 ELSE fetched_at END WHERE id = ?1")
+        .bind(row.id, error, now.toISOString()),
+    ]);
+  }
+}

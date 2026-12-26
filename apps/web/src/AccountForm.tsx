@@ -1,11 +1,13 @@
-import { type Account, ENVELOPES } from "@mtm/core";
+import { type Account, type Envelope, ENVELOPES, isReserve, parseAmount } from "@mtm/core";
 import { useState } from "react";
 import { Dialog, Field } from "./Form.tsx";
 import { POCKETS } from "./format.ts";
-import { saveAccount } from "./store.ts";
+import { addBalance, saveAccount } from "./store.ts";
 
-export function AccountForm({ account, onClose }: { account?: Account; onClose: () => void }) {
+export function AccountForm({ account, envelope: initial = "Livret A", onClose }: { account?: Account; envelope?: Envelope; onClose: () => void }) {
+  const [envelope, setEnvelope] = useState<Envelope>(account?.envelope ?? initial);
   const [error, setError] = useState("");
+  const reserve = isReserve(envelope);
   return (
     <Dialog title={account ? "Modifier le compte" : "Ajouter un compte"} onClose={onClose}>
       <form
@@ -14,33 +16,75 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
           const data = new FormData(e.currentTarget);
           const name = String(data.get("name")).trim();
           if (!name) return setError("Donne un nom au compte.");
+          const typed = String(data.get("balance") ?? "").trim();
+          const balance = typed ? parseAmount(typed) : null;
+          if (typed && balance === null) return setError("Le solde doit être un nombre, par exemple 1 250,40.");
+          const id = account?.id ?? crypto.randomUUID();
           await saveAccount({
-            id: account?.id ?? crypto.randomUUID(),
+            id,
             name,
-            envelope: data.get("envelope") as Account["envelope"],
-            pocket: data.get("pocket") as Account["pocket"],
+            envelope,
+            pocket: reserve ? "reserve" : (data.get("pocket") as Account["pocket"]),
+            ...(data.get("hidden") ? { hidden: true } : {}),
           });
+          if (balance !== null) await addBalance(id, balance);
           onClose();
         }}
       >
-        <Field label="Nom" hint="Par exemple : PEA chez mon courtier">
-          <input name="name" defaultValue={account?.name} maxLength={80} required autoComplete="off" />
-        </Field>
-        <Field label="Enveloppe">
-          <select name="envelope" defaultValue={account?.envelope}>
+        <Field label="Type de compte">
+          <select value={envelope} onChange={(e) => setEnvelope(e.target.value as Envelope)}>
             {ENVELOPES.map((e) => (
               <option key={e}>{e}</option>
             ))}
           </select>
         </Field>
-        <Field label="Poche" hint="Le court terme et le long terme sont suivis séparément.">
-          <select name="pocket" defaultValue={account?.pocket ?? "long"}>
-            <option value="long">{POCKETS.long}</option>
-            <option value="court">{POCKETS.court}</option>
-          </select>
+        <Field label="Nom" hint={`Par exemple : ${envelope} chez ma banque`}>
+          <input name="name" defaultValue={account?.name} maxLength={80} required autoComplete="off" />
         </Field>
+        {!account && reserve && (
+          <Field label="Solde actuel" hint="Tu pourras le mettre à jour quand tu veux.">
+            <input name="balance" inputMode="decimal" autoComplete="off" />
+          </Field>
+        )}
+        {!reserve && (
+          <Field label="Poche" hint="Dans le doute, choisis le long terme.">
+            <select name="pocket" defaultValue={account?.pocket === "court" ? "court" : "long"}>
+              <option value="long">{POCKETS.long}</option>
+              <option value="court">{POCKETS.court}</option>
+            </select>
+          </Field>
+        )}
+        {account && (
+          <label className="check">
+            <input type="checkbox" name="hidden" defaultChecked={account.hidden} />
+            <span>Ne plus suivre ce compte. Il sort des totaux, son historique est gardé.</span>
+          </label>
+        )}
         {error && <p role="alert">{error}</p>}
         <button type="submit">{account ? "Enregistrer le compte" : "Ajouter le compte"}</button>
+      </form>
+    </Dialog>
+  );
+}
+
+export function BalanceForm({ account, onClose }: { account: Account; onClose: () => void }) {
+  const [error, setError] = useState("");
+  return (
+    <Dialog title={`Solde de ${account.name}`} onClose={onClose}>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const amount = parseAmount(String(new FormData(e.currentTarget).get("balance")));
+          if (amount === null) return setError("Le solde doit être un nombre, par exemple 1 250,40.");
+          await addBalance(account.id, amount);
+          onClose();
+        }}
+      >
+        <Field label="Solde affiché par ta banque aujourd’hui">
+          <input name="balance" inputMode="decimal" required autoComplete="off" autoFocus />
+        </Field>
+        {error && <p role="alert">{error}</p>}
+        <button type="submit">Mettre à jour le solde</button>
       </form>
     </Dialog>
   );

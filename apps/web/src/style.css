@@ -8,6 +8,7 @@
   --line: light-dark(#bccbd4, #2c4a5c);
   --court: light-dark(#a02c5d, #ec8db3);
   --long: light-dark(#1f6d68, #74c7bd);
+  --reserve: light-dark(#7a5a12, #dcb866);
   --nav: 4rem;
   font-family: "Hanken Grotesk Variable", sans-serif;
   font-size: 100%;
@@ -130,6 +131,9 @@ nav .nav-assistant svg {
 }
 .pocket-court svg {
   stroke: var(--court);
+}
+.pocket-reserve svg {
+  stroke: var(--reserve);
 }
 .pocket-long svg {
   stroke: var(--long);
@@ -279,6 +283,28 @@ ul {
 .holdings-court article {
   border-color: var(--court);
 }
+.holdings-reserve article {
+  border-color: var(--reserve);
+}
+.holdings li,
+.banks > ul > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.holdings li > div:first-child,
+.banks > ul > li > div:first-child {
+  display: grid;
+  flex: 1 1 12rem;
+}
+.sum {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
 .holdings header {
   display: flex;
   flex-wrap: wrap;
@@ -411,7 +437,175 @@ select {
   font-size: 0.875rem;
 }
 
+a {
+  color: inherit;
+}
+.next {
+  display: grid;
+  gap: 0.125rem;
+  padding: 1rem 1.25rem;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 0.25rem;
+  text-decoration: none;
+}
+.next strong {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-size: 1.375rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.summary,
+.banks,
+.platforms,
+.lexicon {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 44rem;
+}
+.banks,
+.platforms,
+.lexicon {
+  padding-top: 1rem;
+}
+main > .hint {
+  max-width: 44rem;
+}
+.lead {
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+.steps {
+  counter-reset: step;
+  display: grid;
+  max-width: 44rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  counter-increment: step;
+  position: relative;
+  display: grid;
+  gap: 0.25rem;
+  padding: 0 0 2rem 3.25rem;
+}
+/* Le fil qui relie les étapes dit qu'elles se suivent. */
+.steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 2.25rem auto 0 1.0625rem;
+  border-left: 2px solid var(--line);
+}
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  font-weight: 700;
+}
+.steps .now::before {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.steps h2 {
+  padding-top: 0.25rem;
+}
+.steps .state {
+  color: var(--quiet);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.steps .now .state {
+  color: var(--long);
+}
+.steps li > div {
+  display: grid;
+  gap: 0.625rem;
+  justify-items: start;
+  padding-top: 0.25rem;
+}
+progress {
+  width: 100%;
+  height: 0.625rem;
+  appearance: none;
+  border: 0;
+  background: var(--line);
+  accent-color: var(--reserve);
+}
+progress::-webkit-progress-bar {
+  background: var(--line);
+}
+progress::-webkit-progress-value {
+  background: var(--reserve);
+}
+progress::-moz-progress-bar {
+  background: var(--reserve);
+}
+button.term {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  border-radius: 0;
+  font-weight: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+.platforms td {
+  font-weight: 600;
+}
+.platforms small {
+  padding-top: 0.125rem;
+}
+details {
+  border-bottom: 1px solid var(--line);
+}
+summary {
+  padding: 0.625rem 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+details > p,
+details > div {
+  padding-bottom: 0.875rem;
+}
+.check {
+  display: flex;
+  align-items: start;
+  gap: 0.625rem;
+}
+.check input {
+  flex: none;
+  width: 1.25rem;
+  min-height: 1.25rem;
+  margin: 0.125rem 0 0;
+}
+.guide {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+code {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
 @media (min-width: 48rem) {
+  .platforms tbody th {
+    padding-right: 2rem;
+  }
+  .platforms thead th {
+    white-space: nowrap;
+  }
   dialog {
     margin: auto;
     border-radius: 0.5rem;

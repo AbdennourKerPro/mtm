@@ -1,12 +1,19 @@
-import { type Account, computePortfolio, emptyTotals, type Pocket } from "@mtm/core";
+import { type Account, computePortfolio, emptyTotals, type Pocket, sumTotals } from "@mtm/core";
 import { useMemo, useState } from "react";
-import { AccountForm } from "./AccountForm.tsx";
-import { gain, money, POCKETS, quantity } from "./format.ts";
+import { AccountForm, BalanceForm } from "./AccountForm.tsx";
+import { Banks } from "./Banks.tsx";
+import type { useBanks } from "./useBanks.ts";
+import { day, gain, money, POCKETS, quantity } from "./format.ts";
+import { Term } from "./Lexicon.tsx";
 import type { Snapshot } from "./store.ts";
 
-export function Portfolio({ store }: { store: Snapshot }) {
+export function Portfolio({ store, banks }: { store: Snapshot; banks: ReturnType<typeof useBanks> }) {
+  const [balancing, setBalancing] = useState<Account | null>(null);
   const [editing, setEditing] = useState<Account | "new" | null>(null);
   const portfolio = useMemo(() => computePortfolio(store.events), [store.events]);
+
+  const reserve = store.accounts.filter((a) => a.pocket === "reserve");
+  const hidden = store.allAccounts.filter((a) => a.hidden);
 
   return (
     <>
@@ -18,7 +25,7 @@ export function Portfolio({ store }: { store: Snapshot }) {
       {store.accounts.length === 0 && (
         <section className="empty">
           <h2>Aucun compte pour l’instant</h2>
-          <p>Ajoute tes comptes ici, puis saisis ou importe tes opérations dans le journal. Tes positions se calculeront toutes seules.</p>
+          <p>Commence par ton livret et ton compte courant : leur solde suffit. Tu ajouteras tes placements le jour où tu en auras.</p>
         </section>
       )}
       {portfolio.issues.length > 0 && (
@@ -27,7 +34,40 @@ export function Portfolio({ store }: { store: Snapshot }) {
           détail est dans le journal.
         </p>
       )}
-      {(["court", "long"] as Pocket[]).map((pocket) => {
+      {reserve.length > 0 && (
+        <section className="holdings holdings-reserve">
+          <h2>{POCKETS.reserve}</h2>
+          <article>
+            <ul>
+              {reserve.map((a) => {
+                const date = portfolio.balanceDates.get(a.id);
+                return (
+                  <li key={a.id}>
+                    <div>
+                      <h3>{a.name}</h3>
+                      <span className="hint">{date ? `Solde du ${day(date)}` : "Solde à renseigner"}</span>
+                    </div>
+                    <span className="amount">{date ? money(portfolio.accounts.get(a.id)!.cash) : ""}</span>
+                    <div className="actions">
+                      <button type="button" className="quiet" onClick={() => setBalancing(a)} aria-label={`Mettre à jour le solde de ${a.name}`}>
+                        Mettre à jour
+                      </button>
+                      <button type="button" className="quiet" onClick={() => setEditing(a)} aria-label={`Modifier ${a.name}`}>
+                        Modifier
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="sum">
+              <span>Total disponible</span>
+              <strong>{money(sumTotals(reserve.flatMap((a) => portfolio.accounts.get(a.id) ?? [])).cash)}</strong>
+            </p>
+          </article>
+        </section>
+      )}
+      {(["long", "court"] as Pocket[]).map((pocket) => {
         const accounts = store.accounts.filter((a) => a.pocket === pocket);
         if (accounts.length === 0) return null;
         return (
@@ -76,7 +116,7 @@ export function Portfolio({ store }: { store: Snapshot }) {
                       <dd>{money(t.cash)}</dd>
                     </div>
                     <div>
-                      <dt>Plus-values réalisées</dt>
+                      <dt>Gains réalisés</dt>
                       <dd>{gain(t.realized)}</dd>
                     </div>
                     <div>
@@ -97,6 +137,25 @@ export function Portfolio({ store }: { store: Snapshot }) {
           </section>
         );
       })}
+      {store.accounts.some((a) => a.pocket !== "reserve") && (
+        <p className="hint">
+          Le <Term word="Prix de revient">prix de revient</Term> est ce que tes titres t’ont coûté en moyenne, frais compris.
+        </p>
+      )}
+      <Banks {...banks} />
+      {hidden.length > 0 && (
+        <details>
+          <summary>Comptes qui ne sont plus suivis</summary>
+          <div className="actions">
+            {hidden.map((a) => (
+              <button key={a.id} type="button" className="quiet" onClick={() => setEditing(a)}>
+                {a.name}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
+      {balancing && <BalanceForm account={balancing} onClose={() => setBalancing(null)} />}
       {editing && <AccountForm account={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </>
   );

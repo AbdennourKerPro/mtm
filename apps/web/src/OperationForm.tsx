@@ -52,7 +52,7 @@ export function OperationForm(props: { accounts: Account[]; assets: Asset[]; onC
         <div className="pair">
           <Field label="Type">
             <select value={type} onChange={(e) => setType(e.target.value as OperationType)}>
-              {Object.entries(OPERATION_NAMES).map(([value, name]) => (
+              {Object.entries(OPERATION_NAMES).filter(([value]) => value !== "balance").map(([value, name]) => (
                 <option key={value} value={value}>
                   {name}
                 </option>

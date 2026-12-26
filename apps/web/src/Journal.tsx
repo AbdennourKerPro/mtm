@@ -1,11 +1,13 @@
-import { activeOperations, type Asset, computePortfolio, type LedgerEvent } from "@mtm/core";
+import { activeOperations, type Asset, BANK_DEVICE, computePortfolio, isReserve, type LedgerEvent } from "@mtm/core";
 import { Decimal } from "decimal.js";
 import { useMemo, useState } from "react";
 import { AccountForm } from "./AccountForm.tsx";
 import { Dialog } from "./Form.tsx";
 import { accountName, amountIn, day, monthOf, operationName, quantity } from "./format.ts";
 import { ImportForm } from "./ImportForm.tsx";
+import { Term } from "./Lexicon.tsx";
 import { OperationForm } from "./OperationForm.tsx";
+import { follow } from "./router.ts";
 import { addEvents, deviceId, type LocalEvent, type Snapshot } from "./store.ts";
 
 type Operation = Exclude<LocalEvent, { type: "void" }>;
@@ -21,13 +23,14 @@ function detail(e: Operation) {
 function total(e: Operation) {
   if (e.type === "split") return "";
   const p = e.payload;
+  if (e.type === "balance") return amountIn(new Decimal(e.payload.amount), e.payload.currency);
   if (!("quantity" in p)) return amountIn(new Decimal(p.amount).times(e.type === "deposit" || e.type === "dividend" ? 1 : -1), p.currency);
   const gross = new Decimal(p.quantity).times(p.price);
   return amountIn(e.type === "buy" ? gross.plus(p.fees).neg() : gross.minus(p.fees), p.currency);
 }
 
 function download(store: Snapshot) {
-  const content = JSON.stringify({ exportedAt: new Date().toISOString(), accounts: store.accounts, events: store.events }, null, 2);
+  const content = JSON.stringify({ exportedAt: new Date().toISOString(), accounts: store.allAccounts, profile: store.profile, events: store.events }, null, 2);
   const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
@@ -39,7 +42,12 @@ function download(store: Snapshot) {
 export function Journal({ store }: { store: Snapshot }) {
   const [open, setOpen] = useState<"account" | "operation" | "import" | null>(null);
   const [voiding, setVoiding] = useState<Operation | null>(null);
-  const operations = useMemo(() => (activeOperations(store.events) as Operation[]).reverse(), [store.events]);
+  // Les soldes relevés par la banque noieraient les opérations : ils se lisent dans le portefeuille.
+  const operations = useMemo(
+    () => (activeOperations(store.events) as Operation[]).filter((e) => e.deviceId !== BANK_DEVICE).reverse(),
+    [store.events],
+  );
+  const invested = store.accounts.filter((a) => !isReserve(a.envelope));
   const issues = useMemo(() => new Map(computePortfolio(store.events).issues.map((i) => [i.eventId, i.message])), [store.events]);
   const assets = useMemo(() => {
     const map = new Map<string, Asset>();
@@ -51,13 +59,16 @@ export function Journal({ store }: { store: Snapshot }) {
 
   return (
     <>
-      {store.accounts.length === 0 ? (
+      {invested.length === 0 ? (
         <section className="empty">
-          <h2>Commence par un compte</h2>
-          <p>Chaque opération appartient à un compte : PEA, compte-titres, assurance-vie, crypto. Ajoute le premier pour ouvrir le journal.</p>
+          <h2>Rien à noter avant ton premier placement</h2>
+          <p>
+            Le journal garde tes achats, ventes et dividendes. Il servira quand tu auras ouvert un <Term word="PEA" /> ou un autre compte de placement. D’ici là,
+            suis ton <a href="/plan" onClick={follow}>plan</a>.
+          </p>
           <div className="actions">
-            <button type="button" onClick={() => setOpen("account")}>
-              Ajouter un compte
+            <button type="button" className="quiet" onClick={() => setOpen("account")}>
+              J’ai déjà un compte de placement
             </button>
           </div>
         </section>
@@ -76,7 +87,7 @@ export function Journal({ store }: { store: Snapshot }) {
           )}
         </div>
       )}
-      {store.accounts.length > 0 && operations.length === 0 && (
+      {invested.length > 0 && operations.length === 0 && (
         <section className="empty">
           <h2>Le journal est vide</h2>
           <p>Saisis ta première opération ou importe le relevé de ton courtier.</p>
@@ -94,7 +105,7 @@ export function Journal({ store }: { store: Snapshot }) {
                     {e.payload.asset && ` ${e.payload.asset.name}`}
                   </strong>
                   <span className="hint">
-                    {[day(e.date), detail(e), accountName(store.accounts, e.payload.accountId)].filter(Boolean).join(", ")}
+                    {[day(e.date), detail(e), accountName(store.allAccounts, e.payload.accountId)].filter(Boolean).join(", ")}
                   </span>
                   {e.payload.note && <span className="hint">{e.payload.note}</span>}
                   {issues.has(e.id) && <span className="issue">{issues.get(e.id)}</span>}
@@ -111,9 +122,9 @@ export function Journal({ store }: { store: Snapshot }) {
           </ul>
         </section>
       ))}
-      {open === "account" && <AccountForm onClose={close} />}
-      {open === "operation" && <OperationForm accounts={store.accounts} assets={assets} onClose={close} />}
-      {open === "import" && <ImportForm accounts={store.accounts} existing={new Set(store.events.map((e) => e.id))} onClose={close} />}
+      {open === "account" && <AccountForm envelope="PEA" onClose={close} />}
+      {open === "operation" && <OperationForm accounts={invested} assets={assets} onClose={close} />}
+      {open === "import" && <ImportForm accounts={invested} existing={new Set(store.events.map((e) => e.id))} onClose={close} />}
       {voiding && <VoidDialog operation={voiding} onClose={() => setVoiding(null)} />}
     </>
   );
