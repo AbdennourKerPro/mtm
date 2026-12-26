@@ -112,6 +112,10 @@ nav .nav-assistant {
 nav .nav-assistant svg {
   width: 1.25rem;
 }
+/* Sur son propre écran, le bouton ne ferait que cacher la conversation. */
+nav .nav-assistant[aria-current] {
+  display: none;
+}
 
 .pockets {
   display: grid;
@@ -416,7 +420,8 @@ legend {
   font-weight: 600;
 }
 input,
-select {
+select,
+textarea {
   width: 100%;
   min-width: 0;
   min-height: 2.75rem;
@@ -730,6 +735,75 @@ code {
   border-radius: 0 0.25rem 0.25rem 0;
 }
 
+.chat {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 44rem;
+}
+.ideas {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+.ideas button {
+  text-align: left;
+}
+.thread {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.thread li {
+  display: grid;
+  gap: 0.25rem;
+  scroll-margin-top: 1rem;
+}
+.thread .user {
+  padding: 0.75rem 1rem;
+  background: var(--sheet);
+  border-radius: 0.25rem;
+}
+.thread p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.who {
+  color: var(--quiet);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.thinking {
+  color: var(--quiet);
+}
+textarea {
+  resize: vertical;
+}
+.sent > div {
+  display: grid;
+  gap: 0.75rem;
+}
+.sent pre {
+  max-height: 20rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow: auto;
+  background: var(--sheet);
+  font: inherit;
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 @media (min-width: 48rem) {
   .platforms tbody th {
     padding-right: 2rem;
@@ -827,6 +901,7 @@ code {
   }
   nav a[aria-current],
   nav .nav-assistant[aria-current] {
+    display: flex;
     background: var(--paper);
     color: var(--ink);
   }

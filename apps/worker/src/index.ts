@@ -1,7 +1,8 @@
-import { type BankStatus, InvalidEvent, type Session } from "@mtm/core";
+import { type AssistantStatus, type BankStatus, InvalidEvent, type Session } from "@mtm/core";
 import { Hono } from "hono";
 import type { JWTVerifyGetKey } from "jose";
 import { authenticate, type Identity } from "./access.ts";
+import { answer, InvalidQuestion, parseConversation, readSituation } from "./assistant.ts";
 import { bankClient, BankError, type BankSecrets, complete, connect, disconnect, listBanks, listConnections, refresh } from "./bank.ts";
 import { parseSyncRequest, sync } from "./sync.ts";
 
@@ -11,6 +12,8 @@ export interface Env extends BankSecrets {
   ACCESS_AUD: string;
   /** Développement local seulement (.dev.vars) : identité simulée, ignorée hors de localhost. */
   DEV_EMAIL?: string;
+  /** Clé Claude de l'assistant. Sans elle, l'écran explique comment l'ajouter. */
+  ANTHROPIC_API_KEY?: string;
 }
 
 export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
@@ -124,6 +127,22 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
       return c.json(await status(c.env, c.req.url));
     } catch (error) {
       return c.json({ error: bankFailure(error) }, 502);
+    }
+  });
+
+  app.get("/api/assistant", async (c) =>
+    c.json({ configured: Boolean(c.env.ANTHROPIC_API_KEY), situation: await readSituation(c.env.DB, new Date()) } satisfies AssistantStatus),
+  );
+
+  app.post("/api/assistant", async (c) => {
+    if (!c.env.ANTHROPIC_API_KEY) return c.json({ error: "Assistant non configuré" }, 409);
+    try {
+      const conversation = parseConversation(await c.req.json().catch(() => null));
+      const body = answer(c.env.ANTHROPIC_API_KEY, conversation, await readSituation(c.env.DB, new Date()), request);
+      return c.body(body, 200, { "Content-Type": "application/x-ndjson; charset=utf-8" });
+    } catch (error) {
+      if (error instanceof InvalidQuestion) return c.json({ error: error.message }, 400);
+      throw error;
     }
   });
 

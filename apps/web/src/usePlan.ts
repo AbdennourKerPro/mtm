@@ -1,4 +1,4 @@
-import { buildPlan, computePortfolio, isSavings, sumTotals } from "@mtm/core";
+import { buildPlan, computePortfolio, reservesOf } from "@mtm/core";
 import { useMemo } from "react";
 import type { Snapshot } from "./store.ts";
 
@@ -6,15 +6,7 @@ import type { Snapshot } from "./store.ts";
 export function usePlan(store: Snapshot) {
   return useMemo(() => {
     if (!store.profile) return null;
-    const { accounts } = computePortfolio(store.events);
-    const totals = (keep: (a: Snapshot["accounts"][number]) => boolean) =>
-      sumTotals(store.accounts.filter(keep).flatMap((a) => accounts.get(a.id) ?? []));
-    const reserves = {
-      savings: totals((a) => isSavings(a.envelope)).cash.toNumber(),
-      hasLep: store.accounts.some((a) => a.envelope === "LEP"),
-      hasPea: store.accounts.some((a) => a.envelope === "PEA"),
-      invested: totals((a) => a.pocket === "long").cost.toNumber(),
-    };
+    const reserves = reservesOf(store.accounts, computePortfolio(store.events));
     return { profile: store.profile, reserves, plan: buildPlan(store.profile, reserves) };
   }, [store.profile, store.events, store.accounts]);
 }

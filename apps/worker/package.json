@@ -12,6 +12,7 @@
     "deploy": "npm run db:remote && wrangler deploy"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@mtm/core": "^0.1.0",
     "hono": "^5.0.5",
     "jose": "^6.3.1"

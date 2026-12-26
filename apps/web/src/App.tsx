@@ -1,5 +1,7 @@
 import { computePortfolio, type Pocket as PocketId, sumTotals } from "@mtm/core";
 import { type ReactNode, useEffect, useMemo } from "react";
+import { Assistant } from "./Assistant.tsx";
+import { useAssistant } from "./useAssistant.ts";
 import { useBanks } from "./useBanks.ts";
 import { money } from "./format.ts";
 import { Indicators } from "./Indicators.tsx";
@@ -28,12 +30,7 @@ const screens = [
   { path: "/indicateurs", name: "Indicateurs" },
   { path: "/plan", name: "Plan" },
   { path: "/journal", name: "Journal" },
-  {
-    path: "/assistant",
-    name: "Assistant",
-    empty: "L’assistant n’est pas encore branché",
-    next: "Il expliquera tes chiffres et répondra à tes questions. Il ne passera jamais d’ordre à ta place.",
-  },
+  { path: "/assistant", name: "Assistant" },
 ] as const;
 
 export function App() {
@@ -41,6 +38,7 @@ export function App() {
   const store = useStore();
   const state = useSession(store.sync);
   const banks = useBanks(store.sync);
+  const chat = useAssistant();
   const screen = screens.find((s) => s.path === path) ?? screens[0];
 
   useEffect(() => {
@@ -69,12 +67,7 @@ export function App() {
       <main>
         <SyncNotice store={store} />
         <h1>{screen.name}</h1>
-        {"empty" in screen ? (
-          <section className="empty">
-            <h2>{screen.empty}</h2>
-            <p>{screen.next}</p>
-          </section>
-        ) : !store.ready ? null : screen.path === "/journal" ? (
+        {!store.ready ? null : screen.path === "/journal" ? (
           <Journal store={store} />
         ) : screen.path === "/portefeuille" ? (
           <Portfolio store={store} banks={banks} />
@@ -82,6 +75,8 @@ export function App() {
           <Indicators store={store} />
         ) : screen.path === "/plan" ? (
           <Plan store={store} />
+        ) : screen.path === "/assistant" ? (
+          <Assistant store={store} chat={chat} />
         ) : (
           <Today state={state} store={store} />
         )}
