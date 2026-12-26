@@ -5,6 +5,11 @@ const subscribe = (cb: () => void) => {
   return () => window.removeEventListener("popstate", cb);
 };
 
+/** Une application installée ou un favori peut encore ouvrir les adresses d'avant la refonte. */
+const MOVED: Record<string, string> = { "/portefeuille": "/comptes", "/journal": "/historique", "/indicateurs": "/" };
+const moved = MOVED[location.pathname];
+if (moved) history.replaceState(null, "", moved + location.search);
+
 export const usePath = () => useSyncExternalStore(subscribe, () => location.pathname);
 
 /** Navigation interne ; les clics modifiés (nouvel onglet) gardent leur effet normal. */

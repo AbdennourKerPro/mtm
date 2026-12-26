@@ -24,7 +24,7 @@ const short = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short",
 export const shortDay = (date: string) => short.format(new Date(date));
 export const monthOf = (date: string) => month.format(new Date(date));
 
-export const POCKETS: Record<Pocket, string> = { reserve: "Réserve", long: "Long terme", court: "Court terme" };
+export const POCKETS: Record<Pocket, string> = { reserve: "Disponible tout de suite", long: "Placé pour longtemps", court: "Court terme" };
 export const OPERATION_NAMES: Record<OperationType, string> = {
   buy: "Achat",
   sell: "Vente",

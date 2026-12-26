@@ -94,7 +94,7 @@ describe("connexion bancaire", () => {
   });
 
   it("crée le compte, relève le solde comptable et laisse les autres devises de côté", async () => {
-    expect((await link()).headers.get("location")).toBe("/portefeuille?banque=ok");
+    expect((await link()).headers.get("location")).toBe("/comptes?banque=ok");
     const status = (await (await send("/bank/refresh", {})).json()) as any;
     expect(status.connections[0]).toMatchObject({ bank: "LCL", accounts: 1, skipped: ["USD"], error: null });
     const { documents, events } = await pull();
@@ -141,13 +141,13 @@ describe("connexion bancaire", () => {
     await send("/bank/connect", { bank: "LCL" });
     const { state } = calls.at(-1)!.body;
     const back = async (s: string) => (await send(`/bank/callback?state=${s}&code=abc`)).headers.get("location");
-    expect(await back("inventé")).toBe("/portefeuille?banque=erreur");
-    expect((await send(`/bank/callback?state=${state}&error=access_denied`)).headers.get("location")).toBe("/portefeuille?banque=refus");
-    expect(await back(state)).toBe("/portefeuille?banque=ok");
-    expect(await back(state)).toBe("/portefeuille?banque=erreur");
+    expect(await back("inventé")).toBe("/comptes?banque=erreur");
+    expect((await send(`/bank/callback?state=${state}&error=access_denied`)).headers.get("location")).toBe("/comptes?banque=refus");
+    expect(await back(state)).toBe("/comptes?banque=ok");
+    expect(await back(state)).toBe("/comptes?banque=erreur");
     await send("/bank/connect", { bank: "LCL" });
     vi.setSystemTime(new Date("2026-12-26T10:31:00Z"));
-    expect(await back(calls.at(-1)!.body.state)).toBe("/portefeuille?banque=erreur");
+    expect(await back(calls.at(-1)!.body.state)).toBe("/comptes?banque=erreur");
   });
 
   it("dit pourquoi une lecture échoue, sans toucher au dernier solde", async () => {

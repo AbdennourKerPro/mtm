@@ -39,7 +39,7 @@ function StepText({ view, id }: { view: PlanView; id: StepId }): ReactNode {
           </p>
           <p className="hint">
             {plan.lep === "éligible"
-              ? "D’après ton revenu fiscal, tu y as droit. Demande-le à ta banque, puis ajoute-le dans ton portefeuille."
+              ? "D’après ton revenu fiscal, tu y as droit. Demande-le à ta banque, puis ajoute-le dans tes comptes."
               : "Ajoute ton revenu fiscal de référence dans ta situation pour le savoir tout de suite."}{" "}
             Plafonds de métropole, {external("https://www.service-public.gouv.fr/particuliers/vosdroits/F2367", "service-public.gouv.fr")}.
           </p>

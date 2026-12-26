@@ -1,5 +1,5 @@
 import { computePortfolio, type Pocket as PocketId, sumTotals } from "@mtm/core";
-import { type ReactNode, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Assistant } from "./Assistant.tsx";
 import { useAssistant } from "./useAssistant.ts";
 import { useBanks } from "./useBanks.ts";
@@ -15,23 +15,14 @@ import { type SessionState, useSession } from "./session.ts";
 import { type Snapshot, synchronize, useStore } from "./store.ts";
 import { usePlan } from "./usePlan.ts";
 
-const icons: Record<string, ReactNode> = {
-  "/": <path d="M4 18h16M7 18a5 5 0 0 1 10 0M12 6v3M4.5 10.5l2 1.6M19.5 10.5l-2 1.6" />,
-  "/portefeuille": <path d="M4 7.5h14a2 2 0 0 1 2 2V18H6a2 2 0 0 1-2-2zm0 0V6h12v1.5M16 13h4" />,
-  "/indicateurs": <path d="M4 19V5M4 19h16M7.5 15l3.5-5 3.5 2.5L19 6" />,
-  "/plan": <path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12zM15.5 3.8a8.5 8.5 0 0 1 4.7 4.7h-4.7z" />,
-  "/journal": <path d="M6 4h12v16H6zM9 8.5h6M9 12h6M9 15.5h3.5" />,
-  "/assistant": <path d="M4 5h16v11H11l-4.5 4v-4H4zM8.5 10.5h7" />,
-};
-
-const screens = [
-  { path: "/", name: "Aujourd’hui" },
-  { path: "/portefeuille", name: "Portefeuille" },
-  { path: "/indicateurs", name: "Indicateurs" },
-  { path: "/plan", name: "Plan" },
-  { path: "/journal", name: "Journal" },
-  { path: "/assistant", name: "Assistant" },
+const tabs = [
+  { path: "/", name: "Accueil", icon: "M4 11.5 12 4l8 7.5V20h-5.5v-5h-5v5H4z" },
+  { path: "/comptes", name: "Comptes", icon: "M4 7.5h14a2 2 0 0 1 2 2V18H6a2 2 0 0 1-2-2zm0 0V6h12v1.5M16 13h4" },
+  { path: "/plan", name: "Plan", icon: "M6 20V4M6 5h11l-2.5 3.5L17 12H6" },
+  { path: "/assistant", name: "Assistant", icon: "M4 5h16v11H11l-4.5 4v-4H4zM8.5 10.5h7" },
 ] as const;
+/** Ouvert depuis Comptes : il n'a pas d'onglet, celui des comptes reste allumé. */
+const past = { path: "/historique", name: "Historique" } as const;
 
 export function App() {
   const path = usePath();
@@ -39,7 +30,8 @@ export function App() {
   const state = useSession(store.sync);
   const banks = useBanks(store.sync);
   const chat = useAssistant();
-  const screen = screens.find((s) => s.path === path) ?? screens[0];
+  const screen = path === past.path ? past : (tabs.find((t) => t.path === path) ?? tabs[0]);
+  const tab = screen === past ? "/comptes" : screen.path;
 
   useEffect(() => {
     document.title = screen.path === "/" ? "MTM" : `${screen.name}, MTM`;
@@ -49,36 +41,31 @@ export function App() {
     <div className="shell">
       <nav aria-label="Écrans">
         <span className="brand">MTM</span>
-        {screens.map((s) => (
-          <a
-            key={s.path}
-            href={s.path}
-            onClick={follow}
-            aria-current={s === screen ? "page" : undefined}
-            className={s.path === "/assistant" ? "nav-assistant" : undefined}
-          >
+        {tabs.map((t) => (
+          <a key={t.path} href={t.path} onClick={follow} aria-current={t.path === tab ? (t.path === path ? "page" : "true") : undefined}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              {icons[s.path]}
+              <path d={t.icon} />
             </svg>
-            <span>{s.name}</span>
+            <span>{t.name}</span>
           </a>
         ))}
       </nav>
       <main>
         <SyncNotice store={store} />
-        <h1>{screen.name}</h1>
-        {!store.ready ? null : screen.path === "/journal" ? (
+        <h1 className={screen.path === "/" ? "visually-hidden" : undefined}>{screen.name}</h1>
+        {!store.ready ? null : screen.path === "/historique" ? (
           <Journal store={store} />
-        ) : screen.path === "/portefeuille" ? (
+        ) : screen.path === "/comptes" ? (
           <Portfolio store={store} banks={banks} />
-        ) : screen.path === "/indicateurs" ? (
-          <Indicators store={store} />
-        ) : screen.path === "/plan" ? (
+                ) : screen.path === "/plan" ? (
           <Plan store={store} />
         ) : screen.path === "/assistant" ? (
           <Assistant store={store} chat={chat} />
         ) : (
-          <Today state={state} store={store} />
+          <>
+            <Today state={state} store={store} />
+            <Indicators store={store} />
+          </>
         )}
       </main>
     </div>

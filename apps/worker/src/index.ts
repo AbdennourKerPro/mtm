@@ -96,15 +96,15 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
 
   app.get("/api/bank/callback", async (c) => {
     const { state, code } = c.req.query();
-    if (!state || !code) return c.redirect("/portefeuille?banque=refus");
+    if (!state || !code) return c.redirect("/comptes?banque=refus");
     try {
       const call = bankClient(c.env, request);
-      if (!call) return c.redirect("/portefeuille?banque=erreur");
+      if (!call) return c.redirect("/comptes?banque=erreur");
       await complete(c.env.DB, call, state, code, new Date());
-      return c.redirect("/portefeuille?banque=ok");
+      return c.redirect("/comptes?banque=ok");
     } catch (error) {
       bankFailure(error);
-      return c.redirect("/portefeuille?banque=erreur");
+      return c.redirect("/comptes?banque=erreur");
     }
   });
 

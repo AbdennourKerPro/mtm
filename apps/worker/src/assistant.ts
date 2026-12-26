@@ -27,7 +27,7 @@ Façon de répondre :
 Chiffres :
 - MTM a déjà calculé les chiffres ci-dessous. Reprends-les tels quels. Ils sont arrondis à la dizaine d'euros : dis « environ ».
 - Si un calcul en plus est nécessaire, montre-le et précise qu'il est approximatif.
-- N'invente jamais un chiffre, un taux ou une règle. Si une information manque, dis laquelle, et où l'ajouter dans MTM si c'est possible : l'écran Portefeuille pour les comptes, l'écran Plan pour la situation.
+- N'invente jamais un chiffre, un taux ou une règle. Si une information manque, dis laquelle, et où l'ajouter dans MTM si c'est possible : l'écran Comptes pour les comptes, l'écran Plan pour la situation.
 - Tu n'as accès ni à Internet, ni aux cours, ni au détail des opérations. Pour un taux ou une règle fiscale qui a pu changer, renvoie vers service-public.gouv.fr.
 
 Limites :
