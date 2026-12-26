@@ -13,10 +13,15 @@ export const money = (v: Decimal) => euros.format(v.toDecimalPlaces(2).toNumber(
 export const gain = (v: Decimal) => signed.format(v.toDecimalPlaces(2).toNumber());
 /** Ordres de grandeur du plan, sans centimes. */
 export const round = (v: number) => whole.format(v);
+/** Graduations d'un axe : « 12 k€ » au-delà de dix mille. */
+export const compact = (v: number) => (Math.abs(v) < 10_000 ? whole.format(v) : `${(v / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} k€`);
+export const percent = (v: number) => `${v.toLocaleString("fr-FR")} %`;
 export const quantity = (v: Decimal) => units.format(v.toNumber());
 export const amountIn = (v: Decimal, currency: string) =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(v.toDecimalPlaces(2).toNumber());
 export const day = (date: string) => longDay.format(new Date(date));
+const short = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" });
+export const shortDay = (date: string) => short.format(new Date(date));
 export const monthOf = (date: string) => month.format(new Date(date));
 
 export const POCKETS: Record<Pocket, string> = { reserve: "Réserve", long: "Long terme", court: "Court terme" };

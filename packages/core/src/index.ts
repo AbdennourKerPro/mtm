@@ -4,3 +4,4 @@ export * from "./portfolio.ts";
 export * from "./sync.ts";
 export * from "./plan.ts";
 export * from "./bank.ts";
+export * from "./indicators.ts";

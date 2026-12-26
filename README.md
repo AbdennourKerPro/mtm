@@ -10,7 +10,7 @@ Application web installable, servie par un Worker Cloudflare sur mtm.abdennour.t
 | --- | --- |
 | `apps/web` | Application (React, Vite, hors connexion) |
 | `apps/worker` | API, synchronisation, connexions bancaires et contrôle d'accès |
-| `packages/core` | Journal, positions, prix de revient, plan par étapes, lecture des CSV |
+| `packages/core` | Journal, positions, prix de revient, indicateurs, plan par étapes, lecture des CSV |
 | `migrations` | Schéma de la base D1 |
 
 ## Développer

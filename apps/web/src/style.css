@@ -599,6 +599,137 @@ code {
   font-size: 0.875rem;
 }
 
+.wealth,
+.figures,
+.split {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 44rem;
+}
+.figures,
+.split {
+  padding-top: 1rem;
+}
+.hero {
+  display: grid;
+}
+.hero strong {
+  font-size: 3rem;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chart {
+  position: relative;
+  min-height: 13.75rem;
+  touch-action: pan-y;
+}
+.chart svg {
+  display: block;
+}
+.chart text {
+  fill: var(--quiet);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.chart .grid {
+  stroke: var(--line);
+}
+.chart .axis,
+.chart .cross {
+  stroke: var(--quiet);
+}
+.chart .line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chart .area {
+  fill: var(--ink);
+  opacity: 0.1;
+}
+.chart circle {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+.tip {
+  position: absolute;
+  top: 0;
+  display: grid;
+  width: 12rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.tip.low {
+  top: auto;
+  bottom: 2.25rem;
+}
+.tip[hidden] {
+  display: none;
+}
+.tip span {
+  color: var(--quiet);
+}
+.readings {
+  max-height: 20rem;
+  overflow: auto;
+}
+.figures dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: start;
+  gap: 0.75rem;
+}
+.figures dl > div {
+  height: 100%;
+  padding: 1rem 1.25rem;
+  background: var(--sheet);
+}
+.figures dt,
+.figures dd {
+  padding: 0;
+}
+.figures dd:not(.hint) {
+  font-size: 1.75rem;
+  font-weight: 650;
+  font-variant-numeric: normal;
+}
+.figures dd.hint {
+  font-size: 0.875rem;
+}
+.split li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.625rem 0;
+}
+.split .hint {
+  min-width: 3rem;
+  text-align: right;
+}
+.bar {
+  height: 0.75rem;
+}
+.bar div {
+  height: 100%;
+  min-width: 2px;
+  background: var(--ink);
+  border-radius: 0 0.25rem 0.25rem 0;
+}
+
 @media (min-width: 48rem) {
   .platforms tbody th {
     padding-right: 2rem;

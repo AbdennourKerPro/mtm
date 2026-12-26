@@ -71,14 +71,27 @@ export function sumTotals(list: Iterable<Totals>): Totals {
 /**
  * Rejoue le journal. Le prix de revient suit la règle française du prix moyen pondéré :
  * un achat (frais compris) fait bouger la moyenne, une vente la laisse inchangée.
+ * `onDay` reçoit, à la fin de chaque jour du journal, la valeur de chaque compte : liquidités et titres au prix de revient.
  */
-export function computePortfolio(events: Iterable<LedgerEvent>): Portfolio {
+export function computePortfolio(events: Iterable<LedgerEvent>, onDay?: (date: string, values: Map<string, Decimal>) => void): Portfolio {
   const positions = new Map<string, Position>();
   const accounts = new Map<string, Totals>();
   const balanceDates = new Map<string, string>();
   const issues: Portfolio["issues"] = [];
 
+  let today = "";
+  const closeDay = () => {
+    if (!onDay || !today) return;
+    const values = new Map([...accounts].map(([id, t]) => [id, t.cash]));
+    for (const p of positions.values()) values.set(p.accountId, values.get(p.accountId)!.plus(p.cost));
+    onDay(today, values);
+  };
+
   for (const e of activeOperations(events)) {
+    if (e.date !== today) {
+      closeDay();
+      today = e.date;
+    }
     const { accountId } = e.payload;
     let t = accounts.get(accountId);
     if (!t) accounts.set(accountId, (t = emptyTotals()));
@@ -136,6 +149,8 @@ export function computePortfolio(events: Iterable<LedgerEvent>): Portfolio {
       else t.taxes = t.taxes.plus(amount);
     }
   }
+
+  closeDay();
 
   const open = [...positions.values()].filter((p) => !p.quantity.isZero());
   for (const p of open) {

@@ -2,6 +2,7 @@ import { computePortfolio, type Pocket as PocketId, sumTotals } from "@mtm/core"
 import { type ReactNode, useEffect, useMemo } from "react";
 import { useBanks } from "./useBanks.ts";
 import { money } from "./format.ts";
+import { Indicators } from "./Indicators.tsx";
 import { useInstall } from "./install.ts";
 import { Journal } from "./Journal.tsx";
 import { Plan, stepTitle } from "./Plan.tsx";
@@ -24,12 +25,7 @@ const icons: Record<string, ReactNode> = {
 const screens = [
   { path: "/", name: "Aujourd’hui" },
   { path: "/portefeuille", name: "Portefeuille" },
-  {
-    path: "/indicateurs",
-    name: "Indicateurs",
-    empty: "Rien à mesurer pour l’instant",
-    next: "Performance, risque et répartition s’afficheront quand tu auras un premier placement et que les cours des titres seront branchés.",
-  },
+  { path: "/indicateurs", name: "Indicateurs" },
   { path: "/plan", name: "Plan" },
   { path: "/journal", name: "Journal" },
   {
@@ -82,6 +78,8 @@ export function App() {
           <Journal store={store} />
         ) : screen.path === "/portefeuille" ? (
           <Portfolio store={store} banks={banks} />
+        ) : screen.path === "/indicateurs" ? (
+          <Indicators store={store} />
         ) : screen.path === "/plan" ? (
           <Plan store={store} />
         ) : (

@@ -1,14 +1,13 @@
 import { RULES, type StepId } from "@mtm/core";
 import { type ReactNode, useState } from "react";
 import { AccountForm } from "./AccountForm.tsx";
-import { day, round } from "./format.ts";
+import { day, percent, round } from "./format.ts";
 import { Lexicon, Term } from "./Lexicon.tsx";
 import { Platforms } from "./Platforms.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import type { Snapshot } from "./store.ts";
 import { type PlanView, usePlan } from "./usePlan.ts";
 
-const percent = (v: number) => `${String(v).replace(".", ",")} %`;
 const months = (n: number) => (n === 1 ? "un mois" : `${n} mois`);
 const external = (href: string, text: string) => (
   <a href={href} target="_blank" rel="noreferrer">
