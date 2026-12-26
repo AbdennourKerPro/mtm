@@ -1,0 +1,24 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "mtm",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Une seule porte d'entrée : le domaine protégé par Cloudflare Access.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "mtm.abdennour.tech", "custom_domain": true }],
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "mtm", "database_id": "a229f2b7-011a-4298-b94d-a60b72fb433f", "migrations_dir": "../../migrations" }
+  ],
+  // Identifiants publics, sans valeur secrète : ils servent à vérifier les jetons d'Access.
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "https://holy-forest-c167.cloudflareaccess.com",
+    "ACCESS_AUD": "f6b75073063d89e48441a35f65f6efc1dd8ff8a8f581163774df1761923c47f6"
+  },
+  "observability": { "enabled": true }
+}

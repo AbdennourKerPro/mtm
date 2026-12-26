@@ -1,0 +1,16 @@
+{
+  "name": "mtm",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19" },
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev:api": "npm run dev -w @mtm/worker",
+    "dev:web": "npm run dev -w @mtm/web",
+    "build": "npm run build -w @mtm/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "db:local": "npm run db:local -w @mtm/worker",
+    "deploy": "npm run build && npm run deploy -w @mtm/worker"
+  }
+}
