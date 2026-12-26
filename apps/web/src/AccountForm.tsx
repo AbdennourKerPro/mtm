@@ -47,7 +47,7 @@ export function AccountForm({ account, envelope: initial = "Livret A", onClose }
           </Field>
         )}
         {!reserve && (
-          <Field label="Poche" hint="Dans le doute, choisis le long terme.">
+          <Field label="Pour quand ?" hint={`Dans le doute, choisis « ${POCKETS.long} ».`}>
             <select name="pocket" defaultValue={account?.pocket === "court" ? "court" : "long"}>
               <option value="long">{POCKETS.long}</option>
               <option value="court">{POCKETS.court}</option>

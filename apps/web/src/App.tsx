@@ -1,11 +1,11 @@
 import { useEffect } from "react";
+import { Accounts } from "./Accounts.tsx";
 import { Assistant } from "./Assistant.tsx";
 import { useAssistant } from "./useAssistant.ts";
 import { useBanks } from "./useBanks.ts";
+import { History } from "./History.tsx";
 import { Home } from "./Home.tsx";
-import { Journal } from "./Journal.tsx";
 import { Plan } from "./Plan.tsx";
-import { Portfolio } from "./Portfolio.tsx";
 import { follow, usePath } from "./router.ts";
 import { type Snapshot, synchronize, useStore } from "./store.ts";
 
@@ -45,11 +45,16 @@ export function App() {
       </nav>
       <main>
         <SyncNotice store={store} />
+        {screen === past && (
+          <a className="back" href="/comptes" onClick={follow}>
+            Retour aux comptes
+          </a>
+        )}
         <h1 className={screen.path === "/" ? "visually-hidden" : undefined}>{screen.name}</h1>
         {!store.ready ? null : screen.path === "/historique" ? (
-          <Journal store={store} />
+          <History store={store} />
         ) : screen.path === "/comptes" ? (
-          <Portfolio store={store} banks={banks} />
+          <Accounts store={store} banks={banks} />
         ) : screen.path === "/plan" ? (
           <Plan store={store} />
         ) : screen.path === "/assistant" ? (

@@ -1,0 +1,235 @@
+import { type Account, activeOperations, BANK_DEVICE, computePortfolio, emptyTotals, type Pocket, type Portfolio, sumTotals } from "@mtm/core";
+import { type ReactNode, useMemo, useState } from "react";
+import { AccountForm, BalanceForm } from "./AccountForm.tsx";
+import { Banks } from "./Banks.tsx";
+import { day, gain, money, POCKETS, quantity } from "./format.ts";
+import { knownAssets } from "./History.tsx";
+import { Term } from "./Lexicon.tsx";
+import { OperationForm } from "./OperationForm.tsx";
+import { follow } from "./router.ts";
+import type { Snapshot } from "./store.ts";
+import type { useBanks } from "./useBanks.ts";
+
+type BankState = ReturnType<typeof useBanks>;
+
+/** Les comptes que la banque tient à jour. Si elle cesse de répondre pour l'un d'eux, il redevient modifiable à la main. */
+function fedByBank(store: Snapshot, status: BankState["status"]) {
+  if (status && !status.connections.some((c) => !c.error)) return new Set<string>();
+  const last = new Map<string, { bank: boolean; date: string }>();
+  let latest = "";
+  for (const e of activeOperations(store.events)) {
+    if (e.type !== "balance") continue;
+    const bank = e.deviceId === BANK_DEVICE;
+    last.set(e.payload.accountId, { bank, date: e.date });
+    if (bank) latest = e.date;
+  }
+  return new Set([...last].filter(([, l]) => l.bank && l.date === latest).map(([id]) => id));
+}
+
+export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }) {
+  const [balancing, setBalancing] = useState<Account | null>(null);
+  const [editing, setEditing] = useState<Account | "new" | null>(null);
+  const [trading, setTrading] = useState(false);
+  const portfolio = useMemo(() => computePortfolio(store.events), [store.events]);
+  const fed = useMemo(() => fedByBank(store, banks.status), [store.events, banks.status]);
+
+  const totalsOf = (accounts: Account[]) => sumTotals(accounts.flatMap((a) => portfolio.accounts.get(a.id) ?? []));
+  const all = totalsOf(store.accounts);
+  const reserve = store.accounts.filter((a) => a.pocket === "reserve");
+  const invested = store.accounts.filter((a) => a.pocket !== "reserve");
+  const hidden = store.allAccounts.filter((a) => a.hidden);
+  const hasHistory = store.allAccounts.some((a) => a.pocket !== "reserve") || activeOperations(store.events).some((e) => e.type !== "balance");
+
+  return (
+    <>
+      {portfolio.issues.length > 0 && (
+        <p className="issue" role="status">
+          {portfolio.issues.length} {portfolio.issues.length > 1 ? "opérations n’ont pas pu être comptées" : "opération n’a pas pu être comptée"}. Le
+          détail est dans l’historique.
+        </p>
+      )}
+      <div className="layout accounts">
+        <section className="overview">
+          {store.accounts.length > 0 ? (
+            <>
+              <h2>Total</h2>
+              <p className="figure">{money(all.cash.plus(all.cost))}</p>
+            </>
+          ) : (
+            <div className="empty">
+              <h2>Aucun compte pour l’instant</h2>
+              <p>Commence par ton livret et ton compte courant : leur solde suffit. Tu ajouteras tes placements le jour où tu en auras.</p>
+            </div>
+          )}
+          <div className="actions">
+            <button type="button" onClick={() => setEditing("new")}>
+              Ajouter un compte
+            </button>
+          </div>
+        </section>
+
+        <div className="groups">
+          {reserve.length > 0 && (
+            <Group pocket="reserve" total={money(totalsOf(reserve).cash)}>
+              <ul>
+                {reserve.map((a) => {
+                  const date = portfolio.balanceDates.get(a.id);
+                  return (
+                    <li key={a.id}>
+                      <AccountName account={a} onEdit={setEditing} />
+                      <div className="amount">
+                        {date && <strong>{money(portfolio.accounts.get(a.id)!.cash)}</strong>}
+                        <span className="hint">{date ? `le ${day(date)}` : "Solde à renseigner"}</span>
+                      </div>
+                      {!fed.has(a.id) && (
+                        <button type="button" className="link" onClick={() => setBalancing(a)} aria-label={`Mettre à jour le solde de ${a.name}`}>
+                          Mettre à jour le solde
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Group>
+          )}
+          {(["long", "court"] as Pocket[]).map((pocket) => {
+            const accounts = invested.filter((a) => a.pocket === pocket);
+            if (accounts.length === 0) return null;
+            const t = totalsOf(accounts);
+            return (
+              <Group key={pocket} pocket={pocket} total={money(t.cash.plus(t.cost))}>
+                <ul>
+                  {accounts.map((a) => (
+                    <Invested key={a.id} account={a} portfolio={portfolio} onEdit={setEditing} />
+                  ))}
+                </ul>
+              </Group>
+            );
+          })}
+          {invested.length > 0 && <Placements totals={totalsOf(invested)} onTrade={() => setTrading(true)} />}
+        </div>
+
+        <div className="rest">
+          <Banks {...banks} />
+          {hasHistory && (
+            <p>
+              <a href="/historique" onClick={follow}>
+                Voir l’historique des opérations
+              </a>
+            </p>
+          )}
+          {hidden.length > 0 && (
+            <details>
+              <summary>Comptes qui ne sont plus suivis</summary>
+              <div className="actions">
+                {hidden.map((a) => (
+                  <button key={a.id} type="button" className="quiet" onClick={() => setEditing(a)}>
+                    {a.name}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+      </div>
+      {balancing && <BalanceForm account={balancing} onClose={() => setBalancing(null)} />}
+      {editing && <AccountForm account={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+      {trading && <OperationForm accounts={invested} assets={knownAssets(store.events)} onClose={() => setTrading(false)} />}
+    </>
+  );
+}
+
+function Group({ pocket, total, children }: { pocket: Pocket; total: string; children: ReactNode }) {
+  return (
+    <section className={`group dot-${pocket}`}>
+      <header>
+        <h2>{POCKETS[pocket]}</h2>
+        <strong>{total}</strong>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function AccountName({ account, onEdit }: { account: Account; onEdit: (a: Account) => void }) {
+  return (
+    <div className="name">
+      <h3>
+        <button type="button" onClick={() => onEdit(account)} aria-label={`Modifier ${account.name}`}>
+          {account.name}
+        </button>
+      </h3>
+      {account.name !== account.envelope && <span className="hint">{account.envelope}</span>}
+    </div>
+  );
+}
+
+function Invested({ account, portfolio, onEdit }: { account: Account; portfolio: Portfolio; onEdit: (a: Account) => void }) {
+  const t = portfolio.accounts.get(account.id) ?? emptyTotals();
+  const positions = portfolio.positions.filter((p) => p.accountId === account.id);
+  return (
+    <li>
+      <AccountName account={account} onEdit={onEdit} />
+      <div className="amount">
+        <strong>{money(t.cash.plus(t.cost))}</strong>
+        {!t.cash.isZero() && <span className="hint">dont {money(t.cash)} pas encore investis</span>}
+      </div>
+      {t.cash.isNegative() && <p className="hint">Il manque sans doute un versement dans l’historique : le compte a dépensé plus qu’il n’a reçu.</p>}
+      {positions.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Titre</th>
+              <th scope="col">Quantité</th>
+              <th scope="col">Prix de revient unitaire</th>
+              <th scope="col">Investi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {positions.map((p) => (
+              <tr key={p.asset.id}>
+                <th scope="row">
+                  {p.asset.name}
+                  {p.asset.name !== p.asset.id && <small>{p.asset.id}</small>}
+                </th>
+                <td data-label="Quantité">{quantity(p.quantity)}</td>
+                <td data-label="Prix de revient unitaire">{money(p.unitCost)}</td>
+                <td data-label="Investi">{money(p.cost)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </li>
+  );
+}
+
+function Placements({ totals, onTrade }: { totals: ReturnType<typeof emptyTotals>; onTrade: () => void }) {
+  return (
+    <section className="placements">
+      <h2>Tes placements</h2>
+      <dl className="totals">
+        <div>
+          <dt>Investi</dt>
+          <dd>{money(totals.cost)}</dd>
+        </div>
+        <div>
+          <dt>Gains et dividendes</dt>
+          <dd>{gain(totals.realized.plus(totals.dividends))}</dd>
+        </div>
+        <div>
+          <dt>Frais payés</dt>
+          <dd>{money(totals.fees)}</dd>
+        </div>
+      </dl>
+      <p className="hint">
+        Tes titres sont comptés à leur <Term word="Prix de revient">prix de revient</Term>, pas à leur valeur du jour.
+      </p>
+      <div className="actions">
+        <button type="button" className="quiet" onClick={onTrade}>
+          Ajouter une opération
+        </button>
+      </div>
+    </section>
+  );
+}

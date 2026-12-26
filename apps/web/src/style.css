@@ -160,6 +160,30 @@ button.link {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
+.back {
+  justify-self: start;
+  margin-bottom: -1rem;
+}
+/* Le survol n'existe qu'avec une souris. */
+@media (hover: hover) {
+  button:not(:disabled):hover,
+  .button:hover {
+    filter: brightness(1.15);
+  }
+  button.quiet:not(:disabled):hover {
+    background: var(--feuille);
+    box-shadow: inset 0 0 0 1px var(--discret);
+    filter: none;
+  }
+  a:hover,
+  .name button:hover {
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
+  }
+  nav a:hover {
+    color: var(--encre);
+  }
+}
 button:disabled {
   opacity: 0.45;
   cursor: default;
@@ -194,79 +218,133 @@ ul {
 }
 .month li {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.25rem 1rem;
-  padding: 0.875rem 1rem;
-  background: var(--feuille);
-  border-bottom: 1px solid var(--trait);
+  grid-template: "what amount" "when cancel" "where cancel" / 1fr auto;
+  gap: 0 1rem;
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--trait);
 }
-.month li > div,
+.when {
+  grid-area: when;
+}
+.what {
+  grid-area: what;
+}
+.where {
+  grid-area: where;
+}
+.month .amount {
+  grid-area: amount;
+}
+.month li button {
+  grid-area: cancel;
+  justify-self: end;
+  align-self: end;
+}
+.what,
 .amount {
   display: grid;
   align-content: start;
 }
-.month li strong {
+.what strong {
   overflow-wrap: anywhere;
 }
 .amount {
   justify-items: end;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.month li button {
-  grid-column: 2;
-  justify-self: end;
+  text-align: right;
 }
 
-.holdings {
+/* Comptes */
+.overview,
+.groups,
+.rest,
+.group,
+.placements {
   display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.overview {
   gap: 0.75rem;
 }
-.holdings article {
+.groups,
+.rest {
+  gap: 2rem;
+}
+.group header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+.group header::before {
+  content: "";
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  background: var(--dot);
+  border-radius: 2px;
+}
+.group h2 {
+  flex: 1;
+}
+.group li {
   display: grid;
-  gap: 1rem;
-  padding: 1rem 1.25rem 1.25rem;
-  background: var(--feuille);
-  border-top: 4px solid var(--foret);
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--trait);
 }
-.holdings-court article {
-  border-color: var(--roche);
+.group li:last-child {
+  border-bottom: 1px solid var(--trait);
 }
-.holdings-reserve article {
-  border-color: var(--eau);
+.group li > button {
+  justify-self: start;
+  margin: -0.5rem 0;
+  padding-inline: 0;
+  font-weight: 450;
 }
-.holdings li,
+.group li > p,
+.group li > table {
+  grid-column: 1 / -1;
+}
+.name {
+  display: grid;
+  min-width: 0;
+}
+.name button {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  border-radius: 0.125rem;
+  font-weight: 650;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--trait);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+  overflow-wrap: anywhere;
+}
 .banks > ul > li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
   padding: 0.75rem 0;
-  border-bottom: 1px solid var(--trait);
+  border-top: 1px solid var(--trait);
 }
-.holdings li > div:first-child,
 .banks > ul > li > div:first-child {
   display: grid;
   flex: 1 1 12rem;
 }
-.sum {
-  display: flex;
-  justify-content: space-between;
-  font-variant-numeric: tabular-nums;
-}
-.holdings header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-}
-.holdings header button {
-  margin-left: auto;
-}
 h3 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: 1rem;
+  font-weight: 650;
 }
 table {
   width: 100%;
@@ -398,11 +476,6 @@ a {
   display: grid;
   gap: 0.75rem;
   max-width: 44rem;
-}
-.banks,
-.platforms,
-.lexicon {
-  padding-top: 1rem;
 }
 main > .hint {
   max-width: 44rem;
@@ -832,11 +905,11 @@ textarea {
     border-radius: 0.5rem;
   }
   .month li {
-    grid-template-columns: 1fr auto auto;
+    grid-template: "when what where amount cancel" / 10rem 1fr 10rem 8rem auto;
     align-items: center;
   }
   .month li button {
-    grid-column: 3;
+    align-self: center;
   }
   thead {
     display: table-header-group;
@@ -863,7 +936,7 @@ textarea {
     content: none;
   }
   .totals {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
   .shell {
     display: grid;
@@ -910,9 +983,6 @@ textarea {
   nav a svg {
     width: 1.375rem;
   }
-  nav a:hover {
-    color: var(--encre);
-  }
   nav a[aria-current] {
     background: var(--carte);
     color: var(--encre);
@@ -936,6 +1006,19 @@ textarea {
   }
   .side {
     gap: 2rem;
+  }
+  .accounts {
+    grid-template: "groups overview" "groups rest" 1fr / minmax(0, 1.7fr) minmax(0, 1fr);
+    gap: 2.5rem 3.5rem;
+  }
+  .overview {
+    grid-area: overview;
+  }
+  .groups {
+    grid-area: groups;
+  }
+  .rest {
+    grid-area: rest;
   }
   .beacon {
     grid-template-columns: 1fr auto;

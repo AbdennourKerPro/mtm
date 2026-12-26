@@ -23,7 +23,7 @@ export function Banks({ status, disconnect }: { status: BankStatus | null; disco
 
   return (
     <section className="banks">
-      <h2>Connexions bancaires</h2>
+      <h2>Banques connectées</h2>
       {outcome === "refus" && <p role="alert">La connexion a été refusée ou annulée à la banque.</p>}
       {outcome === "erreur" && <p role="alert">La connexion n’a pas abouti. Recommence depuis MTM.</p>}
       {error && <p role="alert">{error}</p>}

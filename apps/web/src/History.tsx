@@ -34,26 +34,29 @@ function download(store: Snapshot) {
   const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `mtm-journal-${new Date().toLocaleDateString("sv-SE")}.json`;
+  a.download = `mtm-historique-${new Date().toLocaleDateString("sv-SE")}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export function Journal({ store }: { store: Snapshot }) {
+/** Les titres déjà saisis, pour ne pas retaper leur nom. */
+export function knownAssets(events: Iterable<LedgerEvent>) {
+  const map = new Map<string, Asset>();
+  for (const e of activeOperations(events) as Operation[]) if (e.payload.asset) map.set(e.payload.asset.id, e.payload.asset);
+  return [...map.values()];
+}
+
+export function History({ store }: { store: Snapshot }) {
   const [open, setOpen] = useState<"account" | "operation" | "import" | null>(null);
   const [voiding, setVoiding] = useState<Operation | null>(null);
-  // Les soldes relevés par la banque noieraient les opérations : ils se lisent dans le portefeuille.
+  // Les soldes relevés par la banque noieraient les opérations : ils se lisent dans les comptes.
   const operations = useMemo(
     () => (activeOperations(store.events) as Operation[]).filter((e) => e.deviceId !== BANK_DEVICE).reverse(),
     [store.events],
   );
   const invested = store.accounts.filter((a) => !isReserve(a.envelope));
   const issues = useMemo(() => new Map(computePortfolio(store.events).issues.map((i) => [i.eventId, i.message])), [store.events]);
-  const assets = useMemo(() => {
-    const map = new Map<string, Asset>();
-    for (const e of operations) if (e.payload.asset && !map.has(e.payload.asset.id)) map.set(e.payload.asset.id, e.payload.asset);
-    return [...map.values()];
-  }, [operations]);
+  const assets = useMemo(() => knownAssets(store.events), [store.events]);
   const close = () => setOpen(null);
   const months = Map.groupBy(operations, (e) => monthOf(e.date));
 
@@ -63,7 +66,7 @@ export function Journal({ store }: { store: Snapshot }) {
         <section className="empty">
           <h2>Rien à noter avant ton premier placement</h2>
           <p>
-            Le journal garde tes achats, ventes et dividendes. Il servira quand tu auras ouvert un <Term word="PEA" /> ou un autre compte de placement. D’ici là,
+            L’historique garde tes achats, ventes et dividendes. Il servira quand tu auras ouvert un <Term word="PEA" /> ou un autre compte de placement. D’ici là,
             suis ton <a href="/plan" onClick={follow}>plan</a>.
           </p>
           <div className="actions">
@@ -82,14 +85,14 @@ export function Journal({ store }: { store: Snapshot }) {
           </button>
           {operations.length > 0 && (
             <button type="button" className="quiet" onClick={() => download(store)}>
-              Exporter le journal
+              Exporter l’historique
             </button>
           )}
         </div>
       )}
       {invested.length > 0 && operations.length === 0 && (
         <section className="empty">
-          <h2>Le journal est vide</h2>
+          <h2>L’historique est vide</h2>
           <p>Saisis ta première opération ou importe le relevé de ton courtier.</p>
         </section>
       )}
@@ -99,22 +102,22 @@ export function Journal({ store }: { store: Snapshot }) {
           <ul>
             {list.map((e) => (
               <li key={e.id}>
-                <div>
+                <span className="when hint">{day(e.date)}</span>
+                <div className="what">
                   <strong>
                     {operationName(e)}
                     {e.payload.asset && ` ${e.payload.asset.name}`}
                   </strong>
-                  <span className="hint">
-                    {[day(e.date), detail(e), accountName(store.allAccounts, e.payload.accountId)].filter(Boolean).join(", ")}
-                  </span>
+                  {detail(e) && <span className="hint">{detail(e)}</span>}
                   {e.payload.note && <span className="hint">{e.payload.note}</span>}
                   {issues.has(e.id) && <span className="issue">{issues.get(e.id)}</span>}
                 </div>
+                <span className="where hint">{accountName(store.allAccounts, e.payload.accountId)}</span>
                 <span className="amount">
                   {total(e)}
                   {e.seq === undefined && <small>En attente d’envoi</small>}
                 </span>
-                <button type="button" className="quiet" onClick={() => setVoiding(e)} aria-label={`Annuler : ${operationName(e)} du ${day(e.date)}`}>
+                <button type="button" className="link" onClick={() => setVoiding(e)} aria-label={`Annuler : ${operationName(e)} du ${day(e.date)}`}>
                   Annuler
                 </button>
               </li>

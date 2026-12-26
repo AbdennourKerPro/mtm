@@ -110,7 +110,7 @@ export function ImportForm({ accounts, existing, onClose }: { accounts: Account[
               <strong>
                 {fresh.length} sur {rows.length} lignes à importer.
               </strong>
-              {valid.length > fresh.length && ` ${valid.length - fresh.length} déjà dans le journal.`}
+              {valid.length > fresh.length && ` ${valid.length - fresh.length} déjà dans l’historique.`}
               {refused.length > 0 && ` ${refused.length} ${refused.length > 1 ? "illisibles, laissées" : "illisible, laissée"} de côté :`}
             </p>
             {refused.length > 0 && (
