@@ -8,7 +8,7 @@ import { ProfileForm } from "./ProfileForm.tsx";
 import type { Snapshot } from "./store.ts";
 import { type PlanView, usePlan } from "./usePlan.ts";
 
-const months = (n: number) => (n === 1 ? "un mois" : `${n} mois`);
+export const months = (n: number) => (n === 1 ? "un mois" : `${n} mois`);
 const external = (href: string, text: string) => (
   <a href={href} target="_blank" rel="noreferrer">
     {text}

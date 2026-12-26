@@ -2,7 +2,6 @@ import type { WealthDay } from "@mtm/core";
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import { compact, day, money, shortDay } from "./format.ts";
 
-const HEIGHT = 220;
 const TOP = 12;
 const BOTTOM = 28;
 const LEFT = 56;
@@ -32,6 +31,8 @@ export function WealthChart({ days, names }: { days: WealthDay[]; names: (ids: s
     return () => observer.disconnect();
   }, []);
 
+  // Plus basse sur téléphone, pour laisser voir la suite de l'écran.
+  const HEIGHT = width < 480 ? 160 : 220;
   const first = days[0]!;
   const last = days.at(-1)!;
   const ticks = scale(days.map((d) => d.total.toNumber()));

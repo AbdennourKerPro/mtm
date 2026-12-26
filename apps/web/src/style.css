@@ -59,7 +59,7 @@ h2 {
 main {
   display: grid;
   gap: 1.5rem;
-  max-width: 62rem;
+  max-width: 66rem;
   padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem calc(var(--nav) + 2rem + env(safe-area-inset-bottom));
 }
 nav {
@@ -100,50 +100,6 @@ nav a[aria-current] svg {
 }
 .brand {
   display: none;
-}
-.pockets {
-  display: grid;
-  gap: 0.75rem;
-}
-.pocket {
-  background: var(--feuille);
-  overflow: hidden;
-  border-radius: 0.25rem;
-}
-.pocket svg {
-  display: block;
-  width: 100%;
-  height: 6.5rem;
-  fill: none;
-  stroke-width: 1.1;
-}
-.pocket-court svg {
-  stroke: var(--roche);
-}
-.pocket-reserve svg {
-  stroke: var(--eau);
-}
-.pocket-long svg {
-  stroke: var(--foret);
-}
-.pocket-text {
-  display: grid;
-  gap: 0.25rem;
-  padding: 1rem 1.25rem 1.25rem;
-}
-.pocket-text p {
-  color: var(--discret);
-}
-.pocket-text .pocket-state {
-  margin-top: 0.5rem;
-  color: var(--encre);
-  font-weight: 600;
-}
-
-.device {
-  display: grid;
-  gap: 0.75rem;
-  padding-top: 0.5rem;
 }
 dl {
   display: grid;
@@ -196,6 +152,13 @@ button.quiet {
   background: none;
   color: var(--encre);
   box-shadow: inset 0 0 0 1px var(--trait);
+}
+button.link {
+  padding-inline: 0.25rem;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 button:disabled {
   opacity: 0.45;
@@ -428,21 +391,6 @@ textarea {
 a {
   color: inherit;
 }
-.next {
-  display: grid;
-  gap: 0.125rem;
-  padding: 1rem 1.25rem;
-  background: var(--encre);
-  color: var(--carte);
-  border-radius: 0.25rem;
-  text-decoration: none;
-}
-.next strong {
-  font-stretch: 80%;
-  font-size: 1.375rem;
-  font-weight: 650;
-  line-height: 1.2;
-}
 .summary,
 .banks,
 .platforms,
@@ -587,25 +535,154 @@ code {
   font-size: 0.875rem;
 }
 
-.wealth,
-.figures,
-.split {
+/* Accueil */
+.beacon {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: var(--balise);
+  color: var(--sur-balise);
+  border-radius: 0.625rem;
+}
+.beacon-text {
   display: grid;
   gap: 0.75rem;
-  max-width: 44rem;
+  max-width: 34rem;
 }
-.figures,
-.split {
-  padding-top: 1rem;
+.beacon h2 {
+  font-size: 2.125rem;
+  font-stretch: 75%;
+  font-weight: 750;
 }
-.hero {
+.beacon button,
+.beacon .button {
+  justify-self: start;
+  background: var(--sur-balise);
+  color: var(--balise);
+}
+.beacon :focus-visible {
+  outline-color: var(--sur-balise);
+}
+.beacon progress {
+  accent-color: var(--sur-balise);
+  background: rgb(23 36 28 / 0.18);
+}
+.beacon progress::-webkit-progress-bar {
+  background: rgb(23 36 28 / 0.18);
+}
+.beacon progress::-webkit-progress-value {
+  background: var(--sur-balise);
+}
+.beacon progress::-moz-progress-bar {
+  background: var(--sur-balise);
+}
+.trail {
+  --point: 0.875rem;
+  display: flex;
+  align-items: center;
+  height: 1.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.trail li {
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+.trail li:last-child {
+  flex: none;
+}
+.trail li::before {
+  content: "";
+  flex: none;
+  width: var(--point);
+  height: var(--point);
+  border: 2px solid;
+  border-radius: 50%;
+}
+.trail li:not(:last-child)::after {
+  content: "";
+  flex: 1;
+  border-top: 2px dashed;
+}
+.trail .walked:not(:last-child)::after {
+  border-top-style: solid;
+}
+.trail .done::before {
+  background: currentColor;
+}
+.trail .now {
+  --point: 1.375rem;
+  font-weight: 700;
+}
+.trail .now::before {
+  border-width: 5px;
+}
+.trail span {
+  display: none;
+}
+.layout,
+.side {
   display: grid;
+  align-content: start;
+  gap: 1.5rem;
+  min-width: 0;
 }
-.hero strong {
-  font-size: 3rem;
-  font-weight: 650;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+.money,
+.safety {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.money > details {
+  border: 0;
+}
+.figure {
+  font-size: 3.25rem;
+  font-stretch: 75%;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.lines li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--trait);
+  font-variant-numeric: tabular-nums;
+}
+.lines li:last-child {
+  border-bottom: 1px solid var(--trait);
+}
+.lines li::before {
+  content: "";
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  background: var(--dot);
+  border-radius: 2px;
+}
+.lines span {
+  flex: 1;
+}
+.dot-reserve {
+  --dot: var(--eau);
+}
+.dot-long {
+  --dot: var(--foret);
+}
+.dot-court {
+  --dot: var(--roche);
+}
+.install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
 }
 .ranges {
   display: flex;
@@ -614,7 +691,6 @@ code {
 }
 .chart {
   position: relative;
-  min-height: 13.75rem;
   touch-action: pan-y;
 }
 .chart svg {
@@ -640,8 +716,8 @@ code {
   stroke-linecap: round;
 }
 .chart .area {
-  fill: var(--encre);
-  opacity: 0.1;
+  fill: var(--foret);
+  opacity: 0.16;
 }
 .chart circle {
   fill: var(--encre);
@@ -675,49 +751,6 @@ code {
   max-height: 20rem;
   overflow: auto;
 }
-.figures dl {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  align-items: start;
-  gap: 0.75rem;
-}
-.figures dl > div {
-  height: 100%;
-  padding: 1rem 1.25rem;
-  background: var(--feuille);
-}
-.figures dt,
-.figures dd {
-  padding: 0;
-}
-.figures dd:not(.hint) {
-  font-size: 1.75rem;
-  font-weight: 650;
-  font-variant-numeric: normal;
-}
-.figures dd.hint {
-  font-size: 0.875rem;
-}
-.split li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 0.25rem 1rem;
-  padding: 0.625rem 0;
-}
-.split .hint {
-  min-width: 3rem;
-  text-align: right;
-}
-.bar {
-  height: 0.75rem;
-}
-.bar div {
-  height: 100%;
-  min-width: 2px;
-  background: var(--encre);
-  border-radius: 0 0.25rem 0.25rem 0;
-}
-
 .chat {
   display: grid;
   gap: 1.5rem;
@@ -884,9 +917,6 @@ textarea {
     background: var(--carte);
     color: var(--encre);
   }
-  .pocket svg {
-    height: 8.25rem;
-  }
   dl {
     grid-template-columns: 14rem 1fr;
     align-items: center;
@@ -895,5 +925,50 @@ textarea {
   dd {
     padding: 0.5rem 0;
     font-size: 1rem;
+  }
+}
+
+/* Ordinateur : ce qu'on lit à gauche, ce qu'on consulte à droite. */
+@media (min-width: 70rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    gap: 3.5rem;
+  }
+  .side {
+    gap: 2rem;
+  }
+  .beacon {
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 1.5rem 3rem;
+    padding: 1.75rem 2rem 2rem;
+  }
+  .beacon h2 {
+    font-size: 2.75rem;
+  }
+  .trail {
+    grid-column: 1 / -1;
+    height: auto;
+    margin-bottom: 1.5rem;
+  }
+  .trail li {
+    position: relative;
+    height: 1.375rem;
+  }
+  .trail span {
+    display: block;
+    position: absolute;
+    top: 1.625rem;
+    left: 0;
+    white-space: nowrap;
+  }
+  .trail li:last-child {
+    width: 5.5rem;
+  }
+  .figure {
+    font-size: 3.75rem;
+  }
+  .safety {
+    order: -1;
   }
 }
