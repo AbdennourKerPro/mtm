@@ -156,6 +156,36 @@ export function describeAccount(bank: string, a: SessionAccount): Pick<Account, 
   return { name: `${envelope} ${bank}`, envelope, pocket: "reserve" };
 }
 
+/** Deux comptes de même type dans la même banque : on ajoute ce qui les distingue. */
+export function nameAccounts(bank: string, accounts: SessionAccount[]) {
+  const names = accounts.map((a) => describeAccount(bank, a).name);
+  return accounts.map((a, i) => {
+    const twins = accounts.filter((_, j) => names[j] === names[i]);
+    if (twins.length === 1) return names[i]!;
+    const labels = [
+      (t: SessionAccount) => (t.details ?? t.product)?.trim().slice(0, 40),
+      (t: SessionAccount) => t.account_id?.iban?.replace(/\s/g, "").slice(-4),
+    ];
+    for (const label of labels) {
+      const all = twins.map(label);
+      if (all.every(Boolean) && new Set(all).size === twins.length) return `${names[i]} (${label(a)})`;
+    }
+    return `${names[i]} (${twins.indexOf(a) + 1})`;
+  });
+}
+
+/** Une carte ou un crédit n'est pas de l'argent disponible : leur solde fausserait le total. */
+const NOT_CASH: Record<string, string> = { CARD: "carte", LOAN: "crédit" };
+/** Devise non précisée, ou compte en plusieurs devises : seule la lecture des soldes dira s'il contient des euros. */
+const UNKNOWN_CURRENCY = "XXX";
+
+interface Linked {
+  uid: string;
+  accountId: string;
+  /** La banque n'a pas annoncé d'euros : ne pas en trouver n'est pas une panne. */
+  unsure?: boolean;
+}
+
 /** Retour de la banque : échange le code contre une session, puis crée les comptes qui manquent. */
 export async function complete(db: D1Database, call: Call, state: string, code: string, now: Date) {
   const request = await db
@@ -165,18 +195,23 @@ export async function complete(db: D1Database, call: Call, state: string, code: 
   if (!request) throw new BankError("Demande inconnue ou trop ancienne");
   const session = await call<{ session_id: string; accounts: SessionAccount[]; access: { valid_until: string } }>("POST", "/sessions", { code });
 
-  const linked: { uid: string; accountId: string }[] = [];
+  const kept: SessionAccount[] = [];
   const skipped: string[] = [];
-  const documents: { key: string; body: Account }[] = [];
   for (const a of session.accounts) {
     if (!a.uid) continue;
-    if (a.currency && a.currency !== "EUR") {
-      skipped.push(a.currency);
-      continue;
-    }
+    const notCash = NOT_CASH[a.cash_account_type ?? ""];
+    if (notCash) skipped.push(notCash);
+    else if (a.currency && a.currency !== "EUR" && a.currency !== UNKNOWN_CURRENCY) skipped.push(a.currency);
+    else kept.push(a);
+  }
+  const linked: Linked[] = [];
+  const documents: { key: string; generic: string; body: Account }[] = [];
+  const names = nameAccounts(request.bank, kept);
+  for (const [i, a] of kept.entries()) {
     const id = await accountIdOf(a);
-    linked.push({ uid: a.uid, accountId: id });
-    documents.push({ key: `account:${id}`, body: { id, ...describeAccount(request.bank, a) } });
+    const described = describeAccount(request.bank, a);
+    linked.push({ uid: a.uid!, accountId: id, ...(a.currency === "EUR" ? {} : { unsure: true }) });
+    documents.push({ key: `account:${id}`, generic: described.name, body: { id, ...described, name: names[i]! } });
   }
   const old = (await db.batch<Row>([db.prepare("SELECT * FROM bank_connections WHERE bank = ?1").bind(request.bank)]))[0]!.results;
   await db.batch([
@@ -189,6 +224,15 @@ export async function complete(db: D1Database, call: Call, state: string, code: 
       .prepare(
         `INSERT INTO documents (key, version, updated_at, body)
          SELECT value ->> 'key', 1, ?2, value -> 'body' FROM json_each(?1) WHERE true ON CONFLICT (key) DO NOTHING`,
+      )
+      .bind(JSON.stringify(documents), now.toISOString()),
+    // Sauf s'il porte encore le nom automatique, partagé avec un autre compte.
+    db
+      .prepare(
+        `UPDATE documents SET version = version + 1, updated_at = ?2, body = json_set(body, '$.name', d.value -> 'body' ->> 'name')
+         FROM json_each(?1) AS d
+         WHERE documents.key = d.value ->> 'key' AND documents.body ->> 'name' = d.value ->> 'generic'
+           AND d.value -> 'body' ->> 'name' <> d.value ->> 'generic'`,
       )
       .bind(JSON.stringify(documents), now.toISOString()),
   ]);
@@ -247,9 +291,10 @@ export async function refresh(db: D1Database, call: Call, incoming: Headers, now
     else
       try {
         const headers = psuHeaders(JSON.parse(row.psu_headers), incoming);
-        for (const { uid, accountId } of JSON.parse(row.accounts) as { uid: string; accountId: string }[]) {
+        for (const { uid, accountId, unsure } of JSON.parse(row.accounts) as Linked[]) {
           const { balances } = await call<{ balances: Balance[] }>("GET", `/accounts/${encodeURIComponent(uid)}/balances`, undefined, headers);
           const amount = pickBalance(balances);
+          if (amount === undefined && unsure) continue;
           if (amount === undefined) throw new BankError("Aucun solde en euros");
           const last = await db
             .prepare(

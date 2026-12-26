@@ -1,7 +1,7 @@
 import { computePortfolio, type LedgerEvent } from "@mtm/core";
 import { decodeProtectedHeader, exportPKCS8, exportSPKI, generateKeyPair, importSPKI, jwtVerify } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { describeAccount, normalizeKey, pickBalance } from "../src/bank.ts";
+import { describeAccount, nameAccounts, normalizeKey, pickBalance } from "../src/bank.ts";
 import { createApp } from "../src/index.ts";
 import { testDatabase } from "./d1.ts";
 
@@ -18,6 +18,9 @@ let calls: { method: string; path: string; body: any; headers: Record<string, st
 let balance: string;
 let failure: { status: number; body: string } | null;
 let sessions: number;
+let extra: object[];
+/** Ce que la banque répond pour un compte précis, sinon le solde habituel. */
+let balancesOf: Record<string, { currency: string; amount: string }>;
 
 /** Imite Enable Banking d'après sa documentation. */
 const enableBanking = (async (url: string, init: RequestInit) => {
@@ -40,9 +43,12 @@ const enableBanking = (async (url: string, init: RequestInit) => {
       accounts: [
         { uid: `u${sessions}`, identification_hash: "stable", name: "M. X", cash_account_type: "CACC", currency: "EUR" },
         { uid: "usd", identification_hash: "autre", cash_account_type: "CACC", currency: "USD" },
+        ...extra,
       ],
     });
   if (failure) return new Response(failure.body, { status: failure.status });
+  const own = balancesOf[pathname.split("/")[2]!];
+  if (own) return json({ balances: [{ balance_type: "CLBD", balance_amount: own }] });
   if (pathname.endsWith("/balances"))
     return json({
       balances: [
@@ -78,6 +84,8 @@ beforeEach(() => {
   balance = "1250.40";
   failure = null;
   sessions = 0;
+  extra = [];
+  balancesOf = {};
 });
 afterEach(() => vi.useRealTimers());
 
@@ -137,6 +145,47 @@ describe("connexion bancaire", () => {
     expect(calls.at(-1)).toMatchObject({ method: "DELETE", path: "/sessions/s1" });
   });
 
+  it("garde un compte sans devise précisée, et n'y voit pas une panne s'il n'a pas d'euros", async () => {
+    extra = [
+      { uid: "livret", identification_hash: "livret", product: "LIVRET A", cash_account_type: "SVGS", currency: "XXX" },
+      { uid: "multi", identification_hash: "multi", details: "Voyage", cash_account_type: "CACC", currency: "XXX" },
+    ];
+    balancesOf = { livret: { currency: "EUR", amount: "300.00" }, multi: { currency: "GBP", amount: "5.00" } };
+    await link();
+    const status = (await (await send("/bank/refresh", {})).json()) as any;
+    expect(status.connections[0]).toMatchObject({ accounts: 3, skipped: ["USD"], error: null });
+    const { documents, events } = await pull();
+    const savings = documents.find((d: any) => d.body.envelope === "Livret A").body;
+    expect(events.map((e: any) => e.payload.amount).sort()).toEqual(["1250.40", "300.00"]);
+    expect(computePortfolio(events as LedgerEvent[]).accounts.get(savings.id)!.cash.toFixed()).toBe("300");
+  });
+
+  it("ne compte ni les cartes ni les crédits", async () => {
+    extra = [
+      { uid: "carte", identification_hash: "carte", cash_account_type: "CARD", currency: "XXX" },
+      { uid: "pret", identification_hash: "pret", cash_account_type: "LOAN", currency: "EUR" },
+    ];
+    await link();
+    const status = (await (await send("/bank/refresh", {})).json()) as any;
+    expect(status.connections[0]).toMatchObject({ accounts: 1, skipped: ["USD", "carte", "crédit"], error: null });
+    expect((await pull()).documents).toHaveLength(1);
+  });
+
+  it("distingue deux comptes du même type, sans toucher à un nom choisi", async () => {
+    extra = [{ uid: "b", identification_hash: "b", cash_account_type: "CACC", currency: "EUR" }];
+    const names = async () => (await pull()).documents.map((d: any) => d.body.name).sort();
+    await link("Revolut");
+    expect(await names()).toEqual(["Compte courant Revolut (1)", "Compte courant Revolut (2)"]);
+    // Des comptes créés avant cette règle portent le même nom ; l'un d'eux a été renommé.
+    const [first, second] = (await pull()).documents;
+    vi.setSystemTime(new Date("2026-12-26T11:00:00Z"));
+    const rename = (d: any, name: string) => ({ ...d, updatedAt: "2026-12-26T10:30:00Z", body: { ...d.body, name } });
+    await send("/sync", { cursor: 0, events: [], documents: [rename(first, "Mon Revolut"), rename(second, "Compte courant Revolut")] });
+    await link("Revolut");
+    expect((await names()).filter((n: string) => n !== "Mon Revolut")).toEqual([expect.stringMatching(/^Compte courant Revolut \([12]\)$/)]);
+    expect(await names()).toContain("Mon Revolut");
+  });
+
   it("refuse un retour inconnu, déjà utilisé ou trop ancien", async () => {
     await send("/bank/connect", { bank: "LCL" });
     const { state } = calls.at(-1)!.body;
@@ -188,6 +237,19 @@ describe("connexion bancaire", () => {
     expect(normalizeKey(privateKey.replaceAll("\n", " "))).toBe(privateKey.trim());
     expect(normalizeKey(privateKey.replaceAll("\n", "\\n"))).toBe(privateKey.trim());
     expect(() => normalizeKey("-----BEGIN RSA PRIVATE KEY-----")).toThrow(/PKCS#1/);
+  });
+
+  it("nomme les comptes jumeaux par leur libellé, sinon par la fin de l'IBAN", () => {
+    const iban = (end: string) => ({ iban: `FR76 0000 0000 ${end}` });
+    expect(nameAccounts("Revolut", [{ details: "Commun" }, { details: "Perso" }, { product: "Livret A" }])).toEqual([
+      "Compte courant Revolut (Commun)",
+      "Compte courant Revolut (Perso)",
+      "Livret A Revolut",
+    ]);
+    expect(nameAccounts("Revolut", [{ product: "Standard", account_id: iban("1111") }, { product: "Standard", account_id: iban("2222") }])).toEqual([
+      "Compte courant Revolut (1111)",
+      "Compte courant Revolut (2222)",
+    ]);
   });
 
   it("reconnaît les livrets et préfère le solde comptable", () => {

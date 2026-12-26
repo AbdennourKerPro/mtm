@@ -11,6 +11,9 @@ const ERRORS: Record<NonNullable<BankConnection["error"]>, string> = {
   échec: "La dernière lecture a échoué. MTM réessaiera à la prochaine ouverture.",
 };
 
+const skippedLabel = (reason: string) =>
+  reason === "XXX" ? "un compte sans devise précisée (reconnecte la banque pour l’ajouter)" : /^[A-Z]{3}$/.test(reason) ? `compte en ${reason}` : reason;
+
 export function Banks({ status, disconnect }: { status: BankStatus | null; disconnect: (id: string) => Promise<void> }) {
   const [open, setOpen] = useState<"guide" | "choose" | BankConnection | null>(null);
   const [error, setError] = useState("");
@@ -38,7 +41,7 @@ export function Banks({ status, disconnect }: { status: BankStatus | null; disco
                   {day(c.validUntil.slice(0, 10))}.
                 </span>
                 {c.accounts === 0 && <span className="issue">La banque n’a donné accès à aucun compte en euros.</span>}
-                {c.skipped.length > 0 && <span className="hint">Non suivi, car hors euro : {c.skipped.join(", ")}.</span>}
+                {c.skipped.length > 0 && <span className="hint">Non suivi : {c.skipped.map(skippedLabel).join(", ")}.</span>}
                 {c.error && <span className="issue">{ERRORS[c.error]}</span>}
               </div>
               <div className="actions">

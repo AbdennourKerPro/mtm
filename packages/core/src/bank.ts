@@ -8,7 +8,7 @@ export interface BankConnection {
   fetchedAt: string | null;
   error: "expiré" | "limite" | "échec" | null;
   accounts: number;
-  /** Comptes laissés de côté, car tenus dans une autre devise que l'euro. */
+  /** Comptes laissés de côté : code de leur devise, ou « carte » et « crédit ». */
   skipped: string[];
 }
 export interface BankStatus {
