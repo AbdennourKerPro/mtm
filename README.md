@@ -1,6 +1,6 @@
 # MTM
 
-Assistant d'investissement personnel : suivi de portefeuille, indicateurs, et deux poches séparées, court terme et long terme.
+Assistant d'investissement personnel pour débuter : un plan étape par étape, le suivi des comptes et un assistant pour comprendre ses chiffres. Quatre écrans : Accueil, Comptes, Plan, Assistant.
 
 Application web installable, servie par un Worker Cloudflare sur mtm.abdennour.tech et protégée par Cloudflare Access. Ce dépôt ne contient que du code : les opérations vivent dans la base D1, les clés dans les secrets du Worker.
 

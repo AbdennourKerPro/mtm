@@ -48,7 +48,7 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
           détail est dans l’historique.
         </p>
       )}
-      <div className="layout accounts">
+      <div className={store.accounts.length > 0 ? "layout accounts" : "layout"}>
         <section className="overview">
           {store.accounts.length > 0 ? (
             <>
@@ -58,7 +58,7 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
           ) : (
             <div className="empty">
               <h2>Aucun compte pour l’instant</h2>
-              <p>Commence par ton livret et ton compte courant : leur solde suffit. Tu ajouteras tes placements le jour où tu en auras.</p>
+              <p>Commence par ton livret et ton compte courant : leur solde suffit. Tu ajouteras tes placements le jour où tu en auras.</p>
             </div>
           )}
           <div className="actions">
@@ -68,46 +68,48 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
           </div>
         </section>
 
-        <div className="groups">
-          {reserve.length > 0 && (
-            <Group pocket="reserve" total={money(totalsOf(reserve).cash)}>
-              <ul>
-                {reserve.map((a) => {
-                  const date = portfolio.balanceDates.get(a.id);
-                  return (
-                    <li key={a.id}>
-                      <AccountName account={a} onEdit={setEditing} />
-                      <div className="amount">
-                        {date && <strong>{money(portfolio.accounts.get(a.id)!.cash)}</strong>}
-                        <span className="hint">{date ? `le ${day(date)}` : "Solde à renseigner"}</span>
-                      </div>
-                      {!fed.has(a.id) && (
-                        <button type="button" className="link" onClick={() => setBalancing(a)} aria-label={`Mettre à jour le solde de ${a.name}`}>
-                          Mettre à jour le solde
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </Group>
-          )}
-          {(["long", "court"] as Pocket[]).map((pocket) => {
-            const accounts = invested.filter((a) => a.pocket === pocket);
-            if (accounts.length === 0) return null;
-            const t = totalsOf(accounts);
-            return (
-              <Group key={pocket} pocket={pocket} total={money(t.cash.plus(t.cost))}>
+        {store.accounts.length > 0 && (
+          <div className="groups">
+            {reserve.length > 0 && (
+              <Group pocket="reserve" total={money(totalsOf(reserve).cash)}>
                 <ul>
-                  {accounts.map((a) => (
-                    <Invested key={a.id} account={a} portfolio={portfolio} onEdit={setEditing} />
-                  ))}
+                  {reserve.map((a) => {
+                    const date = portfolio.balanceDates.get(a.id);
+                    return (
+                      <li key={a.id}>
+                        <AccountName account={a} onEdit={setEditing} />
+                        <div className="amount">
+                          {date && <strong>{money(portfolio.accounts.get(a.id)!.cash)}</strong>}
+                          <span className="hint">{date ? `le ${day(date)}` : "Solde à renseigner"}</span>
+                        </div>
+                        {!fed.has(a.id) && (
+                          <button type="button" className="link" onClick={() => setBalancing(a)} aria-label={`Mettre à jour le solde de ${a.name}`}>
+                            Mettre à jour le solde
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </Group>
-            );
-          })}
-          {invested.length > 0 && <Placements totals={totalsOf(invested)} onTrade={() => setTrading(true)} />}
-        </div>
+            )}
+            {(["long", "court"] as Pocket[]).map((pocket) => {
+              const accounts = invested.filter((a) => a.pocket === pocket);
+              if (accounts.length === 0) return null;
+              const t = totalsOf(accounts);
+              return (
+                <Group key={pocket} pocket={pocket} total={money(t.cash.plus(t.cost))}>
+                  <ul>
+                    {accounts.map((a) => (
+                      <Invested key={a.id} account={a} portfolio={portfolio} onEdit={setEditing} />
+                    ))}
+                  </ul>
+                </Group>
+              );
+            })}
+            {invested.length > 0 && <Placements totals={totalsOf(invested)} onTrade={() => setTrading(true)} />}
+          </div>
+        )}
 
         <div className="rest">
           <Banks {...banks} />

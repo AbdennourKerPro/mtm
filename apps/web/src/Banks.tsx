@@ -47,7 +47,7 @@ export function Banks({ status, disconnect }: { status: BankStatus | null; disco
                     Reconnecter
                   </button>
                 )}
-                <button type="button" className="quiet" onClick={() => setOpen(c)} aria-label={`Déconnecter ${c.bank}`}>
+                <button type="button" className="link" onClick={() => setOpen(c)} aria-label={`Déconnecter ${c.bank}`}>
                   Déconnecter
                 </button>
               </div>

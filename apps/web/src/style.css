@@ -301,7 +301,8 @@ ul {
 .group li:last-child {
   border-bottom: 1px solid var(--trait);
 }
-.group li > button {
+.group li > button,
+.banks li .link {
   justify-self: start;
   margin: -0.5rem 0;
   padding-inline: 0;
