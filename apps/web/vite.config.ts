@@ -18,8 +18,8 @@ export default defineConfig({
         lang: "fr",
         start_url: "/",
         display: "standalone",
-        background_color: "#e3eaee",
-        theme_color: "#e3eaee",
+        background_color: "#edf1e7",
+        theme_color: "#edf1e7",
         icons: [
           { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -27,7 +27,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html}", "**/*-latin-wght-*.woff2"],
+        globPatterns: ["**/*.{js,css,html}", "**/*-latin-wdth-*.woff2"],
         // L’API et les pages de connexion d’Access doivent toujours atteindre le réseau.
         navigateFallbackDenylist: [/^\/api\//, /^\/cdn-cgi\//],
       },

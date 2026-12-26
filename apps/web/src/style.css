@@ -1,20 +1,25 @@
-/* Couleurs d'encre et de papier de billet : bleu pétrole, rose de gravure, vert d'eau. */
+/* Un chemin balisé : papier et encre des cartes de randonnée, une seule balise jaune par écran. */
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#e3eaee, #0f2231);
-  --sheet: light-dark(#f4f8f9, #17303f);
-  --ink: light-dark(#14304a, #e2edf1);
-  --quiet: light-dark(#48627a, #9db5c3);
-  --line: light-dark(#bccbd4, #2c4a5c);
-  --court: light-dark(#a02c5d, #ec8db3);
-  --long: light-dark(#1f6d68, #74c7bd);
-  --reserve: light-dark(#7a5a12, #dcb866);
+  --carte: light-dark(#edf1e7, #111915);
+  --feuille: light-dark(#f9fbf6, #1a2620);
+  --encre: light-dark(#17241c, #e7eee5);
+  --discret: light-dark(#536257, #9db0a2);
+  --trait: light-dark(#c9d3c2, #2d3d33);
+  --balise: #f4c430;
+  --sur-balise: #17241c;
+  /* Pastilles et jauges seulement, jamais du texte. */
+  --eau: light-dark(#1f6a99, #7fbce3);
+  --foret: light-dark(#2e6e4e, #84c9a2);
+  --roche: light-dark(#8f5a2b, #dda777);
+  --alerte: light-dark(#a9281f, #f28b82);
   --nav: 4rem;
-  font-family: "Hanken Grotesk Variable", sans-serif;
+  font-family: "Archivo Variable", sans-serif;
+  font-stretch: 100%;
   font-size: 100%;
   line-height: 1.5;
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--carte);
+  color: var(--encre);
 }
 *,
 *::before,
@@ -32,21 +37,21 @@ dd {
 h1,
 h2,
 .brand {
-  font-family: "Bricolage Grotesque Variable", sans-serif;
-  line-height: 1.1;
+  font-stretch: 75%;
+  line-height: 1.05;
   text-wrap: balance;
 }
 h1 {
-  font-size: 2.25rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 2.125rem;
+  font-weight: 750;
 }
 h2 {
   font-size: 1.375rem;
-  font-weight: 650;
+  font-stretch: 80%;
+  font-weight: 700;
 }
 :focus-visible {
-  outline: 3px solid var(--court);
+  outline: 3px solid var(--encre);
   outline-offset: 2px;
 }
 
@@ -64,8 +69,8 @@ nav {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   padding-bottom: env(safe-area-inset-bottom);
-  background: var(--sheet);
-  border-top: 1px solid var(--line);
+  background: var(--feuille);
+  border-top: 1px solid var(--trait);
 }
 nav a {
   display: grid;
@@ -73,13 +78,13 @@ nav a {
   align-content: center;
   gap: 0.125rem;
   height: var(--nav);
-  color: var(--quiet);
+  color: var(--discret);
   font-size: 0.6875rem;
   font-weight: 550;
   text-decoration: none;
 }
 nav a[aria-current] {
-  color: var(--ink);
+  color: var(--encre);
   font-weight: 750;
 }
 nav svg {
@@ -104,9 +109,9 @@ nav .nav-assistant {
   gap: 0.375rem;
   height: 2.75rem;
   padding: 0 0.875rem;
-  background: var(--ink);
-  color: var(--paper);
-  border-radius: 1.375rem;
+  background: var(--encre);
+  color: var(--carte);
+  border-radius: 0.5rem;
   font-size: 0.875rem;
 }
 nav .nav-assistant svg {
@@ -122,7 +127,7 @@ nav .nav-assistant[aria-current] {
   gap: 0.75rem;
 }
 .pocket {
-  background: var(--sheet);
+  background: var(--feuille);
   overflow: hidden;
   border-radius: 0.25rem;
 }
@@ -134,13 +139,13 @@ nav .nav-assistant[aria-current] {
   stroke-width: 1.1;
 }
 .pocket-court svg {
-  stroke: var(--court);
+  stroke: var(--roche);
 }
 .pocket-reserve svg {
-  stroke: var(--reserve);
+  stroke: var(--eau);
 }
 .pocket-long svg {
-  stroke: var(--long);
+  stroke: var(--foret);
 }
 .pocket-text {
   display: grid;
@@ -148,11 +153,11 @@ nav .nav-assistant[aria-current] {
   padding: 1rem 1.25rem 1.25rem;
 }
 .pocket-text p {
-  color: var(--quiet);
+  color: var(--discret);
 }
 .pocket-text .pocket-state {
   margin-top: 0.5rem;
-  color: var(--ink);
+  color: var(--encre);
   font-weight: 600;
 }
 
@@ -166,7 +171,7 @@ dl {
   grid-template-columns: 1fr;
 }
 dt {
-  color: var(--quiet);
+  color: var(--discret);
   font-size: 0.875rem;
 }
 dd {
@@ -180,7 +185,7 @@ dd {
   max-width: 34rem;
 }
 .empty p {
-  color: var(--quiet);
+  color: var(--discret);
 }
 
 .notice {
@@ -191,8 +196,8 @@ dd {
   gap: 0.75rem 1.5rem;
   margin-top: 3.25rem;
   padding: 0.875rem 1.125rem;
-  background: var(--sheet);
-  border-left: 4px solid var(--court);
+  background: var(--feuille);
+  border-left: 4px solid var(--alerte);
 }
 button,
 .button {
@@ -200,10 +205,10 @@ button,
   padding: 0.5rem 1.125rem;
   display: inline-flex;
   align-items: center;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--encre);
+  color: var(--carte);
   border: 0;
-  border-radius: 1.375rem;
+  border-radius: 0.5rem;
   font: inherit;
   font-weight: 600;
   text-decoration: none;
@@ -211,8 +216,8 @@ button,
 }
 button.quiet {
   background: none;
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--encre);
+  box-shadow: inset 0 0 0 1px var(--trait);
 }
 button:disabled {
   opacity: 0.45;
@@ -225,12 +230,12 @@ button:disabled {
 }
 .hint,
 small {
-  color: var(--quiet);
+  color: var(--discret);
   font-size: 0.875rem;
   font-weight: 400;
 }
 .issue {
-  color: var(--court);
+  color: var(--alerte);
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -251,8 +256,8 @@ ul {
   grid-template-columns: 1fr auto;
   gap: 0.25rem 1rem;
   padding: 0.875rem 1rem;
-  background: var(--sheet);
-  border-bottom: 1px solid var(--line);
+  background: var(--feuille);
+  border-bottom: 1px solid var(--trait);
 }
 .month li > div,
 .amount {
@@ -281,14 +286,14 @@ ul {
   display: grid;
   gap: 1rem;
   padding: 1rem 1.25rem 1.25rem;
-  background: var(--sheet);
-  border-top: 4px solid var(--long);
+  background: var(--feuille);
+  border-top: 4px solid var(--foret);
 }
 .holdings-court article {
-  border-color: var(--court);
+  border-color: var(--roche);
 }
 .holdings-reserve article {
-  border-color: var(--reserve);
+  border-color: var(--eau);
 }
 .holdings li,
 .banks > ul > li {
@@ -297,7 +302,7 @@ ul {
   align-items: center;
   gap: 0.5rem 1rem;
   padding: 0.75rem 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--trait);
 }
 .holdings li > div:first-child,
 .banks > ul > li > div:first-child {
@@ -340,7 +345,7 @@ thead {
 tr {
   display: grid;
   padding: 0.75rem 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--trait);
 }
 td {
   display: flex;
@@ -348,7 +353,7 @@ td {
 }
 td::before {
   content: attr(data-label);
-  color: var(--quiet);
+  color: var(--discret);
 }
 .totals {
   grid-template-columns: 1fr 1fr;
@@ -365,8 +370,8 @@ dialog {
   max-height: 100dvh;
   margin: auto auto 0;
   padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
-  background: var(--sheet);
-  color: var(--ink);
+  background: var(--feuille);
+  color: var(--encre);
   border: 0;
   border-radius: 0.75rem 0.75rem 0 0;
 }
@@ -426,14 +431,14 @@ textarea {
   min-width: 0;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
-  background: var(--paper);
-  color: var(--ink);
-  border: 1px solid var(--quiet);
+  background: var(--carte);
+  color: var(--encre);
+  border: 1px solid var(--discret);
   border-radius: 0.25rem;
   font: inherit;
 }
 [role="alert"]:not(.notice) {
-  color: var(--court);
+  color: var(--alerte);
   font-weight: 600;
 }
 .refused {
@@ -449,13 +454,13 @@ a {
   display: grid;
   gap: 0.125rem;
   padding: 1rem 1.25rem;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--encre);
+  color: var(--carte);
   border-radius: 0.25rem;
   text-decoration: none;
 }
 .next strong {
-  font-family: "Bricolage Grotesque Variable", sans-serif;
+  font-stretch: 80%;
   font-size: 1.375rem;
   font-weight: 650;
   line-height: 1.2;
@@ -500,7 +505,7 @@ main > .hint {
   content: "";
   position: absolute;
   inset: 2.25rem auto 0 1.0625rem;
-  border-left: 2px solid var(--line);
+  border-left: 2px solid var(--trait);
 }
 .steps li::before {
   content: counter(step);
@@ -510,25 +515,25 @@ main > .hint {
   place-items: center;
   width: 2.25rem;
   height: 2.25rem;
-  border: 2px solid var(--line);
+  border: 2px solid var(--trait);
   border-radius: 50%;
   font-weight: 700;
 }
 .steps .now::before {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+  background: var(--encre);
+  border-color: var(--encre);
+  color: var(--carte);
 }
 .steps h2 {
   padding-top: 0.25rem;
 }
 .steps .state {
-  color: var(--quiet);
+  color: var(--discret);
   font-size: 0.875rem;
   font-weight: 600;
 }
 .steps .now .state {
-  color: var(--long);
+  color: var(--foret);
 }
 .steps li > div {
   display: grid;
@@ -541,17 +546,17 @@ progress {
   height: 0.625rem;
   appearance: none;
   border: 0;
-  background: var(--line);
-  accent-color: var(--reserve);
+  background: var(--trait);
+  accent-color: var(--eau);
 }
 progress::-webkit-progress-bar {
-  background: var(--line);
+  background: var(--trait);
 }
 progress::-webkit-progress-value {
-  background: var(--reserve);
+  background: var(--eau);
 }
 progress::-moz-progress-bar {
-  background: var(--reserve);
+  background: var(--eau);
 }
 button.term {
   display: inline;
@@ -571,7 +576,7 @@ button.term {
   padding-top: 0.125rem;
 }
 details {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--trait);
 }
 summary {
   padding: 0.625rem 0;
@@ -638,31 +643,31 @@ code {
   display: block;
 }
 .chart text {
-  fill: var(--quiet);
+  fill: var(--discret);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 .chart .grid {
-  stroke: var(--line);
+  stroke: var(--trait);
 }
 .chart .axis,
 .chart .cross {
-  stroke: var(--quiet);
+  stroke: var(--discret);
 }
 .chart .line {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--encre);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 .chart .area {
-  fill: var(--ink);
+  fill: var(--encre);
   opacity: 0.1;
 }
 .chart circle {
-  fill: var(--ink);
-  stroke: var(--paper);
+  fill: var(--encre);
+  stroke: var(--carte);
   stroke-width: 2;
 }
 .tip {
@@ -671,8 +676,8 @@ code {
   display: grid;
   width: 12rem;
   padding: 0.5rem 0.75rem;
-  background: var(--sheet);
-  border: 1px solid var(--line);
+  background: var(--feuille);
+  border: 1px solid var(--trait);
   border-radius: 0.25rem;
   font-size: 0.875rem;
   transform: translateX(-50%);
@@ -686,7 +691,7 @@ code {
   display: none;
 }
 .tip span {
-  color: var(--quiet);
+  color: var(--discret);
 }
 .readings {
   max-height: 20rem;
@@ -700,7 +705,7 @@ code {
 .figures dl > div {
   height: 100%;
   padding: 1rem 1.25rem;
-  background: var(--sheet);
+  background: var(--feuille);
 }
 .figures dt,
 .figures dd {
@@ -731,7 +736,7 @@ code {
 .bar div {
   height: 100%;
   min-width: 2px;
-  background: var(--ink);
+  background: var(--encre);
   border-radius: 0 0.25rem 0.25rem 0;
 }
 
@@ -763,7 +768,7 @@ code {
 }
 .thread .user {
   padding: 0.75rem 1rem;
-  background: var(--sheet);
+  background: var(--feuille);
   border-radius: 0.25rem;
 }
 .thread p {
@@ -771,12 +776,12 @@ code {
   white-space: pre-wrap;
 }
 .who {
-  color: var(--quiet);
+  color: var(--discret);
   font-size: 0.875rem;
   font-weight: 600;
 }
 .thinking {
-  color: var(--quiet);
+  color: var(--discret);
 }
 textarea {
   resize: vertical;
@@ -790,7 +795,7 @@ textarea {
   margin: 0;
   padding: 0.75rem 1rem;
   overflow: auto;
-  background: var(--sheet);
+  background: var(--feuille);
   font: inherit;
   font-size: 0.875rem;
   white-space: pre-wrap;
@@ -832,11 +837,11 @@ textarea {
   td {
     display: table-cell;
     padding: 0.625rem 0;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--trait);
   }
   thead th {
     border: 0;
-    color: var(--quiet);
+    color: var(--discret);
     font-size: 0.875rem;
   }
   td,
@@ -860,7 +865,7 @@ textarea {
     padding: 2.5rem 3rem;
   }
   h1 {
-    font-size: 3rem;
+    font-size: 2.75rem;
   }
   nav {
     position: sticky;
@@ -871,7 +876,7 @@ textarea {
     gap: 0.25rem;
     padding: 2.5rem 1rem;
     border: 0;
-    border-right: 1px solid var(--line);
+    border-right: 1px solid var(--trait);
   }
   .brand {
     display: block;
@@ -888,7 +893,7 @@ textarea {
     height: 2.75rem;
     padding: 0 0.75rem;
     background: none;
-    color: var(--quiet);
+    color: var(--discret);
     border-radius: 0.25rem;
     font-size: 1rem;
   }
@@ -897,13 +902,13 @@ textarea {
     width: 1.375rem;
   }
   nav a:hover {
-    color: var(--ink);
+    color: var(--encre);
   }
   nav a[aria-current],
   nav .nav-assistant[aria-current] {
     display: flex;
-    background: var(--paper);
-    color: var(--ink);
+    background: var(--carte);
+    color: var(--encre);
   }
   .notice {
     margin-top: 0;
