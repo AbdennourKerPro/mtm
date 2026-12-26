@@ -301,6 +301,9 @@ ul {
 .group li:last-child {
   border-bottom: 1px solid var(--trait);
 }
+.install .link {
+  padding-inline: 0;
+}
 .group li > button,
 .banks li .link {
   justify-self: start;
@@ -984,13 +987,6 @@ textarea {
     margin: auto;
     border-radius: 0.625rem;
   }
-  .month li {
-    grid-template: "when what where amount cancel" / 10rem 1fr 10rem 8rem auto;
-    align-items: center;
-  }
-  .month li button {
-    align-self: center;
-  }
   thead {
     display: table-header-group;
   }
@@ -1071,6 +1067,13 @@ textarea {
 
 /* Ordinateur : ce qu'on lit à gauche, ce qu'on consulte à droite. */
 @media (min-width: 70rem) {
+  .month li {
+    grid-template: "when what where amount cancel" / 10rem 1fr 10rem 8rem auto;
+    align-items: center;
+  }
+  .month li button {
+    align-self: center;
+  }
   .layout {
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
     gap: 3.5rem;
@@ -1111,13 +1114,13 @@ textarea {
     grid-template: "groups overview" "groups rest" 1fr / minmax(0, 1.7fr) minmax(0, 1fr);
     gap: 2.5rem 3.5rem;
   }
-  .overview {
+  .accounts > .overview {
     grid-area: overview;
   }
-  .groups {
+  .accounts > .groups {
     grid-area: groups;
   }
-  .rest {
+  .accounts > .rest {
     grid-area: rest;
   }
   .beacon {
