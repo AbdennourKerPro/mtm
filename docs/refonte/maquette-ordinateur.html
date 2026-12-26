@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette MTM, ordinateur</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource-variable/archivo/wdth.css">
+<style>
+  :root { --carte: #edf1e7; --feuille: #f9fbf6; --encre: #17241c; --discret: #536257; --trait: #c9d3c2; --balise: #f4c430; --sur-balise: #17241c; --eau: #1f6a99; --foret: #2e6e4e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--carte); color: var(--encre); font-family: "Archivo Variable", sans-serif; font-stretch: 100%; line-height: 1.5; }
+  h1, h2, p, ol, ul { margin: 0; padding: 0; } ol, ul { list-style: none; }
+  h1, h2, .nombre, .marque { font-stretch: 75%; line-height: 1.05; }
+  .coque { display: grid; grid-template-columns: 14rem 1fr; min-height: 100vh; }
+  nav { display: grid; align-content: start; gap: 0.25rem; padding: 2rem 1rem; background: var(--feuille); border-right: 1px solid var(--trait); }
+  .marque { padding: 0 0.75rem 1.5rem; font-weight: 800; font-size: 1.75rem; }
+  nav a { display: flex; align-items: center; gap: 0.75rem; height: 2.75rem; padding: 0 0.75rem; color: var(--discret); border-radius: 0.5rem; }
+  nav a.ici { background: var(--carte); color: var(--encre); font-weight: 700; }
+  nav svg { width: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  nav a.ici svg { stroke-width: 2.2; }
+  main { display: grid; align-content: start; gap: 2.5rem; max-width: 66rem; padding: 2.5rem 3rem; }
+
+  .etape { display: grid; gap: 1.5rem; padding: 1.75rem 2rem 2rem; background: var(--balise); color: var(--sur-balise); border-radius: 0.625rem; }
+  .sentier { display: flex; }
+  .sentier li { position: relative; flex: 1; padding-top: 2rem; font-size: 0.9375rem; }
+  .sentier li:last-child { flex: none; }
+  .sentier li::before { content: ""; position: absolute; top: 0.25rem; left: 0; width: 0.875rem; height: 0.875rem; border-radius: 50%; border: 2px solid currentColor; }
+  .sentier li::after { content: ""; position: absolute; top: 0.625rem; left: 0.875rem; right: 0; border-top: 2px dashed currentColor; }
+  .sentier li:last-child::after { content: none; }
+  .sentier .fait::before { background: currentColor; }
+  .sentier .fait::after { border-top-style: solid; }
+  .sentier .ici { font-weight: 700; }
+  .sentier .ici::before { top: 0; width: 1.375rem; height: 1.375rem; border-width: 5px; }
+  .sentier .ici::after { left: 1.375rem; }
+  .corps { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 1rem 3rem; }
+  .corps > div { display: grid; gap: 0.75rem; max-width: 34rem; }
+  h1 { font-size: 2.75rem; font-weight: 750; }
+  h2 { font-size: 1.375rem; font-weight: 700; font-stretch: 80%; }
+  .jauge { height: 0.5rem; background: color-mix(in srgb, var(--sur-balise) 18%, transparent); border-radius: 0.25rem; }
+  .jauge div { height: 100%; background: var(--sur-balise); border-radius: 0.25rem; }
+  .bouton { min-height: 2.75rem; padding: 0.5rem 1.125rem; display: inline-flex; align-items: center; background: var(--sur-balise); color: var(--balise); border-radius: 0.5rem; font-weight: 650; }
+
+  .colonnes { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 3.5rem; align-items: start; }
+  .argent, .cote, .cote section { display: grid; gap: 0.5rem; }
+  .cote { gap: 2rem; }
+  .nombre { font-size: 3.75rem; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+  .discret { color: var(--discret); font-size: 0.9375rem; }
+  .entete { display: flex; align-items: end; justify-content: space-between; }
+  .periodes { display: flex; gap: 0.5rem; }
+  .periodes span { min-height: 2.25rem; padding: 0.25rem 0.875rem; display: inline-flex; align-items: center; border-radius: 0.5rem; box-shadow: inset 0 0 0 1px var(--trait); font-weight: 650; font-size: 0.9375rem; }
+  .periodes .ici { background: var(--encre); color: var(--carte); box-shadow: none; }
+  svg.profil { display: block; width: 100%; height: 13rem; margin-top: 0.75rem; overflow: visible; }
+  .profil .ligne { fill: none; stroke: var(--encre); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .profil .aire { fill: var(--foret); opacity: 0.16; }
+  .profil .sol, .profil .grille { stroke: var(--trait); vector-effect: non-scaling-stroke; }
+  .axe { display: flex; justify-content: space-between; color: var(--discret); font-size: 0.8125rem; }
+  .lignes li { display: flex; align-items: baseline; gap: 0.625rem; padding: 0.75rem 0; border-top: 1px solid var(--trait); font-variant-numeric: tabular-nums; }
+  .lignes li:last-child { border-bottom: 1px solid var(--trait); }
+  .lignes i { width: 0.625rem; height: 0.625rem; border-radius: 2px; flex: none; }
+  .lignes span { flex: 1; } .lignes strong { font-weight: 650; }
+</style>
+</head>
+<body>
+<div class="coque">
+  <nav>
+    <span class="marque">MTM</span>
+    <a class="ici"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20h-5.5v-5h-5v5H4z"/></svg>Accueil</a>
+    <a><svg viewBox="0 0 24 24"><path d="M4 7.5h14a2 2 0 0 1 2 2V18H6a2 2 0 0 1-2-2zm0 0V6h12v1.5M16 13h4"/></svg>Comptes</a>
+    <a><svg viewBox="0 0 24 24"><path d="M6 20V4M6 5h11l-2.5 3.5L17 12H6"/></svg>Plan</a>
+    <a><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4.5 4v-4H4zM8.5 10.5h7"/></svg>Assistant</a>
+  </nav>
+  <main>
+    <section class="etape">
+      <ol class="sentier" aria-label="Étape 2 sur 5">
+        <li class="fait">LEP</li><li class="ici">Réserve</li><li>PEA</li><li>Investir</li><li>Court terme</li>
+      </ol>
+      <div class="corps">
+        <div>
+          <h1>Mets 4 500 € de côté</h1>
+          <p>Il te manque 300 €. C’est l’étape 2 de ton plan : une réserve de 3 mois de dépenses.</p>
+          <div class="jauge"><div style="width:93%"></div></div>
+        </div>
+        <a class="bouton">Voir cette étape</a>
+      </div>
+    </section>
+    <div class="colonnes">
+      <section class="argent">
+        <div class="entete">
+          <div>
+            <h2>Ton argent</h2>
+            <p class="nombre">7 870 €</p>
+            <p class="discret">+150 € en 30 jours</p>
+          </div>
+          <div class="periodes"><span class="ici">30 jours</span><span>1 an</span><span>Tout</span></div>
+        </div>
+        <svg class="profil" viewBox="0 0 600 200" preserveAspectRatio="none">
+          <line class="grille" x1="0" x2="600" y1="60" y2="60"/><line class="grille" x1="0" x2="600" y1="125" y2="125"/>
+          <path class="aire" d="M0 150 L70 144 L140 156 L210 118 L290 112 L360 96 L430 84 L510 56 L600 34 L600 190 L0 190Z"/>
+          <path class="ligne" d="M0 150 L70 144 L140 156 L210 118 L290 112 L360 96 L430 84 L510 56 L600 34"/>
+          <line class="sol" x1="0" x2="600" y1="190" y2="190"/>
+        </svg>
+        <div class="axe"><span>26 nov.</span><span>Aujourd’hui</span></div>
+      </section>
+      <div class="cote">
+        <section>
+          <h2>Ta sécurité</h2>
+          <p>Tes comptes couvrent 4,9 mois de dépenses. Ton plan vise 3 mois sur livrets.</p>
+          <p class="discret">1 670 € dorment sur tes comptes courants. Sur un Livret A, ils rapporteraient environ 30 € par an.</p>
+        </section>
+        <ul class="lignes">
+          <li><i style="background:var(--eau)"></i><span>Disponible tout de suite</span><strong>7 370 €</strong></li>
+          <li><i style="background:var(--foret)"></i><span>Placé pour longtemps</span><strong>500 €</strong></li>
+        </ul>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

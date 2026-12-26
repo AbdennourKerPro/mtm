@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette MTM</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource-variable/archivo/wdth.css">
+<style>
+  .clair {
+    --carte: #edf1e7; --feuille: #f9fbf6; --encre: #17241c; --discret: #536257; --trait: #c9d3c2;
+    --balise: #f4c430; --sur-balise: #17241c; --eau: #1f6a99; --foret: #2e6e4e; --roche: #8f5a2b;
+  }
+  .sombre {
+    --carte: #111915; --feuille: #1a2620; --encre: #e7eee5; --discret: #9db0a2; --trait: #2d3d33;
+    --balise: #f4c430; --sur-balise: #17241c; --eau: #7fbce3; --foret: #84c9a2; --roche: #dda777;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; display: flex; gap: 20px; background: #777; font-family: "Archivo Variable", sans-serif; font-stretch: 100%; line-height: 1.5; }
+  h1, h2, p, ol, ul, dl, dd { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  .ecran { position: relative; width: 375px; height: 812px; overflow: hidden; background: var(--carte); color: var(--encre); display: flex; flex-direction: column; }
+  main { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1.5rem; padding: 1.25rem 1.25rem 0; }
+  h1, h2, .nombre, .marque { font-family: "Archivo Variable", sans-serif; font-stretch: 75%; line-height: 1.05; }
+  .marque { font-weight: 800; font-size: 1.25rem; letter-spacing: 0.01em; }
+  h1 { font-size: 2.125rem; font-weight: 750; text-wrap: balance; }
+  h2 { font-size: 1.375rem; font-weight: 700; font-stretch: 80%; }
+  .discret { color: var(--discret); font-size: 0.9375rem; }
+
+  /* La prochaine étape : le seul aplat de couleur de l'écran. */
+  .etape { display: grid; gap: 0.875rem; padding: 1.25rem; background: var(--balise); color: var(--sur-balise); border-radius: 0.625rem; }
+  .etape p { font-size: 1rem; }
+  .sentier { display: flex; align-items: center; }
+  .sentier li { display: flex; align-items: center; flex: 1; }
+  .sentier li:last-child { flex: none; }
+  .sentier li::before { content: ""; width: 0.875rem; height: 0.875rem; border-radius: 50%; border: 2px solid currentColor; flex: none; }
+  .sentier li::after { content: ""; flex: 1; border-top: 2px dashed currentColor; }
+  .sentier li:last-child::after { content: none; }
+  .sentier .fait::before { background: currentColor; }
+  .sentier .fait::after { border-top-style: solid; }
+  .sentier .ici::before { width: 1.375rem; height: 1.375rem; border-width: 5px; background: var(--balise); }
+  .jauge { height: 0.5rem; background: color-mix(in srgb, var(--sur-balise) 18%, transparent); border-radius: 0.25rem; }
+  .jauge div { height: 100%; background: var(--sur-balise); border-radius: 0.25rem; }
+  .bouton { justify-self: start; min-height: 2.75rem; padding: 0.5rem 1.125rem; display: inline-flex; align-items: center; background: var(--sur-balise); color: var(--balise); border-radius: 0.5rem; font-weight: 650; }
+
+  .argent { display: grid; gap: 0.25rem; }
+  .nombre { font-size: 3.25rem; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+  svg.profil { display: block; width: 100%; height: 5.5rem; margin-top: 0.5rem; }
+  .profil .ligne { fill: none; stroke: var(--encre); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .profil .aire { fill: var(--foret); opacity: 0.16; }
+  .profil .sol { stroke: var(--trait); }
+  .profil circle { fill: var(--encre); stroke: var(--carte); stroke-width: 2; }
+  .profil text { fill: var(--discret); font-size: 11px; }
+
+  .lignes li { display: flex; align-items: baseline; gap: 0.625rem; padding: 0.75rem 0; border-top: 1px solid var(--trait); font-variant-numeric: tabular-nums; }
+  .lignes li:last-child { border-bottom: 1px solid var(--trait); }
+  .lignes i { width: 0.625rem; height: 0.625rem; border-radius: 2px; flex: none; }
+  .lignes span:nth-of-type(1) { flex: 1; }
+  .lignes strong { font-weight: 650; }
+
+  nav { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--feuille); border-top: 1px solid var(--trait); }
+  nav a { display: grid; place-items: center; align-content: center; gap: 0.125rem; height: 4rem; color: var(--discret); font-size: 0.75rem; font-weight: 500; }
+  nav a.ici { color: var(--encre); font-weight: 700; }
+  nav svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  nav a.ici svg { stroke-width: 2.2; }
+
+  /* Plan */
+  .resume { display: grid; gap: 0.5rem; }
+  .resume p { font-size: 1.125rem; line-height: 1.35; }
+  .lien { color: var(--encre); font-weight: 650; text-decoration: underline; text-underline-offset: 0.2em; }
+  .etapes { display: grid; }
+  .etapes > li { position: relative; display: grid; gap: 0.25rem; padding: 0 0 1.375rem 2.75rem; }
+  .etapes > li::before { content: ""; position: absolute; left: 0.3125rem; top: 0.25rem; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--encre); background: var(--carte); z-index: 1; }
+  .etapes > li::after { content: ""; position: absolute; left: 0.75rem; top: 1.25rem; bottom: -0.25rem; border-left: 2px dashed var(--encre); }
+  .etapes > li:last-child::after { content: none; }
+  .etapes .fait::before { background: var(--encre); }
+  .etapes .fait::after { border-left-style: solid; }
+  .etapes .ici::before { left: 0; top: 0; width: 1.625rem; height: 1.625rem; border-width: 6px; background: var(--balise); }
+  .etapes h2 { font-size: 1.25rem; }
+  .etapes .etat { color: var(--discret); font-size: 0.875rem; }
+  .etapes .ici { padding-bottom: 1.75rem; }
+  .etapes .ici .etat { display: inline-block; justify-self: start; padding: 0 0.5rem; background: var(--balise); color: var(--sur-balise); border-radius: 0.25rem; font-weight: 650; }
+  .etapes .detail { display: grid; gap: 0.625rem; padding-top: 0.375rem; }
+  .barre { height: 0.5rem; background: var(--trait); border-radius: 0.25rem; }
+  .barre div { height: 100%; background: var(--eau); border-radius: 0.25rem; }
+  .fonce { justify-self: start; min-height: 2.75rem; padding: 0.5rem 1.125rem; display: inline-flex; align-items: center; background: var(--encre); color: var(--carte); border-radius: 0.5rem; font-weight: 650; }
+</style>
+</head>
+<body>
+
+<div class="ecran clair" id="accueil-clair"></div>
+<div class="ecran sombre" id="accueil-sombre"></div>
+
+<div class="ecran clair">
+  <main>
+    <h1>Plan</h1>
+    <div class="resume">
+      <p>Il te reste environ 900 € par mois.</p>
+      <a class="lien discret">Modifier ma situation</a>
+    </div>
+    <ol class="etapes">
+      <li class="fait">
+        <h2>Vérifie si tu as droit au LEP</h2>
+        <span class="etat">Fait</span>
+      </li>
+      <li class="ici">
+        <h2>Mets 4 500 € de côté</h2>
+        <span class="etat">À faire maintenant</span>
+        <div class="detail">
+          <p>C’est 3 mois de dépenses, gardés sur un livret. De quoi encaisser une panne ou une perte de revenus sans toucher à tes placements.</p>
+          <div class="barre"><div style="width:93%"></div></div>
+          <p class="discret">4 200 € sur tes livrets. Il manque 300 €, soit environ un mois.</p>
+        </div>
+      </li>
+      <li>
+        <h2>Ouvre un PEA</h2>
+        <span class="etat">Ensuite</span>
+      </li>
+      <li>
+        <h2>Investis 630 € par mois</h2>
+        <span class="etat">Ensuite</span>
+      </li>
+      <li>
+        <h2>Le court terme, en dernier</h2>
+        <span class="etat">Pas encore</span>
+      </li>
+    </ol>
+  </main>
+  <nav></nav>
+</div>
+
+<template id="accueil">
+  <main>
+    <span class="marque">MTM</span>
+    <section class="etape">
+      <ol class="sentier" aria-label="Étape 2 sur 5">
+        <li class="fait"></li><li class="ici"></li><li></li><li></li><li></li>
+      </ol>
+      <h1>Mets 4 500 € de côté</h1>
+      <p>Il te manque 300 €. C’est l’étape 2 de ton plan : une réserve de 3 mois de dépenses.</p>
+      <div class="jauge"><div style="width:93%"></div></div>
+      <a class="bouton">Voir cette étape</a>
+    </section>
+    <section class="argent">
+      <h2>Ton argent</h2>
+      <p class="nombre">7 870 €</p>
+      <p class="discret">+150 € en 30 jours</p>
+      <svg class="profil" viewBox="0 0 335 88" preserveAspectRatio="none">
+        <path class="aire" d="M0 62 L40 60 L80 64 L120 52 L160 50 L200 44 L240 40 L280 30 L328 22 L328 72 L0 72Z"/>
+        <path class="ligne" d="M0 62 L40 60 L80 64 L120 52 L160 50 L200 44 L240 40 L280 30 L328 22"/>
+        <line class="sol" x1="0" x2="335" y1="72" y2="72"/>
+        <circle cx="328" cy="22" r="4.5"/>
+        <text x="0" y="86">26 nov.</text><text x="335" y="86" text-anchor="end">Aujourd’hui</text>
+      </svg>
+    </section>
+    <ul class="lignes">
+      <li><i style="background:var(--eau)"></i><span>Disponible tout de suite</span><strong>7 370 €</strong></li>
+      <li><i style="background:var(--foret)"></i><span>Placé pour longtemps</span><strong>500 €</strong></li>
+    </ul>
+  </main>
+  <nav></nav>
+</template>
+<template id="nav">
+  <a class="ici"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20h-5.5v-5h-5v5H4z"/></svg>Accueil</a>
+  <a><svg viewBox="0 0 24 24"><path d="M4 7.5h14a2 2 0 0 1 2 2V18H6a2 2 0 0 1-2-2zm0 0V6h12v1.5M16 13h4"/></svg>Comptes</a>
+  <a><svg viewBox="0 0 24 24"><path d="M6 20V4M6 5h11l-2.5 3.5L17 12H6"/></svg>Plan</a>
+  <a><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4.5 4v-4H4zM8.5 10.5h7"/></svg>Assistant</a>
+</template>
+<script>
+  for (const id of ["accueil-clair", "accueil-sombre"]) document.getElementById(id).append(document.getElementById("accueil").content.cloneNode(true));
+  const navs = document.querySelectorAll("nav");
+  navs.forEach((n, i) => { n.append(document.getElementById("nav").content.cloneNode(true)); if (i === 2) { n.children[0].className = ""; n.children[2].className = "ici"; } });
+</script>
+</body>
+</html>
