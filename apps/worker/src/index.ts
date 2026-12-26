@@ -1,7 +1,8 @@
-import type { Session } from "@mtm/core";
+import { InvalidEvent, type Session } from "@mtm/core";
 import { Hono } from "hono";
 import type { JWTVerifyGetKey } from "jose";
 import { authenticate, type Identity } from "./access.ts";
+import { parseSyncRequest, sync } from "./sync.ts";
 
 export interface Env {
   DB: D1Database;
@@ -39,6 +40,19 @@ export function createApp(keys?: JWTVerifyGetKey) {
       database = "indisponible";
     }
     return c.json({ ...c.get("identity"), database } satisfies Session);
+  });
+
+  app.post("/api/sync", async (c) => {
+    // Une page étrangère ne peut pas écrire : le navigateur annonce toujours l'origine d'un POST.
+    if (c.req.header("origin") !== new URL(c.req.url).origin) return c.json({ error: "Origine refusée" }, 403);
+    try {
+      const request = parseSyncRequest(await c.req.json().catch(() => null));
+      return c.json(await sync(c.env.DB, request, new Date()));
+    } catch (error) {
+      if (error instanceof InvalidEvent) return c.json({ error: error.message }, 400);
+      console.error("Synchronisation impossible", error);
+      return c.json({ error: "Synchronisation impossible" }, 500);
+    }
   });
 
   // Le service worker laisse passer cette adresse jusqu'au réseau : Access affiche

@@ -201,8 +201,255 @@ button,
   text-decoration: none;
   cursor: pointer;
 }
+button.quiet {
+  background: none;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+.hint,
+small {
+  color: var(--quiet);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.issue {
+  color: var(--court);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.month h2 {
+  padding-bottom: 0.5rem;
+}
+.month h2::first-letter {
+  text-transform: uppercase;
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.month li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  padding: 0.875rem 1rem;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--line);
+}
+.month li > div,
+.amount {
+  display: grid;
+  align-content: start;
+}
+.month li strong {
+  overflow-wrap: anywhere;
+}
+.amount {
+  justify-items: end;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.month li button {
+  grid-column: 2;
+  justify-self: end;
+}
+
+.holdings {
+  display: grid;
+  gap: 0.75rem;
+}
+.holdings article {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 1.25rem 1.25rem;
+  background: var(--sheet);
+  border-top: 4px solid var(--long);
+}
+.holdings-court article {
+  border-color: var(--court);
+}
+.holdings header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.holdings header button {
+  margin-left: auto;
+}
+h3 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+th {
+  text-align: left;
+  font-weight: 600;
+}
+th small {
+  display: block;
+}
+thead {
+  display: none;
+}
+tr {
+  display: grid;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+td {
+  display: flex;
+  justify-content: space-between;
+}
+td::before {
+  content: attr(data-label);
+  color: var(--quiet);
+}
+.totals {
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem 1rem;
+}
+.totals dt,
+.totals dd {
+  padding: 0;
+}
+
+dialog {
+  width: min(36rem, 100vw);
+  max-width: none;
+  max-height: 100dvh;
+  margin: auto auto 0;
+  padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+  background: var(--sheet);
+  color: var(--ink);
+  border: 0;
+  border-radius: 0.75rem 0.75rem 0 0;
+}
+dialog::backdrop {
+  background: rgb(8 22 34 / 0.55);
+}
+dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+}
+dialog > p {
+  padding-bottom: 1rem;
+}
+form {
+  display: grid;
+  gap: 1rem;
+}
+form > button {
+  justify-self: start;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  gap: 1rem;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0 0 0.5rem;
+  font-weight: 600;
+}
+.field {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.field > span {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--quiet);
+  border-radius: 0.25rem;
+  font: inherit;
+}
+[role="alert"]:not(.notice) {
+  color: var(--court);
+  font-weight: 600;
+}
+.refused {
+  max-height: 10rem;
+  overflow: auto;
+  font-size: 0.875rem;
+}
 
 @media (min-width: 48rem) {
+  dialog {
+    margin: auto;
+    border-radius: 0.5rem;
+  }
+  .month li {
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+  }
+  .month li button {
+    grid-column: 3;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    display: table-row;
+  }
+  th,
+  td {
+    display: table-cell;
+    padding: 0.625rem 0;
+    border-top: 1px solid var(--line);
+  }
+  thead th {
+    border: 0;
+    color: var(--quiet);
+    font-size: 0.875rem;
+  }
+  td,
+  thead th:not(:first-child) {
+    text-align: right;
+  }
+  td::before {
+    content: none;
+  }
+  .totals {
+    grid-template-columns: repeat(4, 1fr);
+  }
   .shell {
     display: grid;
     grid-template-columns: 14rem 1fr;

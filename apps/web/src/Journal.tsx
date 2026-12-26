@@ -1,0 +1,150 @@
+import { activeOperations, type Asset, computePortfolio, type LedgerEvent } from "@mtm/core";
+import { Decimal } from "decimal.js";
+import { useMemo, useState } from "react";
+import { AccountForm } from "./AccountForm.tsx";
+import { Dialog } from "./Form.tsx";
+import { accountName, amountIn, day, monthOf, operationName, quantity } from "./format.ts";
+import { ImportForm } from "./ImportForm.tsx";
+import { OperationForm } from "./OperationForm.tsx";
+import { addEvents, deviceId, type LocalEvent, type Snapshot } from "./store.ts";
+
+type Operation = Exclude<LocalEvent, { type: "void" }>;
+
+function detail(e: Operation) {
+  if (e.type === "split") return `1 pour ${quantity(new Decimal(e.payload.ratio))}`;
+  if (e.type === "buy" || e.type === "sell") {
+    const { quantity: q, price, currency } = e.payload;
+    return `${quantity(new Decimal(q))} × ${amountIn(new Decimal(price), currency)}`;
+  }
+  return null;
+}
+function total(e: Operation) {
+  if (e.type === "split") return "";
+  const p = e.payload;
+  if (!("quantity" in p)) return amountIn(new Decimal(p.amount).times(e.type === "deposit" || e.type === "dividend" ? 1 : -1), p.currency);
+  const gross = new Decimal(p.quantity).times(p.price);
+  return amountIn(e.type === "buy" ? gross.plus(p.fees).neg() : gross.minus(p.fees), p.currency);
+}
+
+function download(store: Snapshot) {
+  const content = JSON.stringify({ exportedAt: new Date().toISOString(), accounts: store.accounts, events: store.events }, null, 2);
+  const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `mtm-journal-${new Date().toLocaleDateString("sv-SE")}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export function Journal({ store }: { store: Snapshot }) {
+  const [open, setOpen] = useState<"account" | "operation" | "import" | null>(null);
+  const [voiding, setVoiding] = useState<Operation | null>(null);
+  const operations = useMemo(() => (activeOperations(store.events) as Operation[]).reverse(), [store.events]);
+  const issues = useMemo(() => new Map(computePortfolio(store.events).issues.map((i) => [i.eventId, i.message])), [store.events]);
+  const assets = useMemo(() => {
+    const map = new Map<string, Asset>();
+    for (const e of operations) if (e.payload.asset && !map.has(e.payload.asset.id)) map.set(e.payload.asset.id, e.payload.asset);
+    return [...map.values()];
+  }, [operations]);
+  const close = () => setOpen(null);
+  const months = Map.groupBy(operations, (e) => monthOf(e.date));
+
+  return (
+    <>
+      {store.accounts.length === 0 ? (
+        <section className="empty">
+          <h2>Commence par un compte</h2>
+          <p>Chaque opération appartient à un compte : PEA, compte-titres, assurance-vie, crypto. Ajoute le premier pour ouvrir le journal.</p>
+          <div className="actions">
+            <button type="button" onClick={() => setOpen("account")}>
+              Ajouter un compte
+            </button>
+          </div>
+        </section>
+      ) : (
+        <div className="actions">
+          <button type="button" onClick={() => setOpen("operation")}>
+            Ajouter une opération
+          </button>
+          <button type="button" className="quiet" onClick={() => setOpen("import")}>
+            Importer un relevé
+          </button>
+          {operations.length > 0 && (
+            <button type="button" className="quiet" onClick={() => download(store)}>
+              Exporter le journal
+            </button>
+          )}
+        </div>
+      )}
+      {store.accounts.length > 0 && operations.length === 0 && (
+        <section className="empty">
+          <h2>Le journal est vide</h2>
+          <p>Saisis ta première opération ou importe le relevé de ton courtier.</p>
+        </section>
+      )}
+      {[...months].map(([name, list]) => (
+        <section key={name} className="month">
+          <h2>{name}</h2>
+          <ul>
+            {list.map((e) => (
+              <li key={e.id}>
+                <div>
+                  <strong>
+                    {operationName(e)}
+                    {e.payload.asset && ` ${e.payload.asset.name}`}
+                  </strong>
+                  <span className="hint">
+                    {[day(e.date), detail(e), accountName(store.accounts, e.payload.accountId)].filter(Boolean).join(", ")}
+                  </span>
+                  {e.payload.note && <span className="hint">{e.payload.note}</span>}
+                  {issues.has(e.id) && <span className="issue">{issues.get(e.id)}</span>}
+                </div>
+                <span className="amount">
+                  {total(e)}
+                  {e.seq === undefined && <small>En attente d’envoi</small>}
+                </span>
+                <button type="button" className="quiet" onClick={() => setVoiding(e)} aria-label={`Annuler : ${operationName(e)} du ${day(e.date)}`}>
+                  Annuler
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {open === "account" && <AccountForm onClose={close} />}
+      {open === "operation" && <OperationForm accounts={store.accounts} assets={assets} onClose={close} />}
+      {open === "import" && <ImportForm accounts={store.accounts} existing={new Set(store.events.map((e) => e.id))} onClose={close} />}
+      {voiding && <VoidDialog operation={voiding} onClose={() => setVoiding(null)} />}
+    </>
+  );
+}
+
+function VoidDialog({ operation, onClose }: { operation: LedgerEvent; onClose: () => void }) {
+  return (
+    <Dialog title="Annuler cette opération ?" onClose={onClose}>
+      <p>
+        {operationName(operation)} du {day(operation.date)} ne comptera plus dans tes positions. L’historique en garde la trace. Pour corriger une
+        erreur, annule puis saisis la bonne opération.
+      </p>
+      <button
+        type="button"
+        onClick={async () => {
+          const now = new Date();
+          await addEvents([
+            {
+              id: crypto.randomUUID(),
+              type: "void",
+              date: now.toLocaleDateString("sv-SE"),
+              recordedAt: now.toISOString(),
+              deviceId: await deviceId(),
+              payload: { targetId: operation.id },
+            },
+          ]);
+          onClose();
+        }}
+      >
+        Annuler l’opération
+      </button>
+    </Dialog>
+  );
+}

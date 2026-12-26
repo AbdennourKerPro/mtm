@@ -1,8 +1,13 @@
-import { type ReactNode, useEffect } from "react";
+import { computePortfolio, type Pocket as PocketId, sumTotals } from "@mtm/core";
+import { type ReactNode, useEffect, useMemo } from "react";
+import { money } from "./format.ts";
 import { useInstall } from "./install.ts";
+import { Journal } from "./Journal.tsx";
 import { Pocket } from "./Pocket.tsx";
+import { Portfolio } from "./Portfolio.tsx";
 import { follow, usePath } from "./router.ts";
 import { type SessionState, useSession } from "./session.ts";
+import { type Snapshot, synchronize, useStore } from "./store.ts";
 
 const icons: Record<string, ReactNode> = {
   "/": <path d="M4 18h16M7 18a5 5 0 0 1 10 0M12 6v3M4.5 10.5l2 1.6M19.5 10.5l-2 1.6" />,
@@ -15,17 +20,12 @@ const icons: Record<string, ReactNode> = {
 
 const screens = [
   { path: "/", name: "Aujourd’hui" },
-  {
-    path: "/portefeuille",
-    name: "Portefeuille",
-    empty: "Aucune position pour l’instant",
-    next: "Tes positions seront calculées à partir des opérations du journal : quantités, prix de revient, plus ou moins-values, par compte et par poche.",
-  },
+  { path: "/portefeuille", name: "Portefeuille" },
   {
     path: "/indicateurs",
     name: "Indicateurs",
     empty: "Rien à mesurer pour l’instant",
-    next: "Performance, risque et répartition s’afficheront dès que le journal contiendra des opérations et que les cours seront branchés.",
+    next: "Performance, risque et répartition s’afficheront dès que les cours des titres seront branchés, à la prochaine étape.",
   },
   {
     path: "/plan",
@@ -33,12 +33,7 @@ const screens = [
     empty: "Ton plan reste à définir",
     next: "Tu y fixeras ton profil, ta répartition cible, tes versements programmés et le plafond de la poche court terme.",
   },
-  {
-    path: "/journal",
-    name: "Journal",
-    empty: "Le journal est vide",
-    next: "La saisie et l’import des opérations arrivent à la prochaine étape. Chaque achat, vente, versement ou dividende y sera conservé sans jamais être réécrit.",
-  },
+  { path: "/journal", name: "Journal" },
   {
     path: "/assistant",
     name: "Assistant",
@@ -49,7 +44,8 @@ const screens = [
 
 export function App() {
   const path = usePath();
-  const { state, refresh } = useSession();
+  const store = useStore();
+  const state = useSession(store.sync);
   const screen = screens.find((s) => s.path === path) ?? screens[0];
 
   useEffect(() => {
@@ -76,42 +72,48 @@ export function App() {
         ))}
       </nav>
       <main>
-        <SessionNotice state={state} refresh={refresh} />
+        <SyncNotice store={store} />
         <h1>{screen.name}</h1>
         {"empty" in screen ? (
           <section className="empty">
             <h2>{screen.empty}</h2>
             <p>{screen.next}</p>
           </section>
+        ) : !store.ready ? null : screen.path === "/journal" ? (
+          <Journal store={store} />
+        ) : screen.path === "/portefeuille" ? (
+          <Portfolio store={store} />
         ) : (
-          <Today state={state} />
+          <Today state={state} store={store} />
         )}
       </main>
     </div>
   );
 }
 
-function SessionNotice({ state, refresh }: { state: SessionState; refresh: () => void }) {
-  if (state.status === "expiré")
+function SyncNotice({ store }: { store: Snapshot }) {
+  const waiting =
+    store.pending === 0 ? "" : store.pending === 1 ? " Une modification attend d’être envoyée." : ` ${store.pending} modifications attendent d’être envoyées.`;
+  if (store.sync === "expiré")
     return (
       <div className="notice" role="alert">
-        <p>Ta session a expiré. Reconnecte-toi pour synchroniser.</p>
+        <p>Ta session a expiré. Reconnecte-toi pour synchroniser.{waiting}</p>
         <a className="button" href="/api/reconnect">
           Se reconnecter
         </a>
       </div>
     );
-  if (state.status === "hors connexion")
+  if (store.sync === "hors connexion")
     return (
       <div className="notice" role="status">
-        <p>Hors connexion. L’application reste utilisable, la synchronisation reprendra au retour du réseau.</p>
+        <p>Hors connexion. Tu peux continuer, tout sera envoyé au retour du réseau.{waiting}</p>
       </div>
     );
-  if (state.status === "erreur")
+  if (store.sync === "erreur")
     return (
       <div className="notice" role="alert">
-        <p>Le serveur ne répond pas correctement.</p>
-        <button type="button" onClick={refresh}>
+        <p>La synchronisation a échoué. Tes opérations restent enregistrées sur cet appareil.{waiting}</p>
+        <button type="button" onClick={() => void synchronize()}>
           Réessayer
         </button>
       </div>
@@ -119,31 +121,28 @@ function SessionNotice({ state, refresh }: { state: SessionState; refresh: () =>
   return null;
 }
 
-function Today({ state }: { state: SessionState }) {
+function Today({ state, store }: { state: SessionState; store: Snapshot }) {
+  const portfolio = useMemo(() => computePortfolio(store.events), [store.events]);
+  const summary = (pocket: PocketId) => {
+    const totals = store.accounts.flatMap((a) => (a.pocket === pocket ? (portfolio.accounts.get(a.id) ?? []) : []));
+    if (totals.length === 0) return "Aucune opération";
+    const { cost, cash } = sumTotals(totals);
+    return `${money(cost)} investis, ${money(cash)} de liquidités`;
+  };
   return (
     <>
       <div className="pockets">
-        <Pocket
-          horizon="court"
-          name="Court terme"
-          purpose="Des gains rapides, avec un risque plafonné."
-          state="Aucune opération"
-        />
-        <Pocket
-          horizon="long"
-          name="Long terme"
-          purpose="Un patrimoine qui se construit par versements réguliers."
-          state="Aucune opération"
-        />
+        <Pocket horizon="court" name="Court terme" purpose="Des gains rapides, avec un risque plafonné." state={summary("court")} />
+        <Pocket horizon="long" name="Long terme" purpose="Un patrimoine qui se construit par versements réguliers." state={summary("long")} />
       </div>
-      <Device state={state} />
+      <Device state={state} store={store} />
     </>
   );
 }
 
 const day = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
-function Device({ state }: { state: SessionState }) {
+function Device({ state, store }: { state: SessionState; store: Snapshot }) {
   const { installed, install } = useInstall();
   const isApple = /iPhone|iPad/.test(navigator.userAgent);
   const session = state.status === "connecté" ? state.session : null;
@@ -159,6 +158,8 @@ function Device({ state }: { state: SessionState }) {
         <dd>{session ? day.format(session.expiresAt * 1000) : waiting}</dd>
         <dt>Base de données</dt>
         <dd>{session ? (session.database === "ok" ? "Joignable" : "Indisponible") : waiting}</dd>
+        <dt>Dernière synchronisation</dt>
+        <dd>{store.syncedAt ? day.format(store.syncedAt) : "Pas encore"}</dd>
         <dt>Application</dt>
         <dd>
           {installed ? (

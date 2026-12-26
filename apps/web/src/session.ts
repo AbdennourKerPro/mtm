@@ -1,5 +1,5 @@
 import type { Session } from "@mtm/core";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 export type SessionState =
   | { status: "chargement" }
@@ -21,22 +21,11 @@ export async function fetchSession(): Promise<SessionState> {
   }
 }
 
-export function useSession() {
+/** Relit la session quand l’état de la synchronisation change : retour du réseau, expiration. */
+export function useSession(sync: string) {
   const [state, setState] = useState<SessionState>({ status: "chargement" });
-  const refresh = useCallback(() => void fetchSession().then(setState), []);
-
   useEffect(() => {
-    refresh();
-    const onVisible = () => document.visibilityState === "visible" && refresh();
-    window.addEventListener("online", refresh);
-    window.addEventListener("offline", refresh);
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      window.removeEventListener("online", refresh);
-      window.removeEventListener("offline", refresh);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [refresh]);
-
-  return { state, refresh };
+    if (sync !== "en cours") void fetchSession().then(setState);
+  }, [sync]);
+  return state;
 }
