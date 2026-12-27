@@ -22,9 +22,8 @@ const STEPS: Record<StepId, string> = {
   reserve: "compléter la réserve de sécurité",
   pea: "ouvrir un PEA",
   investir: "investir chaque mois à long terme",
-  court: "poche court terme",
 };
-const STATES = { fait: "fait", maintenant: "à faire maintenant", ensuite: "ensuite", déconseillé: "pas encore conseillé" } as const;
+const STATES = { fait: "fait", maintenant: "à faire maintenant", ensuite: "ensuite" } as const;
 
 /** À la dizaine d'euros : assez pour expliquer, sans livrer les montants exacts. */
 const about = (v: Decimal.Value) => `${(new Decimal(v).div(10).round().times(10).toNumber() || 0).toLocaleString("fr-FR")} €`;
@@ -87,8 +86,8 @@ function describePlan(plan: Plan, reserves: Reserves): string[] {
     `Réserve de sécurité visée : ${about(plan.cushionTarget)}, soit ${plan.cushionMonths} mois de dépenses. Déjà sur les livrets : ${about(reserves.savings)}. Manque : ${about(plan.cushionMissing)}.`,
     ...(plan.monthsToCushion ? [`Temps pour la compléter en y mettant tout le reste : ${plan.monthsToCushion} mois.`] : []),
     `Répartition mensuelle prévue une fois la réserve complète : ${about(plan.monthlyEquity)} en actions, ${about(plan.monthlySafe)} sur livrets.`,
-    ...(plan.shortTermCap > 0 ? [`Plafond de la poche court terme : ${about(plan.shortTermCap)}.`] : []),
-    "Étapes du plan, dans l'ordre :",
+    ...(plan.shortTermCap > 0 ? [`Plafond de la poche court terme en argent réel : ${about(plan.shortTermCap)}.`] : []),
+    "Étapes du plan à long terme, dans l'ordre :",
     ...plan.steps.map((s) => `- ${STEPS[s.id]} : ${STATES[s.state]}`),
   ];
 }

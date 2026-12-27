@@ -67,7 +67,7 @@ export function History({ store }: { store: Snapshot }) {
           <h2>Rien à noter avant ton premier placement</h2>
           <p>
             L’historique garde tes achats, ventes et dividendes. Il servira quand tu auras ouvert un <Term word="PEA" /> ou un autre compte de placement. D’ici là,
-            suis ton <a href="/plan" onClick={follow}>plan</a>.
+            suis ton <a href="/long-terme" onClick={follow}>plan</a>.
           </p>
           <div className="actions">
             <button type="button" className="quiet" onClick={() => setOpen("account")}>

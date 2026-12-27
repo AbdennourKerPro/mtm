@@ -3,6 +3,7 @@ export * from "./events.ts";
 export * from "./portfolio.ts";
 export * from "./sync.ts";
 export * from "./plan.ts";
+export * from "./active.ts";
 export * from "./bank.ts";
 export * from "./indicators.ts";
 export * from "./situation.ts";

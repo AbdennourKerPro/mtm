@@ -7,7 +7,7 @@ import { months, stepTitle } from "./Plan.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import { follow } from "./router.ts";
 import type { Snapshot } from "./store.ts";
-import { Trail } from "./Trail.tsx";
+import { planTrail, Trail, type TrailPoint } from "./Trail.tsx";
 import { type PlanView, usePlan } from "./usePlan.ts";
 import { WealthChart } from "./WealthChart.tsx";
 
@@ -58,10 +58,9 @@ export function Home({ store }: { store: Snapshot }) {
   );
 }
 
-function Beacon({ title, action, trail, children }: { title: string; action: ReactNode; trail?: ReactNode; children: ReactNode }) {
+function Beacon({ title, action, children }: { title: string; action: ReactNode; children: ReactNode }) {
   return (
     <section className="beacon">
-      {trail}
       <div className="beacon-text">
         <h2>{title}</h2>
         {children}
@@ -120,42 +119,81 @@ function NextStep({ view, store }: { view: PlanView | null; store: Snapshot }) {
       </>
     );
 
+  return (
+    <section className="beacon week">
+      <h2>Cette semaine</h2>
+      <div className="lanes">
+        <LongLane view={view} />
+        <ActiveLane />
+      </div>
+    </section>
+  );
+}
+
+function Lane({ name, points, title, actions, children }: { name: string; points?: TrailPoint[]; title: string; actions: ReactNode; children: ReactNode }) {
+  return (
+    <article className="lane">
+      <p className="lane-name">{name}</p>
+      {points && <Trail points={points} />}
+      <h3>{title}</h3>
+      {children}
+      <div className="actions">{actions}</div>
+    </article>
+  );
+}
+
+function LongLane({ view }: { view: PlanView }) {
   const { plan, reserves } = view;
-  const trail = <Trail steps={plan.steps} />;
   const link = (text: string) => (
-    <a className="button" href="/plan" onClick={follow}>
+    <a className="button" href="/long-terme" onClick={follow}>
       {text}
     </a>
   );
   const index = plan.steps.findIndex((s) => s.state === "maintenant");
-  if (index < 0)
-    return plan.steps.some((s) => s.id === "investir") ? (
-      <Beacon title="Continue tes versements chaque mois" trail={trail} action={link("Voir mon plan")}>
-        <p>Ta réserve est prête et tes placements ont commencé. La régularité fait le reste.</p>
-      </Beacon>
-    ) : (
-      <Beacon title="Ta réserve est complète" trail={trail} action={link("Voir mon plan")}>
-        <p>Tu auras besoin de ton argent dans moins de cinq ans : garde-le sur des livrets, sans risque de perte.</p>
-      </Beacon>
+  if (index < 0) {
+    const investing = plan.steps.some((s) => s.id === "investir");
+    return (
+      <Lane name="Long terme" points={planTrail(plan)} title={investing ? "Continue tes versements chaque mois" : "Ta réserve est complète"} actions={link("Voir mon plan")}>
+        <p>
+          {investing
+            ? "Ta réserve est prête et tes placements ont commencé. La régularité fait le reste."
+            : "Tu auras besoin de ton argent dans moins de cinq ans : garde-le sur des livrets, sans risque de perte."}
+        </p>
+      </Lane>
     );
-
+  }
   const { id } = plan.steps[index]!;
   return (
-    <Beacon title={stepTitle(view, id)} trail={trail} action={link("Voir cette étape")}>
-      <p>{plan.overspending ? "Tes dépenses dépassent tes revenus : équilibre d’abord ton mois, puis avance vers cette étape." : why(view, id, index + 1)}</p>
+    <Lane name={`Long terme, étape ${index + 1} sur ${plan.steps.length}`} points={planTrail(plan)} title={stepTitle(view, id)} actions={link("Voir l’étape")}>
+      <p>{plan.overspending ? "Tes dépenses dépassent tes revenus : équilibre d’abord ton mois, puis avance vers cette étape." : why(view, id)}</p>
       {id === "reserve" && <progress value={Math.min(Math.max(0, reserves.savings), plan.cushionTarget)} max={plan.cushionTarget || 1} aria-label="Réserve constituée" />}
-    </Beacon>
+    </Lane>
   );
 }
 
-const why = ({ plan }: PlanView, id: StepId, rank: number): string =>
+function ActiveLane() {
+  return (
+    <Lane
+      name="Court terme"
+      title="Découvre l’investissement actif"
+      actions={
+        <a className="button" href="/court-terme" onClick={follow}>
+          Voir le parcours
+        </a>
+      }
+    >
+      <p>Apprends les bases, puis entraîne-toi avec de l’argent fictif. Rien à risquer pour commencer.</p>
+    </Lane>
+  );
+}
+
+const why = ({ plan }: PlanView, id: StepId): string =>
   ({
     dettes: "Un crédit cher coûte en général plus que ce qu’un placement rapporte. Le rembourser passe avant tout le reste.",
     lep: `C’est un livret garanti qui rapporte ${percent(RULES.lep.rate)}, contre ${percent(RULES.livretA.rate)} pour le Livret A. Il est réservé aux revenus modestes.`,
-    reserve: `Il te manque ${round(plan.cushionMissing)}. C’est l’étape ${rank} de ton plan : une réserve de ${months(plan.cushionMonths)} de dépenses.`,
+    reserve: `Il te manque ${round(plan.cushionMissing)}. Vise ${months(plan.cushionMonths)} de dépenses, pour encaisser un coup dur.`,
     pea: "C’est l’enveloppe la plus avantageuse pour investir en actions sur la durée. Une petite somme suffit pour l’ouvrir.",
     investir: "À date fixe, sur un fonds diversifié. Sa valeur peut baisser : n’y mets que l’argent dont tu te passeras longtemps.",
-    court: "",
   })[id];
 
 const RANGES = [

@@ -5,8 +5,8 @@ const subscribe = (cb: () => void) => {
   return () => window.removeEventListener("popstate", cb);
 };
 
-/** Une application installée ou un favori peut encore ouvrir les adresses d'avant la refonte. */
-const MOVED: Record<string, string> = { "/portefeuille": "/comptes", "/journal": "/historique", "/indicateurs": "/" };
+/** Une application installée ou un favori peut encore ouvrir les adresses d'avant les réorganisations. */
+const MOVED: Record<string, string> = { "/portefeuille": "/comptes", "/journal": "/historique", "/indicateurs": "/", "/plan": "/long-terme" };
 const moved = MOVED[location.pathname];
 if (moved) history.replaceState(null, "", moved + location.search);
 

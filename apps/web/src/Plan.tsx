@@ -15,14 +15,13 @@ const external = (href: string, text: string) => (
   </a>
 );
 
-export const stepTitle = ({ plan, profile }: PlanView, id: StepId): string =>
+export const stepTitle = ({ plan }: PlanView, id: StepId): string =>
   ({
     dettes: "Rembourse d’abord tes crédits chers",
     lep: plan.lep === "éligible" ? "Ouvre un LEP" : "Vérifie si tu as droit au LEP",
     reserve: `Mets ${round(plan.cushionTarget)} de côté`,
     pea: "Ouvre un PEA",
     investir: plan.monthlyEquity > 0 ? `Investis ${round(plan.monthlyEquity)} par mois` : "Investis chaque mois",
-    court: profile.horizon === "court" ? "Pas de poche court terme" : "Le court terme, en dernier",
   })[id];
 
 function StepText({ view, id }: { view: PlanView; id: StepId }): ReactNode {
@@ -89,29 +88,10 @@ function StepText({ view, id }: { view: PlanView; id: StepId }): ReactNode {
           </p>
         </>
       );
-    case "court":
-      return (
-        <>
-          <p>
-            {plan.shortTermCap > 0
-              ? `Tu peux y consacrer ${round(plan.shortTermCap)} au plus, soit 5 % de ce que tu as placé. Considère cet argent comme perdu d’avance.`
-              : "Cette poche reste fermée tant que ta réserve n’est pas complète et que tu n’as pas commencé à investir à long terme."}
-          </p>
-          <p className="hint">
-            Sur quatre ans, 89 % des particuliers suivis par l’Autorité des marchés financiers ont perdu de l’argent en <Term word="Trading">trading</Term> sur
-            les devises et les contrats à effet de levier, 10 887 € en moyenne (2009 à 2013,{" "}
-            {external(
-              "https://www.moneyvox.fr/bourse/actualites/47908/cfd-forex-10.000-euros-de-perte-moyenne-pour-les-boursicoteurs-francais",
-              "MoneyVox",
-            )}
-            ).
-          </p>
-        </>
-      );
   }
 }
 
-const STATE = { fait: "Fait", maintenant: "À faire maintenant", ensuite: "Ensuite", déconseillé: "Pas encore" } as const;
+const STATE = { fait: "Fait", maintenant: "À faire maintenant", ensuite: "Ensuite" } as const;
 const HORIZON = { court: "Dans moins de 5 ans", moyen: "Dans 5 à 8 ans", long: "Dans plus de 8 ans" } as const;
 
 export function Plan({ store }: { store: Snapshot }) {

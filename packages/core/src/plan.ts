@@ -38,10 +38,10 @@ export const RULES = {
 /** Plafond de revenu fiscal de référence pour ouvrir un LEP, en métropole. */
 export const lepCeiling = (parts: number) => RULES.lep.base + Math.round((parts - 1) * 2) * RULES.lep.perHalfPart;
 
-export type StepId = "dettes" | "reserve" | "lep" | "pea" | "investir" | "court";
+export type StepId = "dettes" | "reserve" | "lep" | "pea" | "investir";
 export interface Step {
   id: StepId;
-  state: "fait" | "maintenant" | "ensuite" | "déconseillé";
+  state: "fait" | "maintenant" | "ensuite";
 }
 export interface Plan {
   /** Ce qui reste chaque mois, jamais négatif. */
@@ -91,7 +91,6 @@ export function buildPlan(p: Profile, r: Reserves): Plan {
   }
   const next = steps.find((s) => s.state === "ensuite");
   if (next) next.state = "maintenant";
-  steps.push({ id: "court", state: shortTermOpen ? "ensuite" : "déconseillé" });
 
   return {
     capacity,
