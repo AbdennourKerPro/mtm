@@ -162,7 +162,7 @@ Montants en chiffres tabulaires. Pas de capitales pour les libellés. Le fichier
 
 ### Formes
 
-- Blocs : rayon 0,625rem. Boutons et champs : 0,5rem, hauteur minimale 2,75rem. Jauges : 0,25rem. Les boutons en pilule disparaissent.
+- Blocs : rayon 1,5rem. Boutons et champs : 1,375rem, hauteur minimale 2,75rem, donc des extrémités rondes. Jauges et pastilles : rondes. Ces rayons reprennent les bouts ronds du logo choisi après la refonte (`apps/web/src/Logo.tsx`).
 - Bouton principal : fond `--encre`, texte `--carte`. Bouton secondaire : contour `--trait`. Sur le jaune : fond `--sur-balise`, texte `--balise`.
 - Sentier : point de 0,875rem, anneau « ici » de 1,375rem rempli de jaune, trait de 2px. Horizontal dans le bloc d'accueil, vertical dans le Plan. Nulle part ailleurs.
 - Courbe : trait `--encre` de 2px, aire `--foret` à 16 %, sol `--trait`, dernier point marqué. L'infobulle au survol et au toucher est conservée.

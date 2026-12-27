@@ -5,15 +5,16 @@ import { useAssistant } from "./useAssistant.ts";
 import { useBanks } from "./useBanks.ts";
 import { History } from "./History.tsx";
 import { Home } from "./Home.tsx";
+import { Logo } from "./Logo.tsx";
 import { Plan } from "./Plan.tsx";
 import { follow, usePath } from "./router.ts";
 import { type Snapshot, synchronize, useStore } from "./store.ts";
 
 const tabs = [
-  { path: "/", name: "Accueil", icon: "M4 11.5 12 4l8 7.5V20h-5.5v-5h-5v5H4z" },
-  { path: "/comptes", name: "Comptes", icon: "M4 7.5h14a2 2 0 0 1 2 2V18H6a2 2 0 0 1-2-2zm0 0V6h12v1.5M16 13h4" },
-  { path: "/plan", name: "Plan", icon: "M6 20V4M6 5h11l-2.5 3.5L17 12H6" },
-  { path: "/assistant", name: "Assistant", icon: "M4 5h16v11H11l-4.5 4v-4H4zM8.5 10.5h7" },
+  { path: "/", name: "Accueil", icon: "M4.5 11.6a2 2 0 0 1 .7-1.5l5.5-4.8a2 2 0 0 1 2.6 0l5.5 4.8a2 2 0 0 1 .7 1.5V17a2.5 2.5 0 0 1-2.5 2.5h-2v-3a2.5 2.5 0 0 0-5 0v3H7A2.5 2.5 0 0 1 4.5 17z" },
+  { path: "/comptes", name: "Comptes", icon: "M16.5 5H7a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3H7.5M15.5 13.75h.5" },
+  { path: "/plan", name: "Plan", icon: "M6 20V5.2c3.7-1.8 7 1.8 11.2.3.5-.2.8 0 .8.5v6.2c0 .5-.2.8-.7 1C13 14.6 9.7 11.2 6 13" },
+  { path: "/assistant", name: "Assistant", icon: "M7 5h10a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-5l-3.6 3.2c-.5.4-1.4.1-1.4-.6V16a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM9 10.5h6" },
 ] as const;
 /** Ouvert depuis Comptes : il n'a pas d'onglet, celui des comptes reste allumé. */
 const past = { path: "/historique", name: "Historique" } as const;
@@ -33,7 +34,7 @@ export function App() {
   return (
     <div className="shell">
       <nav aria-label="Écrans">
-        <span className="brand">MTM</span>
+        <Logo />
         {tabs.map((t) => (
           <a key={t.path} href={t.path} onClick={follow} aria-current={t.path === tab ? (t.path === path ? "page" : "true") : undefined}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
