@@ -11,7 +11,13 @@ import {
   isDate,
   isFactId,
   isPlausible,
+  type Comparison,
   type Course,
+  isIsin,
+  PLATFORM_NAMES,
+  type PlatformFees,
+  type PlatformId,
+  type WorldFund,
   type Lesson,
   LESSONS,
   type Landmarks,
@@ -230,6 +236,54 @@ Cherche en priorité les règles fiscales et les frais en vigueur (leçon 3), le
     return { lessons, readOn: today };
   },
 };
+const PLATFORM_SITES = ["traderepublic.com", "fortuneo.fr", "boursobank.com", "boursedirect.fr", "lcl.fr", "revolut.com"];
+const FUND_SITES = ["amundietf.fr", "blackrock.com", "bnpparibas-am.com"];
+const platformIds = Object.keys(PLATFORM_NAMES) as PlatformId[];
+const within = (v: unknown, min: number, max: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+
+const comparatifs: Writer = {
+  effort: "medium",
+  domains: [...PLATFORM_SITES, ...FUND_SITES],
+  searches: 14,
+  system: `${COMMON}
+Exception pour cette tâche : tu relèves des faits sur les plateformes et les fonds nommés ci-dessous, sans jamais dire lequel préférer.
+
+Ta tâche : relever les tarifs publics en vigueur, sur les sites officiels. ${SEARCH}
+
+1. « platforms » : pour chacune de ces plateformes, ce que coûte un achat de 500 € d'ETF par mois dans un PEA.
+${platformIds.map((id) => `- ${id} : ${PLATFORM_NAMES[id]}`).join("\n")}
+- « pea » : faux si la plateforme n'en propose pas ; les frais valent alors 0.
+- « perOrder » : les frais de cet achat, en euros, avec la formule la moins chère ouverte à un débutant.
+- « perMonth » : les frais fixes d'un mois avec ce seul achat, en euros (abonnement, droits de garde, frais d'inactivité).
+- « how » : l'offre et sa condition principale, en une ou deux phrases.
+Omets une plateforme si sa page officielle ne donne pas le tarif.
+
+2. « funds » : au plus 6 fonds indiciels cotés à Paris, éligibles au PEA d'après leur émetteur, qui suivent un indice d'actions du monde entier ou des pays développés. « isin », « index » (nom court de l'indice), « fee » (frais annuels en %), « size » (taille en millions d'euros, ou null).`,
+  schema: object({
+    platforms: list(object({ id: { type: "string", enum: platformIds }, pea: { type: "boolean" }, perOrder: { type: "number" }, perMonth: { type: "number" }, how: string, source: string })),
+    funds: list(object({ name: string, isin: string, index: string, fee: { type: "number" }, size: optional({ type: "number" }), source: string })),
+  }),
+  parse(answer, sources, today): Comparison {
+    const a = record(answer);
+    const read = (v: unknown, sites: string[]) => (typeof v === "string" && sources.has(normalUrl(v)) && sites.some((d) => new URL(v).hostname === d || new URL(v).hostname.endsWith(`.${d}`)) ? v : null);
+    const platforms = array(a.platforms, 12).flatMap((v): PlatformFees[] => {
+      const p = record(v);
+      const source = read(p.source, PLATFORM_SITES);
+      if (!source || !platformIds.includes(p.id as PlatformId) || typeof p.pea !== "boolean" || !within(p.perOrder, 0, 25) || !within(p.perMonth, 0, 25)) return [];
+      return [{ id: p.id as PlatformId, pea: p.pea, perOrder: p.perOrder, perMonth: p.perMonth, how: text(p.how, 320), source, readOn: today }];
+    });
+    const funds = array(a.funds, 6).flatMap((v): WorldFund[] => {
+      const f = record(v);
+      const source = read(f.source, FUND_SITES);
+      if (!source || !isIsin(f.isin) || !within(f.fee, 0.01, 1.5)) return [];
+      return [{ name: text(f.name, 120), isin: f.isin, index: text(f.index, 80), fee: f.fee, size: within(f.size, 1, 500_000) ? Math.round(f.size) : null, source, readOn: today }];
+    });
+    if (platforms.length === 0 && funds.length === 0) refuse("aucun tarif avec une source vérifiée");
+    const once = <T>(items: T[], key: (item: T) => string) => [...new Map(items.map((i) => [key(i), i])).values()];
+    return { platforms: once(platforms, (p) => p.id), funds: once(funds, (f) => f.isin) };
+  },
+};
+
 /** Les choix tournent selon la question : la bonne réponse n'est pas toujours à la même place. */
 function question(q: Record<string, unknown>, turn: number): Question {
   const choices = array(q.choices, 5).map((c) => text(c, 240));
@@ -245,4 +299,4 @@ function question(q: Record<string, unknown>, turn: number): Question {
   };
 }
 
-export const WRITERS: Record<AdviceKind, Writer> = { reperes, conseils, lecons };
+export const WRITERS: Record<AdviceKind, Writer> = { reperes, conseils, lecons, comparatifs };

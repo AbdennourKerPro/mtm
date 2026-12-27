@@ -3,6 +3,7 @@ import {
   type Advice,
   type AdviceBundle,
   AMOUNTS,
+  type Comparison,
   type Course,
   type AmountRef,
   amountOf,
@@ -56,11 +57,12 @@ export async function readFacts(db: D1Database): Promise<Fact[]> {
 export const readRules = async (db: D1Database) => currentRules(await readFacts(db));
 
 export async function readBundle(env: Env): Promise<AdviceBundle> {
-  const [facts, landmarks, advice, course, jobs, market] = await Promise.all([
+  const [facts, landmarks, advice, course, comparison, jobs, market] = await Promise.all([
     readFacts(env.DB),
     readContent<Landmarks>(env.DB, "reperes"),
     readContent<Advice>(env.DB, "conseils"),
     readContent<Course>(env.DB, "lecons"),
+    readContent<Comparison>(env.DB, "comparatifs"),
     reports(env.DB),
     readMarket(env.DB),
   ]);
@@ -71,6 +73,7 @@ export async function readBundle(env: Env): Promise<AdviceBundle> {
     advice: advice && { ...advice.body, writtenAt: advice.writtenAt },
     sent: advice?.input ?? null,
     course: course?.body ?? null,
+    comparison: comparison?.body ?? null,
     jobs,
     market: { configured: Boolean(env.EODHD_API_KEY), ...market },
   };
@@ -139,6 +142,9 @@ async function plan(db: D1Database, now: Date) {
   const today = parisDay(now);
   // Les leçons s'écrivent quand la personne commence le parcours, pas avant.
   if (isDue(await latestJob(db, "lecons"), today, 90) && (await hasStarted(db))) await askLessons(db, now);
+  // Les tarifs changent peu : un relevé par mois, au premier passage du mois.
+  const compared = await latestJob(db, "comparatifs");
+  if (isDue(compared, today, 0) && (!compared || compared.state === "échec" || createdOn(compared).slice(0, 7) !== today.slice(0, 7))) await queue(db, "comparatifs", today.slice(0, 7), `Nous sommes le ${today}. Relève les tarifs.`, now);
   let landmarks = await latestJob(db, "reperes");
   if (!isActive(landmarks) && (!landmarks || weekOf(createdOn(landmarks)) !== weekOf(today))) {
     await queue(db, "reperes", weekOf(today), askLandmarks(today), now);

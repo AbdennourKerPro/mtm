@@ -33,6 +33,9 @@ type Params = { messages: { role: string; content: unknown }[]; tools?: { allowe
 /** Un faux service de lots : chaque demande reçoit la réponse préparée pour elle. */
 class Claude {
   sent: Params[] = [];
+  /** Le relevé mensuel des tarifs suit son propre rythme : compté à part. */
+  compared: Params[] = [];
+  replyCompared: () => unknown = () => this.wrote("{");
   deleted = 0;
   status = 200;
   pending = false;
@@ -57,12 +60,14 @@ class Claude {
     if (init?.method?.toUpperCase() === "POST") {
       const { requests } = JSON.parse(String(init.body)) as { requests: { custom_id: string; params: Params }[] };
       const [r] = requests;
-      this.sent.push(r!.params);
-      const next = `b${this.sent.length}`;
-      this.results.set(next, { custom_id: r!.custom_id, result: this.reply(r!.params, this.sent.length) });
+      const prices = r!.params.system.includes("tarifs publics en vigueur");
+      const list = prices ? this.compared : this.sent;
+      list.push(r!.params);
+      const next = `b${prices ? 9 : 1}${list.length}`;
+      this.results.set(next, { custom_id: r!.custom_id, result: prices ? this.replyCompared() : this.reply(r!.params, this.sent.length) });
       return Response.json({ id: next, type: "message_batch", processing_status: "in_progress" });
     }
-    if (init?.method?.toUpperCase() === "DELETE") return this.deleted++, Response.json({ id, type: "message_batch_deleted" });
+    if (init?.method?.toUpperCase() === "DELETE") return (this.deleted += id!.startsWith("b9") ? 0 : 1), Response.json({ id, type: "message_batch_deleted" });
     if (url.includes("/results")) return new Response(`${JSON.stringify(this.results.get(id!))}\n`);
     return Response.json({ id, type: "message_batch", processing_status: this.pending ? "in_progress" : "ended", results_url: `https://api.anthropic.com/v1/messages/batches/${id}/results` });
   }) as unknown as typeof fetch;
@@ -100,7 +105,7 @@ describe("conseils rédigés à l'avance", () => {
     const b = await bundle();
     expect(b.advice).toMatchObject({ long: advice.long, forStep: "reserve", forLevel: 0, guides: advice.guides });
     expect(b.advice!.changes).toEqual([{ forYou: "Une partie de ta réserve y est.", news: expect.objectContaining({ title: "Le taux du Livret A sera révisé" }) }]);
-    expect(b.jobs.map((j) => j.state)).toEqual(["fait", "fait"]);
+    expect(b.jobs.slice(0, 2).map((j) => j.state)).toEqual(["fait", "fait"]);
     expect(b.jobs[0]!.usage).toEqual({ input: 100, output: 20, searches: 1 });
   });
   it("écarte une page jamais lue, un domaine non autorisé et une valeur invraisemblable", async () => {
@@ -175,7 +180,7 @@ describe("réponses inutilisables", () => {
     for (let n = 0; n < 10; n++) await run(48 * 7 + n);
     const b = await bundle();
     expect(b.advice!.long).toEqual(advice.long);
-    expect(b.jobs.map((j) => j.state)).toEqual(["échec", "échec"]);
+    expect(b.jobs.slice(0, 2).map((j) => j.state)).toEqual(["échec", "échec"]);
   });
   it("reprend une recherche interrompue avec ce qui a déjà été lu", async () => {
     const start = [{ type: "web_search_tool_result", tool_use_id: "s1", content: [{ type: "web_search_result", url: PAGE, title: "Livret A" }] }];
@@ -270,6 +275,40 @@ describe("leçons", () => {
     expect((await bundle()).course).toBeNull();
     await run(48 * 8);
     expect(claude.sent.filter(isCourse)).toHaveLength(4);
+  });
+});
+
+describe("comparatifs", () => {
+  const FEES = "https://www.lcl.fr/tarifs";
+  const FUND = "https://www.blackrock.com/fr/fonds";
+  const lcl = { id: "lcl", pea: true, perOrder: 2.5, perMonth: 7.5, how: "Par ordre.", source: FEES };
+  const fund = { name: "Fonds monde", isin: "IE0002XZSHO1", index: "MSCI World", fee: 0.2, size: 1851.4, source: FUND };
+  const found = (v: unknown) =>
+    claude.message([
+      { type: "web_search_tool_result", tool_use_id: "s", content: [FEES, FUND, "https://comparateur.example.com/pea"].map((url) => ({ type: "web_search_result", url, title: "x" })) },
+      { type: "text", text: JSON.stringify(v) },
+    ]);
+  it("garde les seuls tarifs lus sur un site officiel et plausibles, une fois par mois", async () => {
+    claude.replyCompared = () =>
+      found({
+        platforms: [lcl, { ...lcl, id: "fortuneo", source: "https://comparateur.example.com/pea" }, { ...lcl, id: "boursobank", perOrder: 400 }, { ...lcl, id: "revolut", source: FUND }],
+        funds: [fund, { ...fund, isin: "IE0002XZSHO2" }, { ...fund, isin: "FR001400U5Q4", fee: 20 }, { ...fund, isin: "FR0011871128", source: FEES }],
+      });
+    await run(0);
+    await run(1);
+    const { comparison } = await bundle();
+    expect(comparison!.platforms).toEqual([{ ...lcl, readOn: "2026-12-28" }]);
+    expect(comparison!.funds).toEqual([{ ...fund, size: 1851, readOn: "2026-12-28" }]);
+    expect(claude.compared[0]!.messages).toEqual([{ role: "user", content: "Nous sommes le 2026-12-28. Relève les tarifs." }]);
+    await run(48 * 3);
+    expect(claude.compared).toHaveLength(1);
+    await run(48 * 4);
+    expect(claude.compared).toHaveLength(2);
+  });
+  it("s'arrête après trois échecs, une semaine", async () => {
+    for (let n = 0; n < 12; n++) await run(n);
+    expect(claude.compared).toHaveLength(3);
+    expect((await bundle()).comparison).toBeNull();
   });
 });
 

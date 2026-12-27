@@ -4,7 +4,7 @@ import { AccountForm } from "./AccountForm.tsx";
 import { GuideBlock } from "./Advice.tsx";
 import { day, percent, round } from "./format.ts";
 import { Lexicon, Term } from "./Lexicon.tsx";
-import { Platforms } from "./Platforms.tsx";
+import { Funds, Platforms } from "./Platforms.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import type { Snapshot } from "./store.ts";
 import { type PlanView, usePlan } from "./usePlan.ts";
@@ -161,7 +161,8 @@ export function Plan({ store, askAbout }: { store: Snapshot; askAbout: (question
                           {s.id === "lep" ? "J’ai un LEP" : "J’ai un PEA"}
                         </button>
                       )}
-                      {s.id === "pea" && <Platforms />}
+                      {s.id === "pea" && <Platforms comparison={store.advice?.comparison ?? null} />}
+                      {s.id === "investir" && <Funds comparison={store.advice?.comparison ?? null} />}
                     </div>
                   </details>
                 </li>
