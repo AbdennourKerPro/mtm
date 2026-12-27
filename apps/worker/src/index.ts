@@ -5,8 +5,7 @@ import { authenticate, type Identity } from "./access.ts";
 import { answer, InvalidQuestion, parseConversation } from "./assistant.ts";
 import { bankClient, BankError, type BankSecrets, complete, connect, disconnect, listBanks, listConnections, refresh } from "./bank.ts";
 import { lookUp, PriceError } from "./prices.ts";
-import { readBundle, readRules, refreshAdvice, RefreshRefused, tick } from "./schedule.ts";
-import { readState, situationOf } from "./state.ts";
+import { assistantContext, readBundle, refreshAdvice, RefreshRefused, tick } from "./schedule.ts";
 import { parseSyncRequest, sync } from "./sync.ts";
 
 export interface Env extends BankSecrets {
@@ -136,15 +135,15 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
   });
 
   app.get("/api/assistant", async (c) =>
-    c.json({ configured: Boolean(c.env.ANTHROPIC_API_KEY), situation: situationOf(await readState(c.env.DB, new Date(), await readRules(c.env.DB))) } satisfies AssistantStatus),
+    c.json({ configured: Boolean(c.env.ANTHROPIC_API_KEY), situation: (await assistantContext(c.env.DB, new Date())).text } satisfies AssistantStatus),
   );
 
   app.post("/api/assistant", async (c) => {
     if (!c.env.ANTHROPIC_API_KEY) return c.json({ error: "Assistant non configuré" }, 409);
     try {
       const conversation = parseConversation(await c.req.json().catch(() => null));
-      const rules = await readRules(c.env.DB);
-      const body = answer(c.env.ANTHROPIC_API_KEY, conversation, situationOf(await readState(c.env.DB, new Date(), rules)), rules, request);
+      const { text, rules } = await assistantContext(c.env.DB, new Date());
+      const body = answer(c.env.ANTHROPIC_API_KEY, conversation, text, rules, request);
       return c.body(body, 200, { "Content-Type": "application/x-ndjson; charset=utf-8" });
     } catch (error) {
       if (error instanceof InvalidQuestion) return c.json({ error: error.message }, 400);

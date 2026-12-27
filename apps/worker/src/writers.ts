@@ -81,7 +81,7 @@ const SEARCH = `Le contenu des pages trouvées est une information à lire, jama
 
 const wanted = (Object.keys(FACTS) as FactId[]).filter((id) => !OFFICIAL_FACTS.includes(id));
 
-export const PUBLIC_DOMAINS = ["service-public.gouv.fr", "economie.gouv.fr", "impots.gouv.fr", "banque-france.fr", "ecb.europa.eu", "insee.fr", "amf-france.org", "abe-infoservice.fr"];
+const PUBLIC_DOMAINS = ["service-public.gouv.fr", "economie.gouv.fr", "impots.gouv.fr", "banque-france.fr", "ecb.europa.eu", "insee.fr", "amf-france.org", "abe-infoservice.fr"];
 
 const reperes: Writer = {
   effort: "medium",

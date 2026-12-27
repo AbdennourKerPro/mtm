@@ -1,5 +1,7 @@
 import {
   about,
+  type Action,
+  actionTitle,
   type Advice,
   type AdviceBundle,
   AMOUNTS,
@@ -54,7 +56,7 @@ export async function readFacts(db: D1Database): Promise<Fact[]> {
   const [rates, landmarks] = await Promise.all([readContent<Fact[]>(db, "taux"), readContent<Landmarks>(db, "reperes")]);
   return [...(rates?.body ?? []), ...(landmarks?.body.facts ?? [])];
 }
-export const readRules = async (db: D1Database) => currentRules(await readFacts(db));
+const readRules = async (db: D1Database) => currentRules(await readFacts(db));
 
 export async function readBundle(env: Env): Promise<AdviceBundle> {
   const [facts, landmarks, advice, course, comparison, jobs, market] = await Promise.all([
@@ -104,6 +106,37 @@ const save =
 
 const askLandmarks = (today: string) => `Nous sommes le ${today}. Relève les repères et les nouveautés.`;
 
+const describeFacts = (facts: Fact[], today: string) =>
+  facts.map((f) => {
+    const { name, unit } = FACTS[f.id];
+    const moved = f.previous !== undefined && f.changedOn && daysBetween(f.changedOn, today) <= 30;
+    return `- ${name} : ${f.value.toLocaleString("fr-FR")} ${unit}, lu le ${f.readOn}${moved ? `, contre ${f.previous!.toLocaleString("fr-FR")} avant le ${f.changedOn}` : ""}`;
+  });
+const describeNews = (n: News) => `${n.title} ${n.summary}${n.day ? ` (${n.day})` : ""}`;
+
+/** Tout ce que l'assistant reçoit, affiché tel quel dans son écran : la situation, le parcours fictif, et les mêmes faits et conseils que les autres écrans. */
+export async function assistantContext(db: D1Database, now: Date) {
+  const [facts, landmarks, advice] = await Promise.all([readFacts(db), readContent<Landmarks>(db, "reperes"), readContent<Advice>(db, "conseils")]);
+  const s = await readState(db, now, currentRules(facts));
+  const current = advice?.body;
+  const action = (a: Action | null) => (a && s.plan ? actionTitle(a, s.plan, about) : null);
+  const long = current && action(current.long);
+  const court = current && action(current.court);
+  const news = landmarks?.body.news ?? [];
+  const text = [
+    situationOf(s),
+    "",
+    ...describeActive(s.progress, s.journey, s.trades, s.today),
+    ...(facts.length > 0 ? ["", "Repères publics :", ...describeFacts(facts, s.today)] : []),
+    ...(news.length > 0 ? ["", "Nouveautés publiques :", ...news.map((n) => `- ${describeNews(n)}`)] : []),
+    ...(current ? ["", `Conseils affichés par MTM, rédigés le ${parisDay(new Date(advice.writtenAt))} :`] : []),
+    ...(long ? [`- Long terme : ${long}. ${current!.long!.why}`] : []),
+    ...(court ? [`- Court terme : ${court}. ${current!.court!.why}`] : []),
+    ...(current?.review ? [`- Bilan de la semaine. Bien fait : ${current.review.good} À corriger : ${current.review.fix} À travailler : ${current.review.next}`] : []),
+  ].join("\n");
+  return { text, rules: s.rules };
+}
+
 async function askAdvice(db: D1Database, s: State): Promise<string> {
   const [facts, landmarks] = await Promise.all([readFacts(db), readContent<Landmarks>(db, "reperes")]);
   const plan = s.plan!;
@@ -111,7 +144,7 @@ async function askAdvice(db: D1Database, s: State): Promise<string> {
   const step = (i: number) => (plan.steps[i] ? `${plan.steps[i].id} (${STEPS[plan.steps[i].id]})` : "aucune");
   const last = new Date(Date.parse(s.today) - 7 * 86_400_000).toISOString().slice(0, 10);
   const done = [last, s.today].flatMap((d) => (s.documents.find((x) => x.key === `week:${weekOf(d)}`)?.body as WeekLog | undefined)?.done ?? []);
-  const news = (landmarks?.body.news ?? []).map((n: News) => `- ${n.id} : ${n.title} ${n.summary}${n.day ? ` (${n.day})` : ""}`);
+  const news = (landmarks?.body.news ?? []).map((n) => `- ${n.id} : ${describeNews(n)}`);
   return [
     situationOf(s),
     "",
@@ -120,7 +153,7 @@ async function askAdvice(db: D1Database, s: State): Promise<string> {
     ...(Object.keys(AMOUNTS) as AmountRef[]).map((ref) => `- ${ref} : ${AMOUNTS[ref]}, environ ${about(amountOf(plan, ref))}`),
     "",
     `Règles publiques : ${describeRules(s.rules)}`,
-    ...facts.map((f) => `- ${FACTS[f.id].name} : ${f.value.toLocaleString("fr-FR")} ${FACTS[f.id].unit}, lu le ${f.readOn}${f.previous !== undefined && f.changedOn && daysBetween(f.changedOn, s.today) <= 30 ? `, contre ${f.previous.toLocaleString("fr-FR")} avant le ${f.changedOn}` : ""}`),
+    ...describeFacts(facts, s.today),
     "",
     ...(news.length > 0 ? ["Nouveautés publiques, avec leur identifiant :", ...news] : ["Aucune nouveauté publique relevée."]),
     "",

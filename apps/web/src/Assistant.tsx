@@ -174,12 +174,12 @@ function Sent({ situation }: { situation: string }) {
   const content = (
     <>
       <p>
-        Ta question part telle que tu l’écris : n’y mets ni nom, ni numéro de compte. MTM y joint la conversation en cours et ce résumé, arrondi à la dizaine
-        d’euros :
+        Ta question part telle que tu l’écris : n’y mets ni nom, ni numéro de compte. MTM y joint la conversation en cours et ce résumé. Ton argent
+        réel y est arrondi à la dizaine d’euros, ta simulation y figure en entier :
       </p>
       <pre tabIndex={0}>{situation}</pre>
       <p>
-        MTM n’ajoute jamais ton nom, ton e-mail, le nom de tes banques et de tes comptes, ton revenu fiscal ni le détail de tes opérations. Anthropic conserve
+        MTM n’ajoute jamais ton nom, ton e-mail, le nom de tes banques et de tes comptes, ton revenu fiscal ni le détail de tes opérations réelles. Anthropic conserve
         les échanges 30 jours aux États-Unis, plus longtemps en cas d’abus ou d’obligation légale, et ne s’en sert pas pour entraîner ses modèles. MTM
         n’enregistre pas la conversation : elle disparaît quand tu fermes l’application.
       </p>
