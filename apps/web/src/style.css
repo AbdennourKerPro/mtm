@@ -1058,6 +1058,7 @@ code {
 .byline {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 0.25rem 1rem;
 }
 .guide-ai {

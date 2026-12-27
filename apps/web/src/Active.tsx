@@ -219,7 +219,7 @@ function Portfolio({ store, journey }: { store: Snapshot; journey: Journey }) {
         {paper.lastDay && `Cours de clôture du ${day(paper.lastDay)}. `}Un ordre passe au cours de clôture suivant, avec {round(ACTIVE.fee)} de frais simulés et sans dividendes. Dans la réalité, le
         résultat serait un peu différent, souvent un peu moins bon.
       </p>
-      {trade && <TradeDialog trade={trade} onClose={() => setManaged(null)} />}
+      {trade && <TradeDialog key={trade.order.id} trade={trade} onClose={() => setManaged(null)} />}
     </section>
   );
 }
@@ -231,39 +231,55 @@ const outcome = (t: Trade) => {
   return t.fill?.sold ? (t.fill.sold.by === "sortie" ? `Cours de sortie touché le ${day(t.fill.sold.day)}` : `Vendu le ${day(t.fill.sold.day)}`) : "";
 };
 
+const RECENT = 5;
+const endOf = (t: Trade) => t.fill?.sold?.day ?? t.order.placedAt.slice(0, 10);
+
+function PastOrder({ trade: { order, fill }, trade }: { trade: Trade }) {
+  const result = tradeResult(trade);
+  return (
+    <li>
+      <p className="date">{outcome(trade)}</p>
+      <h3>
+        {securityName(order.asset)}
+        {result !== null && ` : ${gain(new Decimal(result))}`}
+      </h3>
+      <p>{order.why}</p>
+      {order.sale && fill?.sold?.by === "vente" && <p>Vente : {order.sale.why}</p>}
+      {fill?.bought && fill.sold && (
+        <small>
+          {order.quantity.toLocaleString("fr-FR")} titres, {price(fill.bought.price)} puis {price(fill.sold.price)}
+        </small>
+      )}
+      {order.broken.map((b) => (
+        <small key={b} className="issue">
+          {RULE_TEXT[b]}
+        </small>
+      ))}
+      {loweredExit(order) && <small className="issue">Tu as abaissé ton cours de sortie en route.</small>}
+    </li>
+  );
+}
+
 function Journal({ trades }: { trades: Trade[] }) {
-  const past = trades.filter((t) => !isOpen(t) && !isWaiting(t)).toReversed();
+  const past = trades.filter((t) => !isOpen(t) && !isWaiting(t)).sort((a, b) => endOf(b).localeCompare(endOf(a)));
   if (past.length === 0) return null;
+  const list = (items: Trade[]) => (
+    <ul>
+      {items.map((t) => (
+        <PastOrder key={t.order.id} trade={t} />
+      ))}
+    </ul>
+  );
   return (
     <section className="changes">
       <h2>Journal</h2>
-      <ul>
-        {past.map((t) => {
-          const result = tradeResult(t);
-          return (
-            <li key={t.order.id}>
-              <p className="date">{outcome(t)}</p>
-              <h3>
-                {securityName(t.order.asset)}
-                {result !== null && ` : ${gain(new Decimal(result))}`}
-              </h3>
-              <p>{t.order.why}</p>
-              {t.order.sale && t.fill?.sold?.by === "vente" && <p>Vente : {t.order.sale.why}</p>}
-              {t.fill?.bought && t.fill.sold && (
-                <small>
-                  {t.order.quantity.toLocaleString("fr-FR")} titres, {price(t.fill.bought.price)} puis {price(t.fill.sold.price)}
-                </small>
-              )}
-              {t.order.broken.map((b) => (
-                <small key={b} className="issue">
-                  {RULE_TEXT[b]}
-                </small>
-              ))}
-              {loweredExit(t.order) && <small className="issue">Tu as abaissé ton cours de sortie en route.</small>}
-            </li>
-          );
-        })}
-      </ul>
+      {list(past.slice(0, RECENT))}
+      {past.length > RECENT && (
+        <details>
+          <summary>Voir les ordres plus anciens ({past.length - RECENT})</summary>
+          {list(past.slice(RECENT))}
+        </details>
+      )}
     </section>
   );
 }
