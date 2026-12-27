@@ -10,9 +10,13 @@ const month = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric",
 
 // L'arrondi n'a lieu qu'ici, à l'affichage.
 export const money = (v: Decimal) => euros.format(v.toDecimalPlaces(2).toNumber());
+/** Un cours de Bourse, avec ses centimes. */
+export const price = (v: number) => euros.format(v);
 export const gain = (v: Decimal) => signed.format(v.toDecimalPlaces(2).toNumber());
 /** Ordres de grandeur du plan, sans centimes. */
 export const round = (v: number) => whole.format(v);
+const signedWhole = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0, signDisplay: "exceptZero" });
+export const roundGain = (v: number) => signedWhole.format(v);
 /** Graduations d'un axe : « 12 k€ » au-delà de dix mille. */
 export const compact = (v: number) => (Math.abs(v) < 10_000 ? whole.format(v) : `${(v / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} k€`);
 export const percent = (v: number) => `${v.toLocaleString("fr-FR")} %`;

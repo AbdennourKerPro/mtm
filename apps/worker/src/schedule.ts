@@ -72,7 +72,7 @@ export async function readBundle(env: Env): Promise<AdviceBundle> {
 }
 
 /** Pour qui et pour quoi un conseil est écrit. Quand cette empreinte change, il faut le réécrire. */
-const stampOf = (s: State) => ({ step: s.plan?.steps.find((x) => x.state === "maintenant")?.id ?? null, level: 0 });
+const stampOf = (s: State) => ({ step: s.plan?.steps.find((x) => x.state === "maintenant")?.id ?? null, level: s.journey.status.level });
 const causeOf = (s: State) => {
   const p = s.profile!;
   return `${weekOf(s.today)}|${JSON.stringify([stampOf(s), p.steady, p.costlyDebt, p.horizon, p.reaction, s.plan!.lep, s.plan!.overspending])}`;

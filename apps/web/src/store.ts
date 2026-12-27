@@ -3,7 +3,9 @@ import {
   type AdviceBundle,
   currentRules,
   type LedgerEvent,
+  type Order,
   type Profile,
+  type Progress,
   parseEvent,
   PUSH_LIMIT,
   RULES,
@@ -12,6 +14,8 @@ import {
   type StoredEvent,
   type SyncRequest,
   type SyncResponse,
+  type Trade,
+  tradesOf,
   type WeekLog,
   weekOf,
 } from "@mtm/core";
@@ -41,6 +45,10 @@ export interface Snapshot {
   advice: AdviceBundle | null;
   /** Taux et plafonds en vigueur, d'après les derniers relevés. */
   rules: Rules;
+  /** Parcours court terme, null tant qu'il n'est pas commencé. */
+  progress: Progress | null;
+  /** Ordres fictifs, du plus ancien au plus récent. Ils ne passent jamais par le journal réel. */
+  trades: Trade[];
   /** Actions cochées cette semaine. */
   week: WeekLog;
   pending: number;
@@ -49,7 +57,7 @@ export interface Snapshot {
   syncedAt: number | null;
 }
 
-let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, rules: RULES, week: { done: [] }, pending: 0, sync: "en cours", syncedAt: null };
+let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, rules: RULES, progress: null, trades: [], week: { done: [] }, pending: 0, sync: "en cours", syncedAt: null };
 const listeners = new Set<() => void>();
 const publish = (change: Partial<Snapshot>) => {
   snapshot = { ...snapshot, ...change };
@@ -99,6 +107,7 @@ async function reload() {
     profile: (documents.find((d) => d.key === "profile")?.body as Profile | undefined) ?? null,
     advice,
     rules: currentRules(advice?.facts ?? []),
+    ...tradesOf(documents),
     week: (documents.find((d) => d.key === weekKey())?.body as WeekLog | undefined) ?? { done: [] },
     pending: events.filter((e) => e.seq === undefined).length + documents.filter((d) => d.pending).length,
     syncedAt: typeof syncedAt === "number" ? syncedAt : null,
@@ -140,6 +149,9 @@ async function saveDocument(key: string, body: unknown) {
 }
 export const saveAccount = (account: Account) => saveDocument(`account:${account.id}`, account);
 export const saveProfile = (profile: Profile) => saveDocument("profile", profile);
+
+export const saveProgress = (progress: Progress) => saveDocument("active", progress);
+export const saveOrder = (order: Order) => saveDocument(`order:${order.id}`, order);
 
 export function toggleDone(lane: WeekLog["done"][number]) {
   const { done } = snapshot.week;

@@ -1,7 +1,8 @@
-import { type Account, type Action, actionTitle, computePortfolio, idleCash, isSavings, type Pocket, rulesAreStale, type StepId, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
+import { type Account, computePortfolio, idleCash, isSavings, LEVELS, type Pocket, rulesAreStale, type StepId, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
-import { AdviceByline, Changes } from "./Advice.tsx";
+import { activeStep, levelTrail, useJourney } from "./journey.ts";
+import { actionOf, AdviceByline, Changes } from "./Advice.tsx";
 import { accountName, day, gain, money, percent, POCKETS, round } from "./format.ts";
 import { useInstall } from "./install.ts";
 import { months, stepTitle } from "./Plan.tsx";
@@ -15,6 +16,7 @@ import { WealthChart } from "./WealthChart.tsx";
 export function Home({ store }: { store: Snapshot }) {
   const view = usePlan(store);
   const portfolio = useMemo(() => computePortfolio(store.events), [store.events]);
+  const { paper } = useJourney(store);
   const history = useMemo(() => wealthHistory(store.events, store.accounts.map((a) => a.id)), [store.events, store.accounts]);
   const totalsOf = (keep: (a: Account) => boolean) => sumTotals(store.accounts.filter(keep).flatMap((a) => portfolio.accounts.get(a.id) ?? []));
 
@@ -35,7 +37,7 @@ export function Home({ store }: { store: Snapshot }) {
             <Money store={store} history={history} />
           </div>
           <div className="side">
-            {pockets.length > 1 && (
+            {(pockets.length > 1 || paper) && (
               <ul className="lines">
                 {pockets.map((p) => (
                   <li key={p.id} className={`dot-${p.id}`}>
@@ -43,6 +45,14 @@ export function Home({ store }: { store: Snapshot }) {
                     <strong>{money(p.value)}</strong>
                   </li>
                 ))}
+                {paper && (
+                  <li className="dot-paper">
+                    <span>
+                      Simulation, argent fictif<small>Ne compte pas dans ton argent</small>
+                    </span>
+                    <strong>{round(paper.value)}</strong>
+                  </li>
+                )}
               </ul>
             )}
             {view && view.profile.expenses > 0 && (
@@ -129,7 +139,7 @@ function NextStep({ view, store }: { view: PlanView | null; store: Snapshot }) {
       <h2>Cette semaine</h2>
       <div className="lanes">
         <LongLane view={view} store={store} />
-        <ActiveLane />
+        <ActiveLane view={view} store={store} />
       </div>
     </section>
   );
@@ -155,8 +165,7 @@ function LongLane({ view, store }: { view: PlanView; store: Snapshot }) {
     </a>
   );
   const index = plan.steps.findIndex((s) => s.state === "maintenant");
-  const written = store.advice?.advice;
-  const advised = written && written.forStep === (plan.steps[index]?.id ?? null) && !plan.overspending ? titled(written.long, view) : null;
+  const advised = plan.overspending ? null : actionOf(store.advice, "long", plan.steps[index]?.id ?? null, plan);
   if (advised)
     return (
       <Lane
@@ -194,11 +203,6 @@ function LongLane({ view, store }: { view: PlanView; store: Snapshot }) {
   );
 }
 
-const titled = (action: Action | null, view: PlanView) => {
-  const title = action && actionTitle(action, view.plan, round);
-  return title ? { title, why: action.why } : null;
-};
-
 function Done({ lane, store }: { lane: "long" | "court"; store: Snapshot }) {
   const done = store.week.done.includes(lane);
   return (
@@ -208,18 +212,27 @@ function Done({ lane, store }: { lane: "long" | "court"; store: Snapshot }) {
   );
 }
 
-function ActiveLane() {
+function ActiveLane({ view, store }: { view: PlanView; store: Snapshot }) {
+  const journey = useJourney(store);
+  const { level } = journey.status;
+  const step = activeStep(store, journey);
+  // Les leçons et les changements de niveau avancent en cours de semaine : leur texte reste calculé.
+  const advised = step.action === "ordre" ? actionOf(store.advice, "court", level, view.plan) : null;
   return (
     <Lane
-      name="Court terme"
-      title="Découvre l’investissement actif"
+      name={level === 0 ? "Court terme" : `Court terme, niveau ${level} sur ${LEVELS.length}`}
+      points={level === 0 ? undefined : levelTrail(level)}
+      title={advised?.title ?? step.title}
       actions={
-        <a className="button" href="/court-terme" onClick={follow}>
-          Voir le parcours
-        </a>
+        <>
+          <a className="button" href="/court-terme" onClick={follow}>
+            {step.open}
+          </a>
+          {advised && <Done lane="court" store={store} />}
+        </>
       }
     >
-      <p>Apprends les bases, puis entraîne-toi avec de l’argent fictif. Rien à risquer pour commencer.</p>
+      <p>{advised?.why ?? step.text}</p>
     </Lane>
   );
 }

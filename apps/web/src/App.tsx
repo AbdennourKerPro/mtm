@@ -68,7 +68,7 @@ export function App() {
         ) : screen.path === "/long-terme" ? (
           <Plan store={store} askAbout={askAbout} />
         ) : screen.path === "/court-terme" ? (
-          <Active store={store} />
+          <Active store={store} askAbout={askAbout} />
         ) : screen.path === "/assistant" ? (
           <Assistant store={store} chat={chat} />
         ) : (

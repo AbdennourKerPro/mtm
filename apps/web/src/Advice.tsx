@@ -1,4 +1,4 @@
-import { type AdviceBundle, daysBetween, type Fact, FACTS, type JobReport, recentChanges, type StepId } from "@mtm/core";
+import { actionTitle, type AdviceBundle, daysBetween, type Fact, FACTS, type JobReport, type Plan, recentChanges, type StepId } from "@mtm/core";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "./Form.tsx";
 import { day, percent, round } from "./format.ts";
@@ -76,6 +76,39 @@ export function GuideBlock({ advice, step, title, askAbout }: { advice: AdviceBu
       <button type="button" className="link" onClick={() => askAbout(`J’ai une question sur l’étape « ${title} » : `)}>
         Poser une question sur cette étape
       </button>
+    </section>
+  );
+}
+
+/** L'action rédigée pour l'étape ou le niveau où l'on est encore, avec son montant calculé. */
+export function actionOf(bundle: AdviceBundle | null, lane: "long" | "court", now: StepId | null | number, plan: Plan | null): { title: string; why: string } | null {
+  const advice = bundle?.advice;
+  if (!advice || (lane === "long" ? advice.forStep : advice.forLevel) !== now) return null;
+  const action = advice[lane];
+  const title = action && (action.amount === null ? action.title : plan && actionTitle(action, plan, round));
+  return title ? { title, why: action.why } : null;
+}
+
+export function Review({ bundle, askAbout }: { bundle: AdviceBundle | null; askAbout: (question: string) => void }) {
+  const advice = bundle?.advice;
+  if (!advice?.review) return null;
+  return (
+    <section className="review">
+      <h2>Bilan de la semaine</h2>
+      <dl>
+        <dt>Ce que tu as bien fait</dt>
+        <dd>{advice.review.good}</dd>
+        <dt>À corriger</dt>
+        <dd>{advice.review.fix}</dd>
+        <dt>À travailler cette semaine</dt>
+        <dd>{advice.review.next}</dd>
+      </dl>
+      <div className="hint byline">
+        <span>Rédigé par Claude le {day(localDay(advice.writtenAt))}, à partir de ton journal fictif.</span>
+        <button type="button" className="link" onClick={() => askAbout("J’ai une question sur mon bilan de la semaine : ")}>
+          Poser une question
+        </button>
+      </div>
     </section>
   );
 }

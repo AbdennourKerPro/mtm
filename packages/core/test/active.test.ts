@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVE, activeStatus, type Bar, canGoReal, checkOrder, type Closes, exitOn, type Order, paperView, type Plan, settle, type Trade, trackedAssets } from "../src/index.ts";
+import { ACTIVE, activeStatus, type Bar, canGoReal, checkOrder, type Closes, engaged, exitOn, type Order, paperView, type Plan, settle, type Trade, trackedAssets } from "../src/index.ts";
 
 const bar = (day: string, open: number, low: number, close: number): Bar => ({ day, open, low, high: Math.max(open, close), close });
 const order = (o: Partial<Order> = {}): Order => ({
@@ -89,6 +89,9 @@ describe("portefeuille fictif", () => {
   it("mesure la taille d'un ordre et la perte prévue", () => {
     expect(checkOrder(10, 100, 95, 10_000)).toEqual({ amount: 1000, loss: 52, weight: 0.1, broken: [] });
     expect(checkOrder(30, 100, 95, 10_000).broken).toEqual(["perte", "taille"]);
+    const held = engaged([trade({}, 100), trade({ id: "o2" }, 100, 110), trade({ id: "o3", asset: "MC" }, 100)], "AI", 120);
+    expect(held).toBe(1200);
+    expect(checkOrder(10, 100, 95, 10_000, held)).toMatchObject({ weight: 0.22, broken: ["taille"] });
   });
   it("ne suit que les titres utiles", () => {
     expect(trackedAssets([trade({}, 100), trade({ id: "o2", asset: "MC" }, 100, 110), { order: order({ asset: "SU" }), fill: null }], "FONDS")).toEqual(["FONDS", "AI", "SU"]);

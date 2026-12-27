@@ -863,6 +863,8 @@ code {
 }
 .chart {
   position: relative;
+  /* Sans ça, la largeur déjà dessinée empêche le bloc de rétrécir. */
+  min-width: 0;
   touch-action: pan-y;
 }
 .chart svg {
@@ -1091,6 +1093,45 @@ dialog dd small {
   display: block;
   color: var(--discret);
   font-weight: 400;
+}
+
+.chart .reference {
+  stroke: var(--discret);
+  stroke-dasharray: 2 6;
+}
+dialog form + form {
+  margin-top: 1.5rem;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--discret);
+  font-size: 0.875rem;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.legend li::before {
+  content: "";
+  width: 1.5rem;
+  border-top: 2px solid var(--encre);
+}
+.legend .dashed::before {
+  border-top: 2px dotted var(--discret);
+}
+.dot-paper {
+  --dot: var(--trait);
+}
+.rules {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.25rem 0 0 1.25rem;
+  color: var(--discret);
+  font-size: 0.875rem;
+  list-style: disc;
 }
 
 /* Assistant */
@@ -1352,7 +1393,7 @@ textarea {
     white-space: nowrap;
   }
   .beacon > .trail li:last-child {
-    width: 5.5rem;
+    width: 6.5rem;
   }
   .figure {
     font-size: 3.75rem;

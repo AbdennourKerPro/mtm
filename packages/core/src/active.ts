@@ -1,3 +1,4 @@
+import { securityOf } from "./market.ts";
 import type { Plan } from "./plan.ts";
 import { daysBetween } from "./rules.ts";
 
@@ -128,6 +129,18 @@ export interface Trade {
   order: Order;
   fill: Fill | null;
 }
+/** Le parcours et les ordres fictifs, tels que rangés dans les réglages synchronisés. */
+export function tradesOf(documents: { key: string; body: unknown }[]): { progress: Progress | null; trades: Trade[] } {
+  const byKey = new Map(documents.map((d) => [d.key, d.body]));
+  const orders = documents.filter((d) => d.key.startsWith("order:")).map((d) => d.body as Order);
+  return {
+    progress: (byKey.get("active") as Progress | undefined) ?? null,
+    trades: orders
+      .filter((o) => securityOf(o.asset) && o.exits?.length > 0)
+      .sort((a, b) => a.placedAt.localeCompare(b.placedAt))
+      .map((order) => ({ order, fill: (byKey.get(`fill:${order.id}`) as Fill | undefined) ?? null })),
+  };
+}
 export const paperCash = (trades: Trade[], until = "9999") =>
   cents(
     trades.reduce((cash, { order, fill }) => {
@@ -196,14 +209,17 @@ export function paperView(trades: Trade[], closes: Closes, start: string, benchm
   };
 }
 
-/** Ce que coûterait l'ordre, et les règles qu'il dépasse. */
-export function checkOrder(quantity: number, price: number, exit: number, value: number) {
+/** Montant déjà engagé sur un titre, ordres en attente compris. */
+export const engaged = (trades: Trade[], asset: string, price: number) =>
+  cents(trades.filter((t) => t.order.asset === asset && (isOpen(t) || isWaiting(t))).reduce((sum, t) => sum + t.order.quantity * price, 0));
+/** Ce que coûterait l'ordre, et les règles qu'il dépasse. `held` : ce qui est déjà engagé sur ce titre. */
+export function checkOrder(quantity: number, price: number, exit: number, value: number, held = 0) {
   const amount = quantity * price;
   const loss = Math.max(0, quantity * (price - exit)) + 2 * ACTIVE.fee;
   const broken: Broken[] = [];
   if (loss > value * ACTIVE.maxLoss) broken.push("perte");
-  if (amount > value * ACTIVE.maxWeight) broken.push("taille");
-  return { amount: cents(amount), loss: cents(loss), weight: amount / value, broken };
+  if (held + amount > value * ACTIVE.maxWeight) broken.push("taille");
+  return { amount: cents(amount), loss: cents(loss), weight: (held + amount) / value, broken };
 }
 
 export interface Gate {

@@ -1,4 +1,4 @@
-import { ACTIVE, type Bar, type Closes, daysBetween, type Fill, isOpen, isWaiting, type Order, paperCash, parisClock, type Progress, REFERENCE, securityOf, settle, trackedAssets, type Trade } from "@mtm/core";
+import { ACTIVE, type Bar, type Closes, daysBetween, type Fill, isOpen, isWaiting, paperCash, parisClock, REFERENCE, settle, trackedAssets, tradesOf } from "@mtm/core";
 import { readContent, writeContent } from "./contents.ts";
 
 /** Offre gratuite d'EODHD : 20 lectures par jour, remises à zéro à minuit GMT. */
@@ -100,17 +100,9 @@ async function update(db: D1Database, key: string, request: typeof fetch, now: D
   return log;
 }
 
-export async function readTrades(db: D1Database): Promise<{ progress: Progress | null; trades: Trade[] }> {
+async function readTrades(db: D1Database) {
   const [found] = await db.batch<{ key: string; body: string }>([db.prepare("SELECT key, body FROM documents WHERE key = 'active' OR key LIKE 'order:%' OR key LIKE 'fill:%'")]);
-  const documents = new Map(found!.results.map((r) => [r.key, JSON.parse(r.body) as unknown]));
-  const orders = [...documents].filter(([key]) => key.startsWith("order:")).map(([, body]) => body as Order);
-  return {
-    progress: (documents.get("active") as Progress | undefined) ?? null,
-    trades: orders
-      .filter((o) => securityOf(o.asset) && o.exits?.length > 0)
-      .sort((a, b) => a.placedAt.localeCompare(b.placedAt))
-      .map((order) => ({ order, fill: (documents.get(`fill:${order.id}`) as Fill | undefined) ?? null })),
-  };
+  return tradesOf(found!.results.map((r) => ({ key: r.key, body: JSON.parse(r.body) as unknown })));
 }
 
 /** Chaque jour de Bourse : lit les cours utiles à la simulation, puis exécute les ordres fictifs. */
