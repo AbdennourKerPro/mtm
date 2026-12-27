@@ -1,4 +1,4 @@
-import { type Account, computePortfolio, idleCash, isSavings, type Pocket, RULES, type StepId, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
+import { type Account, computePortfolio, idleCash, isSavings, type Pocket, rulesAreStale, type StepId, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
 import { accountName, day, gain, money, percent, POCKETS, round } from "./format.ts";
@@ -187,10 +187,10 @@ function ActiveLane() {
   );
 }
 
-const why = ({ plan }: PlanView, id: StepId): string =>
+const why = ({ plan, rules }: PlanView, id: StepId): string =>
   ({
     dettes: "Un crédit cher coûte en général plus que ce qu’un placement rapporte. Le rembourser passe avant tout le reste.",
-    lep: `C’est un livret garanti qui rapporte ${percent(RULES.lep.rate)}, contre ${percent(RULES.livretA.rate)} pour le Livret A. Il est réservé aux revenus modestes.`,
+    lep: `C’est un livret garanti qui rapporte ${percent(rules.lep.rate)}, contre ${percent(rules.livretA.rate)} pour le Livret A. Il est réservé aux revenus modestes.`,
     reserve: `Il te manque ${round(plan.cushionMissing)}. Vise ${months(plan.cushionMonths)} de dépenses, pour encaisser un coup dur.`,
     pea: "C’est l’enveloppe la plus avantageuse pour investir en actions sur la durée. Une petite somme suffit pour l’ouvrir.",
     investir: "À date fixe, sur un fonds diversifié. Sa valeur peut baisser : n’y mets que l’argent dont tu te passeras longtemps.",
@@ -279,10 +279,10 @@ function Money({ store, history }: { store: Snapshot; history: WealthDay[] }) {
 }
 
 function Safety(props: { view: PlanView; current: Decimal; savings: Decimal; livretA: Decimal; noSavings: boolean }) {
-  const { plan, profile } = props.view;
-  const { idle, yearlyInterest } = idleCash(props.current, props.livretA, profile.expenses);
+  const { plan, profile, rules } = props.view;
+  const { idle, yearlyInterest } = idleCash(props.current, props.livretA, profile.expenses, rules);
   const covered = Decimal.max(0, props.current.plus(props.savings)).div(profile.expenses).toDecimalPlaces(1, Decimal.ROUND_DOWN).toNumber();
-  const stale = localDay() > RULES.livretA.until;
+  const stale = rulesAreStale(rules, localDay());
   return (
     <section className="safety">
       <h2>Ta sécurité</h2>
@@ -294,7 +294,7 @@ function Safety(props: { view: PlanView; current: Decimal; savings: Decimal; liv
           {round(idle.toNumber())} dorment sur tes comptes courants, au-delà d’un mois de dépenses.{" "}
           {yearlyInterest.isZero()
             ? "Ton Livret A est déjà plein."
-            : `Sur un Livret A à ${percent(RULES.livretA.rate)}, ils rapporteraient environ ${round(yearlyInterest.toNumber())} par an.${stale ? " Ce taux a pu changer : vérifie-le." : ""}`}
+            : `Sur un Livret A à ${percent(rules.livretA.rate)}, ils rapporteraient environ ${round(yearlyInterest.toNumber())} par an.${stale ? " Ce taux a pu changer : vérifie-le." : ""}`}
         </p>
       )}
       {props.noSavings && (

@@ -1,3 +1,5 @@
+import { lepCeiling, RULES, type Rules } from "./rules.ts";
+
 /** Montants en euros entiers : le plan donne des ordres de grandeur, le journal fait foi pour les comptes. */
 export interface Profile {
   /** Revenus nets par mois. */
@@ -26,18 +28,6 @@ export interface Reserves {
   invested: number;
 }
 
-/** Règles et taux publics. À relire quand `checkedOn` vieillit : le taux du Livret A change en février et en août. */
-export const RULES = {
-  checkedOn: "2026-12-25",
-  livretA: { rate: 1.7, ceiling: 22_950, until: "2027-01-31" },
-  lep: { rate: 2.5, ceiling: 10_000, base: 23_028, perHalfPart: 6_149 },
-  /** Part de la poche court terme dans ce qui est placé. */
-  shortTermShare: 0.05,
-} as const;
-
-/** Plafond de revenu fiscal de référence pour ouvrir un LEP, en métropole. */
-export const lepCeiling = (parts: number) => RULES.lep.base + Math.round((parts - 1) * 2) * RULES.lep.perHalfPart;
-
 export type StepId = "dettes" | "reserve" | "lep" | "pea" | "investir";
 export interface Step {
   id: StepId;
@@ -64,7 +54,7 @@ export interface Plan {
 
 const EQUITY = { vendre: 0.5, attendre: 0.7, racheter: 0.9 } as const;
 
-export function buildPlan(p: Profile, r: Reserves): Plan {
+export function buildPlan(p: Profile, r: Reserves, rules: Rules = RULES): Plan {
   const capacity = Math.max(0, p.income - p.expenses);
   const cushionMonths = p.steady ? 3 : 6;
   const cushionTarget = cushionMonths * p.expenses;
@@ -73,7 +63,7 @@ export function buildPlan(p: Profile, r: Reserves): Plan {
   const equityShare = p.horizon === "court" ? 0 : p.horizon === "moyen" ? Math.min(0.5, EQUITY[p.reaction]) : EQUITY[p.reaction];
   const monthlyEquity = Math.round(capacity * equityShare);
   const lep =
-    p.taxIncome === undefined || p.taxParts === undefined ? "à vérifier" : p.taxIncome <= lepCeiling(p.taxParts) ? "éligible" : "non éligible";
+    p.taxIncome === undefined || p.taxParts === undefined ? "à vérifier" : p.taxIncome <= lepCeiling(p.taxParts, rules) ? "éligible" : "non éligible";
 
   const investing = equityShare > 0;
   const ready = !p.costlyDebt && cushionMissing === 0;
@@ -103,7 +93,7 @@ export function buildPlan(p: Profile, r: Reserves): Plan {
     monthlyEquity,
     monthlySafe: capacity - monthlyEquity,
     lep,
-    shortTermCap: shortTermOpen ? Math.round(r.invested * RULES.shortTermShare) : 0,
+    shortTermCap: shortTermOpen ? Math.round(r.invested * rules.shortTermShare) : 0,
     steps,
   };
 }

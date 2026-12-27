@@ -7,9 +7,11 @@ import {
   describeSituation,
   type LedgerEvent,
   type Profile,
+  type Rules,
   QUESTION_LIMIT,
   QUESTIONS_PER_CHAT,
 } from "@mtm/core";
+import { parisDay } from "./contents.ts";
 import { sync } from "./sync.ts";
 
 /** Claude Opus 5.6 : Anthropic supprime les échanges sous 30 jours et ne s'en sert pas pour entraîner ses modèles. */
@@ -52,7 +54,7 @@ export function parseConversation(input: unknown): ChatMessage[] {
   });
 }
 
-export async function readSituation(db: D1Database, now: Date): Promise<string> {
+export async function readSituation(db: D1Database, now: Date, rules: Rules): Promise<string> {
   const events: LedgerEvent[] = [];
   for (let cursor = 0; ; ) {
     const page = await sync(db, { cursor, events: [], documents: [] }, now);
@@ -61,8 +63,8 @@ export async function readSituation(db: D1Database, now: Date): Promise<string> 
     if (page.more) continue;
     const accounts = page.documents.filter((d) => d.key.startsWith("account:")).map((d) => d.body as Account);
     const profile = page.documents.find((d) => d.key === "profile")?.body as Profile | undefined;
-    const today = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-    return describeSituation(accounts.filter((a) => !a.hidden), events, profile ?? null, today);
+    const today = parisDay(now);
+    return describeSituation(accounts.filter((a) => !a.hidden), events, profile ?? null, today, rules);
   }
 }
 
@@ -78,7 +80,7 @@ function explain(error: unknown): string {
   return "Claude ne répond pas pour l’instant. Réessaie dans quelques minutes.";
 }
 
-export function answer(apiKey: string, conversation: ChatMessage[], situation: string, request?: typeof fetch): ReadableStream<Uint8Array> {
+export function answer(apiKey: string, conversation: ChatMessage[], situation: string, rules: Rules, request?: typeof fetch): ReadableStream<Uint8Array> {
   const client = new Anthropic({ apiKey, ...(request ? { fetch: request } : {}) });
   const stream = client.beta.messages.stream({
     model: MODEL,
@@ -87,7 +89,7 @@ export function answer(apiKey: string, conversation: ChatMessage[], situation: s
     // Si un filtre de sécurité bloque la question par erreur, un autre modèle Claude prend le relais.
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    system: `${INSTRUCTIONS}\n\nRègles publiques utilisées par MTM :\n${describeRules()}\n\nSituation de la personne, calculée par MTM :\n${situation}`,
+    system: `${INSTRUCTIONS}\n\nRègles publiques utilisées par MTM :\n${describeRules(rules)}\n\nSituation de la personne, calculée par MTM :\n${situation}`,
     messages: conversation.map((m) => ({ role: m.role, content: m.text })),
   });
 

@@ -40,7 +40,7 @@ describe("plan du débutant", () => {
   });
 
   it("applique les plafonds du LEP publiés pour 2026", () => {
-    expect([1, 1.5, 2, 2.5, 3].map(lepCeiling)).toEqual([23_028, 29_177, 35_326, 41_475, 47_624]);
+    expect([1, 1.5, 2, 2.5, 3].map((parts) => lepCeiling(parts))).toEqual([23_028, 29_177, 35_326, 41_475, 47_624]);
     expect(buildPlan({ ...profile, taxIncome: 23_028, taxParts: 1 }, none).lep).toBe("éligible");
     expect(buildPlan({ ...profile, taxIncome: 23_029, taxParts: 1 }, none).lep).toBe("non éligible");
     expect(buildPlan(profile, none).lep).toBe("à vérifier");

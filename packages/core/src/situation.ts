@@ -1,7 +1,8 @@
 import { Decimal } from "decimal.js";
 import type { LedgerEvent } from "./events.ts";
 import { idleCash, wealthChange, wealthHistory } from "./indicators.ts";
-import { buildPlan, type Plan, type Profile, type Reserves, RULES, type StepId } from "./plan.ts";
+import { buildPlan, type Plan, type Profile, type Reserves, type StepId } from "./plan.ts";
+import type { Rules } from "./rules.ts";
 import { type Account, computePortfolio, isSavings, type Portfolio, sumTotals } from "./portfolio.ts";
 
 const totalsOf = (accounts: Account[], portfolio: Portfolio, keep: (a: Account) => boolean) =>
@@ -34,7 +35,7 @@ const daysBefore = (date: string, days: number) => new Date(Date.parse(date) - d
  * Il ne contient jamais le nom des comptes, des banques ou des titres, les notes, le détail du journal,
  * les identifiants ou le revenu fiscal. Toute donnée ajoutée ici doit d'abord être annoncée à l'écran.
  */
-export function describeSituation(accounts: Account[], events: LedgerEvent[], profile: Profile | null, today: string): string {
+export function describeSituation(accounts: Account[], events: LedgerEvent[], profile: Profile | null, today: string, rules?: Rules): string {
   const portfolio = computePortfolio(events);
   const lines = [`Date : ${today}.`];
 
@@ -64,12 +65,12 @@ export function describeSituation(accounts: Account[], events: LedgerEvent[], pr
     lines.push(
       `Revenus : ${about(profile.income)} par mois. Dépenses : ${about(profile.expenses)} par mois.`,
       `Horizon des placements : ${HORIZON[profile.horizon]}.`,
-      ...describePlan(buildPlan(profile, reserves), reserves),
+      ...describePlan(buildPlan(profile, reserves, rules), reserves),
     );
     if (profile.expenses > 0 && byEnvelope.size > 0) {
       const cash = (keep: (a: Account) => boolean) => totalsOf(accounts, portfolio, keep).cash;
       const current = cash((a) => a.envelope === "Compte courant");
-      const { idle, yearlyInterest } = idleCash(current, cash((a) => a.envelope === "Livret A"), profile.expenses);
+      const { idle, yearlyInterest } = idleCash(current, cash((a) => a.envelope === "Livret A"), profile.expenses, rules);
       const months = Decimal.max(0, current.plus(reserves.savings)).div(profile.expenses).toDecimalPlaces(1, Decimal.ROUND_DOWN);
       lines.push(
         `Dépenses couvertes par les comptes courants et les livrets : ${months.toNumber().toLocaleString("fr-FR")} mois.`,
@@ -93,5 +94,5 @@ function describePlan(plan: Plan, reserves: Reserves): string[] {
 }
 
 /** Règles publiques utilisées par les calculs, pour que l'assistant cite les mêmes chiffres que les écrans. */
-export const describeRules = () =>
-  `Livret A : ${RULES.livretA.rate.toLocaleString("fr-FR")} % par an, plafond ${RULES.livretA.ceiling.toLocaleString("fr-FR")} €. LEP : ${RULES.lep.rate.toLocaleString("fr-FR")} % par an, plafond ${RULES.lep.ceiling.toLocaleString("fr-FR")} €, sous condition de revenu. Relevé le ${RULES.checkedOn}, valable jusqu'au ${RULES.livretA.until}. La poche court terme est limitée à ${RULES.shortTermShare * 100} % de ce qui est placé à long terme.`;
+export const describeRules = (rules: Rules) =>
+  `Livret A : ${rules.livretA.rate.toLocaleString("fr-FR")} % par an, plafond ${rules.livretA.ceiling.toLocaleString("fr-FR")} €. LEP : ${rules.lep.rate.toLocaleString("fr-FR")} % par an, plafond ${rules.lep.ceiling.toLocaleString("fr-FR")} €, sous condition de revenu. Relevé le ${rules.checkedOn}. La poche court terme est limitée à ${rules.shortTermShare * 100} % de ce qui est placé à long terme.`;

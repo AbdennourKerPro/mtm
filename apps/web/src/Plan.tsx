@@ -1,4 +1,4 @@
-import { RULES, type StepId } from "@mtm/core";
+import { rulesAreStale, type StepId } from "@mtm/core";
 import { type ReactNode, useState } from "react";
 import { AccountForm } from "./AccountForm.tsx";
 import { day, percent, round } from "./format.ts";
@@ -25,7 +25,7 @@ export const stepTitle = ({ plan }: PlanView, id: StepId): string =>
   })[id];
 
 function StepText({ view, id }: { view: PlanView; id: StepId }): ReactNode {
-  const { plan, reserves, profile } = view;
+  const { plan, reserves, profile, rules } = view;
   switch (id) {
     case "dettes":
       return <p>Un crédit à la consommation ou un découvert coûte en général plus cher que ce qu’un placement rapporte. Le rembourser est ton meilleur placement.</p>;
@@ -33,8 +33,8 @@ function StepText({ view, id }: { view: PlanView; id: StepId }): ReactNode {
       return (
         <>
           <p>
-            Le <Term word="LEP" /> rapporte {percent(RULES.lep.rate)}, contre {percent(RULES.livretA.rate)} pour le <Term word="Livret A" />, avec la même
-            sécurité. Tu peux y mettre jusqu’à {round(RULES.lep.ceiling)}. C’est le meilleur endroit pour ta réserve.
+            Le <Term word="LEP" /> rapporte {percent(rules.lep.rate)}, contre {percent(rules.livretA.rate)} pour le <Term word="Livret A" />, avec la même
+            sécurité. Tu peux y mettre jusqu’à {round(rules.lep.ceiling)}. C’est le meilleur endroit pour ta réserve.
           </p>
           <p className="hint">
             {plan.lep === "éligible"
@@ -98,7 +98,7 @@ export function Plan({ store }: { store: Snapshot }) {
   const [open, setOpen] = useState<"profile" | "lep" | "pea" | null>(null);
   const view = usePlan(store);
   const now = view?.plan.steps.findIndex((s) => s.state === "maintenant") ?? -1;
-  const stale = new Date().toLocaleDateString("sv-SE") > RULES.livretA.until;
+  const stale = rulesAreStale(store.rules, new Date().toLocaleDateString("sv-SE"));
 
   return (
     <>
@@ -167,7 +167,7 @@ export function Plan({ store }: { store: Snapshot }) {
             </ol>
             <p className="hint">
               MTM applique des règles générales à tes chiffres, ce n’est pas un conseil personnalisé d’un professionnel agréé. Taux relevés le{" "}
-              {day(RULES.checkedOn)}.{stale && " Le taux du Livret A a pu changer depuis : vérifie-le."}
+              {day(store.rules.checkedOn)}.{stale && " Ils ont pu changer depuis : vérifie-les."}
             </p>
           </div>
         </div>

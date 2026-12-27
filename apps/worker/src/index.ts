@@ -1,9 +1,10 @@
-import { type AssistantStatus, type BankStatus, InvalidEvent, type Session } from "@mtm/core";
+import { type AssistantStatus, type BankStatus, currentRules, InvalidEvent, type Session } from "@mtm/core";
 import { Hono } from "hono";
 import type { JWTVerifyGetKey } from "jose";
 import { authenticate, type Identity } from "./access.ts";
 import { answer, InvalidQuestion, parseConversation, readSituation } from "./assistant.ts";
 import { bankClient, BankError, type BankSecrets, complete, connect, disconnect, listBanks, listConnections, refresh } from "./bank.ts";
+import { readBundle, readFacts, tick } from "./schedule.ts";
 import { parseSyncRequest, sync } from "./sync.ts";
 
 export interface Env extends BankSecrets {
@@ -131,20 +132,23 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
   });
 
   app.get("/api/assistant", async (c) =>
-    c.json({ configured: Boolean(c.env.ANTHROPIC_API_KEY), situation: await readSituation(c.env.DB, new Date()) } satisfies AssistantStatus),
+    c.json({ configured: Boolean(c.env.ANTHROPIC_API_KEY), situation: await readSituation(c.env.DB, new Date(), currentRules(await readFacts(c.env.DB))) } satisfies AssistantStatus),
   );
 
   app.post("/api/assistant", async (c) => {
     if (!c.env.ANTHROPIC_API_KEY) return c.json({ error: "Assistant non configuré" }, 409);
     try {
       const conversation = parseConversation(await c.req.json().catch(() => null));
-      const body = answer(c.env.ANTHROPIC_API_KEY, conversation, await readSituation(c.env.DB, new Date()), request);
+      const rules = currentRules(await readFacts(c.env.DB));
+      const body = answer(c.env.ANTHROPIC_API_KEY, conversation, await readSituation(c.env.DB, new Date(), rules), rules, request);
       return c.body(body, 200, { "Content-Type": "application/x-ndjson; charset=utf-8" });
     } catch (error) {
       if (error instanceof InvalidQuestion) return c.json({ error: error.message }, 400);
       throw error;
     }
   });
+
+  app.get("/api/advice", async (c) => c.json(await readBundle(c.env)));
 
   // Le service worker laisse passer cette adresse jusqu'au réseau : Access affiche
   // alors sa page de connexion, puis ramène ici, puis dans l'application.
@@ -154,4 +158,8 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
   return app;
 }
 
-export default createApp();
+const app = createApp();
+export default {
+  fetch: app.fetch,
+  scheduled: (_, env, ctx) => ctx.waitUntil(tick(env, new Date())),
+} satisfies ExportedHandler<Env>;

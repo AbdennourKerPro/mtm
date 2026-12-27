@@ -1,9 +1,13 @@
 import {
   type Account,
+  type AdviceBundle,
+  currentRules,
   type LedgerEvent,
   type Profile,
   parseEvent,
   PUSH_LIMIT,
+  RULES,
+  type Rules,
   type SettingsDocument,
   type StoredEvent,
   type SyncRequest,
@@ -31,13 +35,17 @@ export interface Snapshot {
   /** Tous les comptes, y compris ceux qui ne sont plus suivis. */
   allAccounts: Account[];
   profile: Profile | null;
+  /** Ce que le serveur a préparé, gardé pour le mode hors connexion. */
+  advice: AdviceBundle | null;
+  /** Taux et plafonds en vigueur, d'après les derniers relevés. */
+  rules: Rules;
   pending: number;
   sync: SyncStatus;
   /** Dernière synchronisation réussie, en millisecondes. */
   syncedAt: number | null;
 }
 
-let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, pending: 0, sync: "en cours", syncedAt: null };
+let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, rules: RULES, pending: 0, sync: "en cours", syncedAt: null };
 const listeners = new Set<() => void>();
 const publish = (change: Partial<Snapshot>) => {
   snapshot = { ...snapshot, ...change };
@@ -66,11 +74,13 @@ channel.onmessage = () => void reload();
 
 async function reload() {
   const db = await database;
-  const [events, documents, syncedAt] = await Promise.all([
+  const [events, documents, syncedAt, saved] = await Promise.all([
     db.getAll("events"),
     db.getAll("documents"),
     db.get("meta", "syncedAt"),
+    db.get("meta", "advice"),
   ]);
+  const advice = typeof saved === "string" ? (JSON.parse(saved) as AdviceBundle) : null;
   const allAccounts = documents
     .filter((d) => d.key.startsWith("account:"))
     .map((d) => d.body as Account)
@@ -81,6 +91,8 @@ async function reload() {
     accounts: allAccounts.filter((a) => !a.hidden),
     allAccounts,
     profile: (documents.find((d) => d.key === "profile")?.body as Profile | undefined) ?? null,
+    advice,
+    rules: currentRules(advice?.facts ?? []),
     pending: events.filter((e) => e.seq === undefined).length + documents.filter((d) => d.pending).length,
     syncedAt: typeof syncedAt === "number" ? syncedAt : null,
   });
@@ -184,6 +196,17 @@ async function runSync(): Promise<SyncStatus> {
   }
 }
 
+let adviceAt = 0;
+/** Au plus toutes les cinq minutes. En cas d'échec, la dernière version reçue reste affichée. */
+export async function loadAdvice(force = false) {
+  if (!force && Date.now() - adviceAt < 5 * 60_000) return;
+  const res = await fetch("/api/advice", { redirect: "manual" }).catch(() => null);
+  if (!res?.ok) return;
+  await (await database).put("meta", await res.text(), "advice");
+  adviceAt = Date.now();
+  await changed();
+}
+
 let running: Promise<void> | null = null;
 let again = false;
 /** Une seule synchronisation à la fois, tous onglets confondus. */
@@ -201,6 +224,7 @@ export function synchronize(): Promise<void> {
         return "erreur";
       });
       publish({ sync });
+      if (sync === "à jour") await loadAdvice();
     } while (again);
   })().finally(() => {
     running = null;
