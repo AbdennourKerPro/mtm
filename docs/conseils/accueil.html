@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accueil, maquette MTM</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource-variable/archivo/wdth.css">
+<link rel="stylesheet" href="../../apps/web/src/style.css">
+<link rel="stylesheet" href="maquette.css">
+<style>:root{color-scheme:light}</style>
+</head>
+<body>
+<div class="shell">
+<nav aria-label="Écrans">
+<svg class="brand" viewBox="4 28 112 62" role="img" aria-label="MTM" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 85V55a7 7 0 0 1 14 0v30M23 55a7 7 0 0 1 14 0v30M83 85V55a7 7 0 0 1 14 0v30M97 55a7 7 0 0 1 14 0v30M59 33v42a10 10 0 0 0 10 10M48 46h22"/></svg>
+<a href="accueil.html" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4.5 11.6a2 2 0 0 1 .7-1.5l5.5-4.8a2 2 0 0 1 2.6 0l5.5 4.8a2 2 0 0 1 .7 1.5V17a2.5 2.5 0 0 1-2.5 2.5h-2v-3a2.5 2.5 0 0 0-5 0v3H7A2.5 2.5 0 0 1 4.5 17z"/></svg><span>Accueil</span></a>
+<a href="long-terme.html" ><svg viewBox="0 0 24 24"><path d="M6 20V5.2c3.7-1.8 7 1.8 11.2.3.5-.2.8 0 .8.5v6.2c0 .5-.2.8-.7 1C13 14.6 9.7 11.2 6 13"/></svg><span>Long terme</span></a>
+<a href="court-terme.html" ><svg viewBox="0 0 24 24"><path d="M4 16.5l4.2-5.2a1 1 0 0 1 1.5-.1l2.4 2.3a1 1 0 0 0 1.5-.2L17 8M14 7.5h3.5V11"/></svg><span>Court terme</span></a>
+<a href="#"><svg viewBox="0 0 24 24"><path d="M16.5 5H7a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3H7.5M15.5 13.75h.5"/></svg><span>Comptes</span></a>
+</nav>
+<main>
+<h1 class="visually-hidden">Accueil</h1>
+<section class="beacon week">
+  <h2>Cette semaine</h2>
+  <div class="lanes">
+    <article class="lane">
+      <p class="lane-name">Long terme, étape 2 sur 4</p>
+      <ol class="trail"><li class="done walked"><span>LEP</span></li><li class="now"><span>Réserve</span></li><li><span>PEA</span></li><li><span>Investir</span></li></ol>
+      <h3>Verse 600 € sur ton LEP</h3>
+      <p>Il manque 1 850 € à ta réserve. À ce rythme, elle sera complète en avril.</p>
+      <div class="actions"><a class="button" href="long-terme.html">Voir l’étape</a><button type="button" class="quiet">C’est fait</button></div>
+    </article>
+    <article class="lane">
+      <p class="lane-name">Court terme, niveau 2 sur 5</p>
+      <ol class="trail"><li class="done walked"><span>Bases</span></li><li class="now"><span>Simulation</span></li><li></li><li></li><li></li></ol>
+      <h3>Passe ton 4ᵉ ordre fictif</h3>
+      <p>Avant de valider, écris pourquoi tu achètes et à quel cours tu sortiras si tu as tort.</p>
+      <div class="actions"><a class="button" href="court-terme.html">Ouvrir la simulation</a></div>
+    </article>
+  </div>
+</section>
+<div class="layout">
+  <div class="side">
+    <section class="changes">
+      <h2>Ce qui a changé</h2>
+      <ul>
+        <li><p class="date">Le 1er février</p><h3>Le taux du Livret A sera révisé</h3><p>Une partie de ta réserve y est. MTM recalculera ton plan dès l’annonce.</p><small>Source : <a href="#">service-public.gouv.fr</a>, lue le 28 décembre</small></li>
+        <li><p class="date">Cette semaine</p><h3>Le comparatif des PEA a été mis à jour</h3><p>Deux grilles de frais ont changé. Tu en auras besoin à l’étape 3.</p><small>Sources : les grilles tarifaires des six plateformes, lues le 28 décembre</small></li>
+      </ul>
+    </section>
+    <section class="money">
+      <h2>Ton argent</h2>
+      <p class="figure">6 230 €</p>
+      <p class="hint">+ 412 € en 30 jours</p>
+      <svg class="spark" viewBox="0 0 300 72" preserveAspectRatio="none" aria-hidden="true"><path stroke="var(--encre)" d="M2 58h40v-6h52v4h38V34h60v6h44V18h62"/></svg>
+    </section>
+  </div>
+  <div class="side">
+    <section class="safety">
+      <h2>Ta sécurité</h2>
+      <p>Tes comptes couvrent 3,4 mois de dépenses. Ton plan vise 3 mois sur livrets.</p>
+      <p class="hint">880 € dorment sur tes comptes courants, au-delà d’un mois de dépenses.</p>
+    </section>
+    <ul class="lines">
+      <li class="dot-reserve"><span>Disponible tout de suite</span><strong>6 230 €</strong></li>
+      <li class="dot-court"><span>Simulation, argent fictif<small>Ne compte pas dans ton argent</small></span><strong>10 184 €</strong></li>
+    </ul>
+  </div>
+</div>
+<div class="hint byline">
+  <span>Conseils rédigés par Claude le lundi 28 décembre, à partir de tes chiffres arrondis et de sources publiques. Ce n’est pas le conseil d’un professionnel agréé.</span>
+  <a href="#">Voir ce qui a été envoyé</a><a href="#">Poser une question</a>
+</div>
+</main>
+</div>
+</body>
+</html>
