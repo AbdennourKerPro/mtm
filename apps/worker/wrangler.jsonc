@@ -20,5 +20,7 @@
     "ACCESS_TEAM_DOMAIN": "https://holy-forest-c167.cloudflareaccess.com",
     "ACCESS_AUD": "f6b75073063d89e48441a35f65f6efc1dd8ff8a8f581163774df1761923c47f6"
   },
+  // Taux, conseils, cours : préparés à l'avance, sans attendre qu'on ouvre l'application.
+  "triggers": { "crons": ["*/30 * * * *"] },
   "observability": { "enabled": true }
 }

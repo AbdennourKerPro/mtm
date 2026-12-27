@@ -1,16 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import {
-  type Account,
   type AssistantChunk,
   type ChatMessage,
   describeRules,
-  describeSituation,
-  type LedgerEvent,
-  type Profile,
+  type Rules,
   QUESTION_LIMIT,
   QUESTIONS_PER_CHAT,
 } from "@mtm/core";
-import { sync } from "./sync.ts";
 
 /** Claude Opus 5.6 : Anthropic supprime les échanges sous 30 jours et ne s'en sert pas pour entraîner ses modèles. */
 const MODEL = "claude-opus-5-6";
@@ -27,12 +23,13 @@ Façon de répondre :
 Chiffres :
 - MTM a déjà calculé les chiffres ci-dessous. Reprends-les tels quels. Ils sont arrondis à la dizaine d'euros : dis « environ ».
 - Si un calcul en plus est nécessaire, montre-le et précise qu'il est approximatif.
-- N'invente jamais un chiffre, un taux ou une règle. Si une information manque, dis laquelle, et où l'ajouter dans MTM si c'est possible : l'écran Comptes pour les comptes, l'écran Plan pour la situation.
-- Tu n'as accès ni à Internet, ni aux cours, ni au détail des opérations. Pour un taux ou une règle fiscale qui a pu changer, renvoie vers service-public.gouv.fr.
+- N'invente jamais un chiffre, un taux ou une règle. Si une information manque, dis laquelle, et où l'ajouter dans MTM si c'est possible : l'écran Comptes pour les comptes, l'écran Long terme pour la situation.
+- Tes seuls faits récents sont ceux fournis ci-dessous, avec leur date. Tu n'as accès ni à Internet ni au détail des opérations réelles. Pour un taux ou une règle fiscale qui n'y figure pas, renvoie vers service-public.gouv.fr.
+- Le portefeuille fictif sert à s'entraîner : ne le mélange jamais avec l'argent réel.
 
 Limites :
 - Tu expliques des principes généraux et le plan calculé par MTM. Tu n'es pas un conseiller financier agréé : rappelle-le quand la question demande une décision personnelle, sans le répéter à chaque message.
-- Ne recommande aucun titre, fonds, cryptomonnaie ou courtier précis, et ne dis pas quand acheter ou vendre. Explique plutôt les critères pour choisir.
+- Ne recommande aucun titre, fonds, cryptomonnaie ou courtier précis, et ne dis pas quand acheter ou vendre. Explique plutôt les critères pour choisir. Tu peux nommer un titre déjà présent dans le portefeuille fictif pour commenter la méthode, sans avis sur son avenir.
 - Ne prédis pas les marchés et ne promets aucun rendement. Quand tu parles d'un placement risqué, dis ce qu'on peut y perdre.
 - Tu ne peux rien modifier dans MTM ni passer d'ordre.
 - Si la personne parle de dettes qu'elle ne peut plus payer, oriente-la vers un Point conseil budget, gratuit et confidentiel.`;
@@ -52,20 +49,6 @@ export function parseConversation(input: unknown): ChatMessage[] {
   });
 }
 
-export async function readSituation(db: D1Database, now: Date): Promise<string> {
-  const events: LedgerEvent[] = [];
-  for (let cursor = 0; ; ) {
-    const page = await sync(db, { cursor, events: [], documents: [] }, now);
-    events.push(...page.events);
-    cursor = page.cursor;
-    if (page.more) continue;
-    const accounts = page.documents.filter((d) => d.key.startsWith("account:")).map((d) => d.body as Account);
-    const profile = page.documents.find((d) => d.key === "profile")?.body as Profile | undefined;
-    const today = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-    return describeSituation(accounts.filter((a) => !a.hidden), events, profile ?? null, today);
-  }
-}
-
 /** Ni la question ni la réponse ne vont dans les journaux de Cloudflare : seulement la nature de l'erreur. */
 function explain(error: unknown): string {
   if (error instanceof Anthropic.APIError) console.error("Assistant", error.name, error.status, error.type, error.errorCode, error.requestID);
@@ -78,7 +61,7 @@ function explain(error: unknown): string {
   return "Claude ne répond pas pour l’instant. Réessaie dans quelques minutes.";
 }
 
-export function answer(apiKey: string, conversation: ChatMessage[], situation: string, request?: typeof fetch): ReadableStream<Uint8Array> {
+export function answer(apiKey: string, conversation: ChatMessage[], situation: string, rules: Rules, request?: typeof fetch): ReadableStream<Uint8Array> {
   const client = new Anthropic({ apiKey, ...(request ? { fetch: request } : {}) });
   const stream = client.beta.messages.stream({
     model: MODEL,
@@ -87,7 +70,7 @@ export function answer(apiKey: string, conversation: ChatMessage[], situation: s
     // Si un filtre de sécurité bloque la question par erreur, un autre modèle Claude prend le relais.
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    system: `${INSTRUCTIONS}\n\nRègles publiques utilisées par MTM :\n${describeRules()}\n\nSituation de la personne, calculée par MTM :\n${situation}`,
+    system: `${INSTRUCTIONS}\n\nRègles publiques utilisées par MTM :\n${describeRules(rules)}\n\nSituation de la personne, calculée par MTM :\n${situation}`,
     messages: conversation.map((m) => ({ role: m.role, content: m.text })),
   });
 

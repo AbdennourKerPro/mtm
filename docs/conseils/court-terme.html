@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Court terme, maquette MTM</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource-variable/archivo/wdth.css">
+<link rel="stylesheet" href="../../apps/web/src/style.css">
+<link rel="stylesheet" href="maquette.css">
+<style>:root{color-scheme:light}</style>
+</head>
+<body>
+<div class="shell">
+<nav aria-label="Écrans">
+<svg class="brand" viewBox="4 28 112 62" role="img" aria-label="MTM" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 85V55a7 7 0 0 1 14 0v30M23 55a7 7 0 0 1 14 0v30M83 85V55a7 7 0 0 1 14 0v30M97 55a7 7 0 0 1 14 0v30M59 33v42a10 10 0 0 0 10 10M48 46h22"/></svg>
+<a href="accueil.html" ><svg viewBox="0 0 24 24"><path d="M4.5 11.6a2 2 0 0 1 .7-1.5l5.5-4.8a2 2 0 0 1 2.6 0l5.5 4.8a2 2 0 0 1 .7 1.5V17a2.5 2.5 0 0 1-2.5 2.5h-2v-3a2.5 2.5 0 0 0-5 0v3H7A2.5 2.5 0 0 1 4.5 17z"/></svg><span>Accueil</span></a>
+<a href="long-terme.html" ><svg viewBox="0 0 24 24"><path d="M6 20V5.2c3.7-1.8 7 1.8 11.2.3.5-.2.8 0 .8.5v6.2c0 .5-.2.8-.7 1C13 14.6 9.7 11.2 6 13"/></svg><span>Long terme</span></a>
+<a href="court-terme.html" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 16.5l4.2-5.2a1 1 0 0 1 1.5-.1l2.4 2.3a1 1 0 0 0 1.5-.2L17 8M14 7.5h3.5V11"/></svg><span>Court terme</span></a>
+<a href="#"><svg viewBox="0 0 24 24"><path d="M16.5 5H7a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3H7.5M15.5 13.75h.5"/></svg><span>Comptes</span></a>
+</nav>
+<main>
+<h1>Court terme</h1>
+<section class="beacon">
+  <ol class="trail"><li class="done walked"><span>Bases</span></li><li class="now"><span>Simulation</span></li><li><span>Petites mises</span></li><li><span>Mises limitées</span></li><li><span>Poche complète</span></li></ol>
+  <div class="beacon-text">
+    <h2>Passe ton 4ᵉ ordre fictif</h2>
+    <p>Avant de valider, écris pourquoi tu achètes et à quel cours tu sortiras si tu as tort. Aucun argent réel n’est en jeu.</p>
+  </div>
+  <button type="button">Passer un ordre fictif</button>
+</section>
+<div class="layout">
+  <div class="side">
+    <section class="money">
+      <h2>Portefeuille fictif</h2>
+      <p class="figure">10 184 €</p>
+      <p class="hint">+ 184 € depuis le 7 décembre. La même somme sur un fonds monde : + 212 €.</p>
+      <svg class="spark" viewBox="0 0 300 72" preserveAspectRatio="none" aria-hidden="true"><path stroke="var(--discret)" stroke-dasharray="2 5" d="M2 56l30-4 30 6 30-12 30 4 30-10 30 2 30-8 30 4 28-12"/><path stroke="var(--encre)" d="M2 56l30 2 30-10 30 8 30-16 30 6 30-4 30 10 30-14 28-2"/></svg>
+      <ul class="lines">
+        <li class="dot-court"><span>Air Liquide<small>12 titres, sortie prévue sous 158 €</small></span><strong>2 052 €</strong></li>
+        <li class="dot-court"><span>Schneider Electric<small>6 titres, sortie prévue sous 214 €</small></span><strong>1 398 €</strong></li>
+        <li class="dot-reserve"><span>Liquidités fictives</span><strong>6 734 €</strong></li>
+      </ul>
+      <p class="hint">Cours de clôture du 24 décembre. Un ordre est exécuté au cours de clôture suivant, avec 1 € de frais simulés : dans la réalité, tu obtiendrais un peu moins bien.</p>
+    </section>
+    <section class="review">
+      <h2>Bilan de la semaine</h2>
+      <dl>
+        <dt>Ce que tu as bien fait</dt>
+        <dd>Tes trois ordres avaient une raison écrite et un cours de sortie. Aucune position ne dépasse 20 % du portefeuille.</dd>
+        <dt>À corriger</dt>
+        <dd>Tu as déplacé ton cours de sortie sur Air Liquide après une baisse. La règle est de le fixer avant, puis de ne plus y toucher.</dd>
+        <dt>À travailler cette semaine</dt>
+        <dd>Calcule la taille de ton prochain ordre pour ne pas risquer plus de 100 € fictifs s’il tourne mal.</dd>
+      </dl>
+      <div class="hint byline"><span>Rédigé par Claude le lundi 28 décembre, à partir de ton journal fictif.</span><a href="#">Poser une question</a></div>
+    </section>
+  </div>
+  <div class="side">
+    <section class="gates">
+      <h2>Avant l’argent réel</h2>
+      <ul>
+        <li class="ok"><span>Les 8 leçons lues, quiz réussis</span></li>
+        <li class="ok"><span>Règles respectées</span><small>3 ordres sur 3</small></li>
+        <li><span>10 ordres fictifs clôturés</span><small>3 sur 10</small></li>
+        <li><span>8 semaines de simulation</span><small>3 sur 8</small></li>
+        <li><span>Réserve complète et premier versement à long terme</span><small>étape 2 sur 4</small></li>
+      </ul>
+      <p class="hint">Ensuite, tes premières mises réelles seront plafonnées à 1 % de ce que tu as placé à long terme.</p>
+    </section>
+    <section class="lessons">
+      <h2>Leçons</h2>
+      <ol>
+        <li class="ok"><span>Ce qu’est une action, et qui fixe son cours</span></li>
+        <li class="ok"><span>Les ordres : au marché, à cours limité, à seuil</span></li>
+        <li class="ok"><span>Frais et impôts : ce que coûte un aller-retour</span></li>
+        <li class="ok"><span>Taille d’un ordre et perte maximale</span></li>
+        <li><span>Voir les 4 autres</span></li>
+      </ol>
+    </section>
+    <details><summary>Tes règles</summary><div><p class="hint">Jamais d’effet de levier, de vente à découvert ni de produits dérivés. Au plus 20 % du portefeuille sur un titre. Au plus 1 % risqué par ordre.</p></div></details>
+  </div>
+</div>
+</main>
+</div>
+</body>
+</html>

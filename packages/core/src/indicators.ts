@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js";
 import { activeOperations, type LedgerEvent } from "./events.ts";
-import { RULES } from "./plan.ts";
+import { RULES, type Rules } from "./rules.ts";
 import { computePortfolio } from "./portfolio.ts";
 
 export interface WealthDay {
@@ -55,8 +55,8 @@ export function wealthChange(days: WealthDay[], from: string): { since: string; 
 }
 
 /** Un mois de dépenses reste sur le compte courant. Le surplus pourrait rapporter sur un Livret A, dans la limite de son plafond. */
-export function idleCash(current: Decimal, livretA: Decimal, monthlyExpenses: number) {
+export function idleCash(current: Decimal, livretA: Decimal, monthlyExpenses: number, rules: Rules = RULES) {
   const idle = Decimal.max(0, current.minus(monthlyExpenses));
-  const room = Decimal.max(0, new Decimal(RULES.livretA.ceiling).minus(livretA));
-  return { idle, yearlyInterest: Decimal.min(idle, room).times(RULES.livretA.rate).div(100) };
+  const room = Decimal.max(0, new Decimal(rules.livretA.ceiling).minus(livretA));
+  return { idle, yearlyInterest: Decimal.min(idle, room).times(rules.livretA.rate).div(100) };
 }

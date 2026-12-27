@@ -1,19 +1,22 @@
-import { type Account, computePortfolio, idleCash, isSavings, type Pocket, RULES, type StepId, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
+import { type Account, computePortfolio, idleCash, isSavings, LEVELS, type Pocket, rulesAreStale, type StepId, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
+import { activeStep, levelTrail, useJourney } from "./journey.ts";
+import { actionOf, AdviceByline, Changes } from "./Advice.tsx";
 import { accountName, day, gain, money, percent, POCKETS, round } from "./format.ts";
 import { useInstall } from "./install.ts";
 import { months, stepTitle } from "./Plan.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import { follow } from "./router.ts";
-import type { Snapshot } from "./store.ts";
-import { Trail } from "./Trail.tsx";
+import { type Snapshot, toggleDone } from "./store.ts";
+import { planTrail, Trail, type TrailPoint } from "./Trail.tsx";
 import { type PlanView, usePlan } from "./usePlan.ts";
 import { WealthChart } from "./WealthChart.tsx";
 
 export function Home({ store }: { store: Snapshot }) {
   const view = usePlan(store);
   const portfolio = useMemo(() => computePortfolio(store.events), [store.events]);
+  const { paper } = useJourney(store);
   const history = useMemo(() => wealthHistory(store.events, store.accounts.map((a) => a.id)), [store.events, store.accounts]);
   const totalsOf = (keep: (a: Account) => boolean) => sumTotals(store.accounts.filter(keep).flatMap((a) => portfolio.accounts.get(a.id) ?? []));
 
@@ -29,9 +32,12 @@ export function Home({ store }: { store: Snapshot }) {
       {store.accounts.length === 0 ? <FirstAccounts described={view !== null} store={store} /> : <NextStep view={view} store={store} />}
       {history.length > 0 && (
         <div className="layout">
-          <Money store={store} history={history} />
           <div className="side">
-            {pockets.length > 1 && (
+            <Changes bundle={store.advice} />
+            <Money store={store} history={history} />
+          </div>
+          <div className="side">
+            {(pockets.length > 1 || paper) && (
               <ul className="lines">
                 {pockets.map((p) => (
                   <li key={p.id} className={`dot-${p.id}`}>
@@ -39,6 +45,14 @@ export function Home({ store }: { store: Snapshot }) {
                     <strong>{money(p.value)}</strong>
                   </li>
                 ))}
+                {paper && (
+                  <li className="dot-paper">
+                    <span>
+                      Simulation, argent fictif<small>Ne compte pas dans ton argent</small>
+                    </span>
+                    <strong>{round(paper.value)}</strong>
+                  </li>
+                )}
               </ul>
             )}
             {view && view.profile.expenses > 0 && (
@@ -53,15 +67,15 @@ export function Home({ store }: { store: Snapshot }) {
           </div>
         </div>
       )}
+      {view && <AdviceByline bundle={store.advice} />}
       <Install />
     </>
   );
 }
 
-function Beacon({ title, action, trail, children }: { title: string; action: ReactNode; trail?: ReactNode; children: ReactNode }) {
+function Beacon({ title, action, children }: { title: string; action: ReactNode; children: ReactNode }) {
   return (
     <section className="beacon">
-      {trail}
       <div className="beacon-text">
         <h2>{title}</h2>
         {children}
@@ -120,42 +134,116 @@ function NextStep({ view, store }: { view: PlanView | null; store: Snapshot }) {
       </>
     );
 
+  return (
+    <section className="beacon week">
+      <h2>Cette semaine</h2>
+      <div className="lanes">
+        <LongLane view={view} store={store} />
+        <ActiveLane view={view} store={store} />
+      </div>
+    </section>
+  );
+}
+
+function Lane({ name, points, title, actions, children }: { name: string; points?: TrailPoint[]; title: string; actions: ReactNode; children: ReactNode }) {
+  return (
+    <article className="lane">
+      <p className="lane-name">{name}</p>
+      {points && <Trail points={points} />}
+      <h3>{title}</h3>
+      {children}
+      <div className="actions">{actions}</div>
+    </article>
+  );
+}
+
+function LongLane({ view, store }: { view: PlanView; store: Snapshot }) {
   const { plan, reserves } = view;
-  const trail = <Trail steps={plan.steps} />;
   const link = (text: string) => (
-    <a className="button" href="/plan" onClick={follow}>
+    <a className="button" href="/long-terme" onClick={follow}>
       {text}
     </a>
   );
   const index = plan.steps.findIndex((s) => s.state === "maintenant");
-  if (index < 0)
-    return plan.steps.some((s) => s.id === "investir") ? (
-      <Beacon title="Continue tes versements chaque mois" trail={trail} action={link("Voir mon plan")}>
-        <p>Ta réserve est prête et tes placements ont commencé. La régularité fait le reste.</p>
-      </Beacon>
-    ) : (
-      <Beacon title="Ta réserve est complète" trail={trail} action={link("Voir mon plan")}>
-        <p>Tu auras besoin de ton argent dans moins de cinq ans : garde-le sur des livrets, sans risque de perte.</p>
-      </Beacon>
+  const advised = plan.overspending ? null : actionOf(store.advice, "long", plan.steps[index]?.id ?? null, plan);
+  if (advised)
+    return (
+      <Lane
+        name={index < 0 ? "Long terme" : `Long terme, étape ${index + 1} sur ${plan.steps.length}`}
+        points={planTrail(plan)}
+        title={advised.title}
+        actions={
+          <>
+            {link(index < 0 ? "Voir mon plan" : "Voir l’étape")}
+            <Done lane="long" store={store} />
+          </>
+        }
+      >
+        <p>{advised.why}</p>
+      </Lane>
     );
-
+  if (index < 0) {
+    const investing = plan.steps.some((s) => s.id === "investir");
+    return (
+      <Lane name="Long terme" points={planTrail(plan)} title={investing ? "Continue tes versements chaque mois" : "Ta réserve est complète"} actions={link("Voir mon plan")}>
+        <p>
+          {investing
+            ? "Ta réserve est prête et tes placements ont commencé. La régularité fait le reste."
+            : "Tu auras besoin de ton argent dans moins de cinq ans : garde-le sur des livrets, sans risque de perte."}
+        </p>
+      </Lane>
+    );
+  }
   const { id } = plan.steps[index]!;
   return (
-    <Beacon title={stepTitle(view, id)} trail={trail} action={link("Voir cette étape")}>
-      <p>{plan.overspending ? "Tes dépenses dépassent tes revenus : équilibre d’abord ton mois, puis avance vers cette étape." : why(view, id, index + 1)}</p>
+    <Lane name={`Long terme, étape ${index + 1} sur ${plan.steps.length}`} points={planTrail(plan)} title={stepTitle(view, id)} actions={link("Voir l’étape")}>
+      <p>{plan.overspending ? "Tes dépenses dépassent tes revenus : équilibre d’abord ton mois, puis avance vers cette étape." : why(view, id)}</p>
       {id === "reserve" && <progress value={Math.min(Math.max(0, reserves.savings), plan.cushionTarget)} max={plan.cushionTarget || 1} aria-label="Réserve constituée" />}
-    </Beacon>
+    </Lane>
   );
 }
 
-const why = ({ plan }: PlanView, id: StepId, rank: number): string =>
+function Done({ lane, store }: { lane: "long" | "court"; store: Snapshot }) {
+  const done = store.week.done.includes(lane);
+  return (
+    <button type="button" className="quiet" aria-pressed={done} onClick={() => void toggleDone(lane)}>
+      {done ? "Fait. Annuler" : "C’est fait"}
+    </button>
+  );
+}
+
+function ActiveLane({ view, store }: { view: PlanView; store: Snapshot }) {
+  const journey = useJourney(store);
+  const { level } = journey.status;
+  const step = activeStep(store, journey);
+  // Les leçons et les changements de niveau avancent en cours de semaine : leur texte reste calculé.
+  const advised = step.action === "ordre" ? actionOf(store.advice, "court", level, view.plan) : null;
+  return (
+    <Lane
+      name={level === 0 ? "Court terme" : `Court terme, niveau ${level} sur ${LEVELS.length}`}
+      points={level === 0 ? undefined : levelTrail(level)}
+      title={advised?.title ?? step.title}
+      actions={
+        <>
+          <a className="button" href="/court-terme" onClick={follow}>
+            {step.open}
+          </a>
+          {advised && <Done lane="court" store={store} />}
+        </>
+      }
+    >
+      <p>{advised?.why ?? step.text}</p>
+    </Lane>
+  );
+}
+
+const why = ({ plan, rules }: PlanView, id: StepId): string =>
   ({
     dettes: "Un crédit cher coûte en général plus que ce qu’un placement rapporte. Le rembourser passe avant tout le reste.",
-    lep: `C’est un livret garanti qui rapporte ${percent(RULES.lep.rate)}, contre ${percent(RULES.livretA.rate)} pour le Livret A. Il est réservé aux revenus modestes.`,
-    reserve: `Il te manque ${round(plan.cushionMissing)}. C’est l’étape ${rank} de ton plan : une réserve de ${months(plan.cushionMonths)} de dépenses.`,
+    lep: `C’est un livret garanti qui rapporte ${percent(rules.lep.rate)}, contre ${percent(rules.livretA.rate)} pour le Livret A. Il est réservé aux revenus modestes.`,
+    reserve: `Il te manque ${round(plan.cushionMissing)}. Vise ${months(plan.cushionMonths)} de dépenses, pour encaisser un coup dur.`,
     pea: "C’est l’enveloppe la plus avantageuse pour investir en actions sur la durée. Une petite somme suffit pour l’ouvrir.",
     investir: "À date fixe, sur un fonds diversifié. Sa valeur peut baisser : n’y mets que l’argent dont tu te passeras longtemps.",
-    court: "",
   })[id];
 
 const RANGES = [
@@ -241,10 +329,10 @@ function Money({ store, history }: { store: Snapshot; history: WealthDay[] }) {
 }
 
 function Safety(props: { view: PlanView; current: Decimal; savings: Decimal; livretA: Decimal; noSavings: boolean }) {
-  const { plan, profile } = props.view;
-  const { idle, yearlyInterest } = idleCash(props.current, props.livretA, profile.expenses);
+  const { plan, profile, rules } = props.view;
+  const { idle, yearlyInterest } = idleCash(props.current, props.livretA, profile.expenses, rules);
   const covered = Decimal.max(0, props.current.plus(props.savings)).div(profile.expenses).toDecimalPlaces(1, Decimal.ROUND_DOWN).toNumber();
-  const stale = localDay() > RULES.livretA.until;
+  const stale = rulesAreStale(rules, localDay());
   return (
     <section className="safety">
       <h2>Ta sécurité</h2>
@@ -256,7 +344,7 @@ function Safety(props: { view: PlanView; current: Decimal; savings: Decimal; liv
           {round(idle.toNumber())} dorment sur tes comptes courants, au-delà d’un mois de dépenses.{" "}
           {yearlyInterest.isZero()
             ? "Ton Livret A est déjà plein."
-            : `Sur un Livret A à ${percent(RULES.livretA.rate)}, ils rapporteraient environ ${round(yearlyInterest.toNumber())} par an.${stale ? " Ce taux a pu changer : vérifie-le." : ""}`}
+            : `Sur un Livret A à ${percent(rules.livretA.rate)}, ils rapporteraient environ ${round(yearlyInterest.toNumber())} par an.${stale ? " Ce taux a pu changer : vérifie-le." : ""}`}
         </p>
       )}
       {props.noSavings && (

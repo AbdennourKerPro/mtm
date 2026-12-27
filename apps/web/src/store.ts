@@ -1,13 +1,23 @@
 import {
   type Account,
+  type AdviceBundle,
+  currentRules,
   type LedgerEvent,
+  type Order,
   type Profile,
+  type Progress,
   parseEvent,
   PUSH_LIMIT,
+  RULES,
+  type Rules,
   type SettingsDocument,
   type StoredEvent,
   type SyncRequest,
   type SyncResponse,
+  type Trade,
+  tradesOf,
+  type WeekLog,
+  weekOf,
 } from "@mtm/core";
 import { type DBSchema, openDB } from "idb";
 import { useSyncExternalStore } from "react";
@@ -31,13 +41,23 @@ export interface Snapshot {
   /** Tous les comptes, y compris ceux qui ne sont plus suivis. */
   allAccounts: Account[];
   profile: Profile | null;
+  /** Ce que le serveur a préparé, gardé pour le mode hors connexion. */
+  advice: AdviceBundle | null;
+  /** Taux et plafonds en vigueur, d'après les derniers relevés. */
+  rules: Rules;
+  /** Parcours court terme, null tant qu'il n'est pas commencé. */
+  progress: Progress | null;
+  /** Ordres fictifs, du plus ancien au plus récent. Ils ne passent jamais par le journal réel. */
+  trades: Trade[];
+  /** Actions cochées cette semaine. */
+  week: WeekLog;
   pending: number;
   sync: SyncStatus;
   /** Dernière synchronisation réussie, en millisecondes. */
   syncedAt: number | null;
 }
 
-let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, pending: 0, sync: "en cours", syncedAt: null };
+let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, rules: RULES, progress: null, trades: [], week: { done: [] }, pending: 0, sync: "en cours", syncedAt: null };
 const listeners = new Set<() => void>();
 const publish = (change: Partial<Snapshot>) => {
   snapshot = { ...snapshot, ...change };
@@ -64,13 +84,17 @@ const database = openDB<Schema>("mtm", 1, {
 const channel = new BroadcastChannel("mtm");
 channel.onmessage = () => void reload();
 
+const weekKey = () => `week:${weekOf(new Date().toLocaleDateString("sv-SE"))}`;
+
 async function reload() {
   const db = await database;
-  const [events, documents, syncedAt] = await Promise.all([
+  const [events, documents, syncedAt, saved] = await Promise.all([
     db.getAll("events"),
     db.getAll("documents"),
     db.get("meta", "syncedAt"),
+    db.get("meta", "advice"),
   ]);
+  const advice = typeof saved === "string" ? (JSON.parse(saved) as AdviceBundle) : null;
   const allAccounts = documents
     .filter((d) => d.key.startsWith("account:"))
     .map((d) => d.body as Account)
@@ -81,6 +105,10 @@ async function reload() {
     accounts: allAccounts.filter((a) => !a.hidden),
     allAccounts,
     profile: (documents.find((d) => d.key === "profile")?.body as Profile | undefined) ?? null,
+    advice,
+    rules: currentRules(advice?.facts ?? []),
+    ...tradesOf(documents),
+    week: (documents.find((d) => d.key === weekKey())?.body as WeekLog | undefined) ?? { done: [] },
     pending: events.filter((e) => e.seq === undefined).length + documents.filter((d) => d.pending).length,
     syncedAt: typeof syncedAt === "number" ? syncedAt : null,
   });
@@ -121,6 +149,14 @@ async function saveDocument(key: string, body: unknown) {
 }
 export const saveAccount = (account: Account) => saveDocument(`account:${account.id}`, account);
 export const saveProfile = (profile: Profile) => saveDocument("profile", profile);
+
+export const saveProgress = (progress: Progress) => saveDocument("active", progress);
+export const saveOrder = (order: Order) => saveDocument(`order:${order.id}`, order);
+
+export function toggleDone(lane: WeekLog["done"][number]) {
+  const { done } = snapshot.week;
+  return saveDocument(weekKey(), { done: done.includes(lane) ? done.filter((d) => d !== lane) : [...done, lane] } satisfies WeekLog);
+}
 
 /** Le solde constaté remplace le précédent. */
 export async function addBalance(accountId: string, amount: string) {
@@ -184,6 +220,29 @@ async function runSync(): Promise<SyncStatus> {
   }
 }
 
+let adviceAt = 0;
+/** Au plus toutes les cinq minutes. En cas d'échec, la dernière version reçue reste affichée. */
+export async function loadAdvice(force = false) {
+  if (!force && Date.now() - adviceAt < 5 * 60_000) return;
+  const res = await fetch("/api/advice", { redirect: "manual" }).catch(() => null);
+  if (!res?.ok) return;
+  await (await database).put("meta", await res.text(), "advice");
+  adviceAt = Date.now();
+  await changed();
+}
+
+/** Demande de nouveaux conseils. Renvoie la raison d'un refus, ou null. */
+export async function refreshAdvice(): Promise<string | null> {
+  const res = await fetch("/api/advice/refresh", { method: "POST", redirect: "manual" }).catch(() => null);
+  if (!res) return "Tu es hors connexion. Réessaie quand le réseau sera revenu.";
+  if (res.ok) {
+    await loadAdvice(true);
+    return null;
+  }
+  const { error } = ((await res.json().catch(() => null)) ?? {}) as { error?: string };
+  return error ?? "La demande n’est pas partie. Recharge la page, puis réessaie.";
+}
+
 let running: Promise<void> | null = null;
 let again = false;
 /** Une seule synchronisation à la fois, tous onglets confondus. */
@@ -201,6 +260,7 @@ export function synchronize(): Promise<void> {
         return "erreur";
       });
       publish({ sync });
+      if (sync === "à jour") await loadAdvice();
     } while (again);
   })().finally(() => {
     running = null;

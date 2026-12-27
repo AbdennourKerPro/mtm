@@ -24,11 +24,12 @@ describe("plan du débutant", () => {
     expect(now(rich, { ...none, savings: 6000, hasPea: true, invested: 1000 })).toBeUndefined();
   });
 
-  it("n'ouvre la poche court terme qu'en dernier, et la plafonne à 5 %", () => {
-    const court = (p: Profile, r: Reserves) => ({ cap: buildPlan(p, r).shortTermCap, state: buildPlan(p, r).steps.at(-1)!.state });
-    expect(court(profile, { ...none, invested: 10_000 })).toEqual({ cap: 0, state: "déconseillé" });
-    expect(court(profile, { ...none, savings: 6000, invested: 10_000 })).toEqual({ cap: 500, state: "ensuite" });
-    expect(court({ ...profile, costlyDebt: true }, { ...none, savings: 6000, invested: 10_000 }).cap).toBe(0);
+  it("n'ouvre la poche court terme qu'après la réserve et un premier placement, et la plafonne à 5 %", () => {
+    const cap = (p: Profile, r: Reserves) => buildPlan(p, r).shortTermCap;
+    expect(cap(profile, { ...none, invested: 10_000 })).toBe(0);
+    expect(cap(profile, { ...none, savings: 6000 })).toBe(0);
+    expect(cap(profile, { ...none, savings: 6000, invested: 10_000 })).toBe(500);
+    expect(cap({ ...profile, costlyDebt: true }, { ...none, savings: 6000, invested: 10_000 })).toBe(0);
   });
 
   it("ne propose pas d'actions pour un projet proche", () => {
@@ -39,7 +40,7 @@ describe("plan du débutant", () => {
   });
 
   it("applique les plafonds du LEP publiés pour 2026", () => {
-    expect([1, 1.5, 2, 2.5, 3].map(lepCeiling)).toEqual([23_028, 29_177, 35_326, 41_475, 47_624]);
+    expect([1, 1.5, 2, 2.5, 3].map((parts) => lepCeiling(parts))).toEqual([23_028, 29_177, 35_326, 41_475, 47_624]);
     expect(buildPlan({ ...profile, taxIncome: 23_028, taxParts: 1 }, none).lep).toBe("éligible");
     expect(buildPlan({ ...profile, taxIncome: 23_029, taxParts: 1 }, none).lep).toBe("non éligible");
     expect(buildPlan(profile, none).lep).toBe("à vérifier");

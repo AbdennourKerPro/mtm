@@ -83,6 +83,16 @@ describe("assistant", () => {
     for (const word of ["LCL", "Ancien", "moi@example.com", "1234"]) expect(JSON.stringify(body)).not.toContain(word);
   });
 
+  it("connaît les mêmes repères et conseils que les écrans", async () => {
+    const put = (kind: string, body: unknown) => base.sqlite.prepare("INSERT INTO advice (kind, written_at, body) VALUES (?, '2026-12-28T06:00:00.000Z', ?)").run(kind, JSON.stringify(body));
+    put("taux", [{ id: "livretATaux", value: 1.9, source: "https://webstat.banque-france.fr/x", readOn: "2026-12-28" }]);
+    put("reperes", { facts: [], news: [{ id: "n1", title: "Le plafond change.", summary: "En février.", day: null, source: "https://www.service-public.gouv.fr/x", readOn: "2026-12-28" }] });
+    put("conseils", { long: { title: "Relis ton budget", why: "C'est la base.", amount: null }, court: null, changes: [], guides: [], review: null, forStep: null, forLevel: 0 });
+    await send("/sync", { cursor: 0, events: [], documents: [{ key: "profile", updatedAt: "2026-12-01T10:00:00.000Z", body: { income: 2000, expenses: 1500, steady: true, costlyDebt: false, horizon: "long", reaction: "attendre" } }] });
+    const { situation } = (await (await send("/assistant")).json()) as any;
+    for (const words of ["1,9 %, lu le 2026-12-28", "Le plafond change. En février.", "Long terme : Relis ton budget. C'est la base.", "Court terme : parcours pas encore commencé."]) expect(situation).toContain(words);
+  });
+
   it("n'appelle personne sans clé", async () => {
     const off = { ANTHROPIC_API_KEY: undefined };
     expect(await (await send("/assistant", undefined, off)).json()).toMatchObject({ configured: false });

@@ -1,9 +1,11 @@
-import { type AssistantStatus, type BankStatus, InvalidEvent, type Session } from "@mtm/core";
+import { type AssistantStatus, type BankStatus, InvalidEvent, securityOf, type Session } from "@mtm/core";
 import { Hono } from "hono";
 import type { JWTVerifyGetKey } from "jose";
 import { authenticate, type Identity } from "./access.ts";
-import { answer, InvalidQuestion, parseConversation, readSituation } from "./assistant.ts";
+import { answer, InvalidQuestion, parseConversation } from "./assistant.ts";
 import { bankClient, BankError, type BankSecrets, complete, connect, disconnect, listBanks, listConnections, refresh } from "./bank.ts";
+import { lookUp, PriceError } from "./prices.ts";
+import { assistantContext, readBundle, refreshAdvice, RefreshRefused, tick } from "./schedule.ts";
 import { parseSyncRequest, sync } from "./sync.ts";
 
 export interface Env extends BankSecrets {
@@ -14,6 +16,8 @@ export interface Env extends BankSecrets {
   DEV_EMAIL?: string;
   /** Clé Claude de l'assistant. Sans elle, l'écran explique comment l'ajouter. */
   ANTHROPIC_API_KEY?: string;
+  /** Cours de Bourse de la simulation. */
+  EODHD_API_KEY?: string;
 }
 
 export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
@@ -131,17 +135,42 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
   });
 
   app.get("/api/assistant", async (c) =>
-    c.json({ configured: Boolean(c.env.ANTHROPIC_API_KEY), situation: await readSituation(c.env.DB, new Date()) } satisfies AssistantStatus),
+    c.json({ configured: Boolean(c.env.ANTHROPIC_API_KEY), situation: (await assistantContext(c.env.DB, new Date())).text } satisfies AssistantStatus),
   );
 
   app.post("/api/assistant", async (c) => {
     if (!c.env.ANTHROPIC_API_KEY) return c.json({ error: "Assistant non configuré" }, 409);
     try {
       const conversation = parseConversation(await c.req.json().catch(() => null));
-      const body = answer(c.env.ANTHROPIC_API_KEY, conversation, await readSituation(c.env.DB, new Date()), request);
+      const { text, rules } = await assistantContext(c.env.DB, new Date());
+      const body = answer(c.env.ANTHROPIC_API_KEY, conversation, text, rules, request);
       return c.body(body, 200, { "Content-Type": "application/x-ndjson; charset=utf-8" });
     } catch (error) {
       if (error instanceof InvalidQuestion) return c.json({ error: error.message }, 400);
+      throw error;
+    }
+  });
+
+  app.get("/api/advice", async (c) => c.json(await readBundle(c.env)));
+
+  app.post("/api/advice/refresh", async (c) => {
+    try {
+      await refreshAdvice(c.env, new Date(), request);
+    } catch (error) {
+      if (error instanceof RefreshRefused) return c.json({ error: error.message }, 409);
+      throw error;
+    }
+    return c.json(await readBundle(c.env));
+  });
+
+  app.get("/api/prices/:asset", async (c) => {
+    const asset = c.req.param("asset");
+    if (!securityOf(asset)) return c.json({ error: "Titre inconnu" }, 404);
+    if (!c.env.EODHD_API_KEY) return c.json({ error: "La clé des cours de Bourse n’est pas en place." }, 409);
+    try {
+      return c.json(await lookUp(c.env.DB, c.env.EODHD_API_KEY, request ?? ((...args) => fetch(...args)), asset, new Date()));
+    } catch (error) {
+      if (error instanceof PriceError) return c.json({ error: `${error.message}.` }, 502);
       throw error;
     }
   });
@@ -154,4 +183,8 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
   return app;
 }
 
-export default createApp();
+const app = createApp();
+export default {
+  fetch: app.fetch,
+  scheduled: (_, env, ctx) => ctx.waitUntil(tick(env, new Date())),
+} satisfies ExportedHandler<Env>;

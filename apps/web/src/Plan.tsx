@@ -1,9 +1,10 @@
-import { RULES, type StepId } from "@mtm/core";
+import { rulesAreStale, type StepId } from "@mtm/core";
 import { type ReactNode, useState } from "react";
 import { AccountForm } from "./AccountForm.tsx";
+import { GuideBlock } from "./Advice.tsx";
 import { day, percent, round } from "./format.ts";
 import { Lexicon, Term } from "./Lexicon.tsx";
-import { Platforms } from "./Platforms.tsx";
+import { Funds, Platforms } from "./Platforms.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import type { Snapshot } from "./store.ts";
 import { type PlanView, usePlan } from "./usePlan.ts";
@@ -15,18 +16,17 @@ const external = (href: string, text: string) => (
   </a>
 );
 
-export const stepTitle = ({ plan, profile }: PlanView, id: StepId): string =>
+export const stepTitle = ({ plan }: PlanView, id: StepId): string =>
   ({
     dettes: "Rembourse d’abord tes crédits chers",
     lep: plan.lep === "éligible" ? "Ouvre un LEP" : "Vérifie si tu as droit au LEP",
     reserve: `Mets ${round(plan.cushionTarget)} de côté`,
     pea: "Ouvre un PEA",
     investir: plan.monthlyEquity > 0 ? `Investis ${round(plan.monthlyEquity)} par mois` : "Investis chaque mois",
-    court: profile.horizon === "court" ? "Pas de poche court terme" : "Le court terme, en dernier",
   })[id];
 
 function StepText({ view, id }: { view: PlanView; id: StepId }): ReactNode {
-  const { plan, reserves, profile } = view;
+  const { plan, reserves, profile, rules } = view;
   switch (id) {
     case "dettes":
       return <p>Un crédit à la consommation ou un découvert coûte en général plus cher que ce qu’un placement rapporte. Le rembourser est ton meilleur placement.</p>;
@@ -34,8 +34,8 @@ function StepText({ view, id }: { view: PlanView; id: StepId }): ReactNode {
       return (
         <>
           <p>
-            Le <Term word="LEP" /> rapporte {percent(RULES.lep.rate)}, contre {percent(RULES.livretA.rate)} pour le <Term word="Livret A" />, avec la même
-            sécurité. Tu peux y mettre jusqu’à {round(RULES.lep.ceiling)}. C’est le meilleur endroit pour ta réserve.
+            Le <Term word="LEP" /> rapporte {percent(rules.lep.rate)}, contre {percent(rules.livretA.rate)} pour le <Term word="Livret A" />, avec la même
+            sécurité. Tu peux y mettre jusqu’à {round(rules.lep.ceiling)}. C’est le meilleur endroit pour ta réserve.
           </p>
           <p className="hint">
             {plan.lep === "éligible"
@@ -89,36 +89,17 @@ function StepText({ view, id }: { view: PlanView; id: StepId }): ReactNode {
           </p>
         </>
       );
-    case "court":
-      return (
-        <>
-          <p>
-            {plan.shortTermCap > 0
-              ? `Tu peux y consacrer ${round(plan.shortTermCap)} au plus, soit 5 % de ce que tu as placé. Considère cet argent comme perdu d’avance.`
-              : "Cette poche reste fermée tant que ta réserve n’est pas complète et que tu n’as pas commencé à investir à long terme."}
-          </p>
-          <p className="hint">
-            Sur quatre ans, 89 % des particuliers suivis par l’Autorité des marchés financiers ont perdu de l’argent en <Term word="Trading">trading</Term> sur
-            les devises et les contrats à effet de levier, 10 887 € en moyenne (2009 à 2013,{" "}
-            {external(
-              "https://www.moneyvox.fr/bourse/actualites/47908/cfd-forex-10.000-euros-de-perte-moyenne-pour-les-boursicoteurs-francais",
-              "MoneyVox",
-            )}
-            ).
-          </p>
-        </>
-      );
   }
 }
 
-const STATE = { fait: "Fait", maintenant: "À faire maintenant", ensuite: "Ensuite", déconseillé: "Pas encore" } as const;
+const STATE = { fait: "Fait", maintenant: "À faire maintenant", ensuite: "Ensuite" } as const;
 const HORIZON = { court: "Dans moins de 5 ans", moyen: "Dans 5 à 8 ans", long: "Dans plus de 8 ans" } as const;
 
-export function Plan({ store }: { store: Snapshot }) {
+export function Plan({ store, askAbout }: { store: Snapshot; askAbout: (question: string) => void }) {
   const [open, setOpen] = useState<"profile" | "lep" | "pea" | null>(null);
   const view = usePlan(store);
   const now = view?.plan.steps.findIndex((s) => s.state === "maintenant") ?? -1;
-  const stale = new Date().toLocaleDateString("sv-SE") > RULES.livretA.until;
+  const stale = rulesAreStale(store.rules, new Date().toLocaleDateString("sv-SE"));
 
   return (
     <>
@@ -174,12 +155,14 @@ export function Plan({ store }: { store: Snapshot }) {
                     </summary>
                     <div>
                       <StepText view={view} id={s.id} />
+                      {s.state !== "fait" && <GuideBlock advice={store.advice?.advice ?? null} step={s.id} title={stepTitle(view, s.id)} askAbout={askAbout} />}
                       {(s.id === "lep" || s.id === "pea") && s.state !== "fait" && (
                         <button type="button" className="quiet" onClick={() => setOpen(s.id as "lep" | "pea")}>
                           {s.id === "lep" ? "J’ai un LEP" : "J’ai un PEA"}
                         </button>
                       )}
-                      {s.id === "pea" && <Platforms />}
+                      {s.id === "pea" && <Platforms comparison={store.advice?.comparison ?? null} />}
+                      {s.id === "investir" && <Funds comparison={store.advice?.comparison ?? null} />}
                     </div>
                   </details>
                 </li>
@@ -187,7 +170,7 @@ export function Plan({ store }: { store: Snapshot }) {
             </ol>
             <p className="hint">
               MTM applique des règles générales à tes chiffres, ce n’est pas un conseil personnalisé d’un professionnel agréé. Taux relevés le{" "}
-              {day(RULES.checkedOn)}.{stale && " Le taux du Livret A a pu changer depuis : vérifie-le."}
+              {day(store.rules.checkedOn)}.{stale && " Ils ont pu changer depuis : vérifie-les."}
             </p>
           </div>
         </div>

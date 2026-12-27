@@ -120,6 +120,7 @@ dd {
 }
 .empty {
   display: grid;
+  align-content: start;
   gap: 0.5rem;
   max-width: 34rem;
 }
@@ -524,12 +525,12 @@ main > .hint {
   padding: 0;
   list-style: none;
 }
-.steps li {
+.steps > li {
   position: relative;
   padding: 0 0 1rem 2.25rem;
 }
 /* Le sentier : trait plein pour le chemin fait, pointillé pour la suite. */
-.steps li:not(:last-child)::after {
+.steps > li:not(:last-child)::after {
   content: "";
   position: absolute;
   top: calc(1.375rem + var(--point) / 2);
@@ -540,7 +541,7 @@ main > .hint {
 .steps .walked:not(:last-child)::after {
   border-left: 2px solid var(--encre);
 }
-.steps li::before {
+.steps > li::before {
   content: "";
   position: absolute;
   top: calc(1.375rem - var(--point) / 2);
@@ -565,7 +566,7 @@ main > .hint {
 .steps details {
   border: 0;
 }
-.steps li > details > summary {
+.steps > li > details > summary {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -573,17 +574,17 @@ main > .hint {
   padding: 0.375rem 0;
   list-style: none;
 }
-.steps li > details > summary > div {
+.steps > li > details > summary > div {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.125rem 0.75rem;
 }
-.steps li > details > summary::-webkit-details-marker {
+.steps > li > details > summary::-webkit-details-marker {
   display: none;
 }
-.steps li > details > summary::after {
+.steps > li > details > summary::after {
   content: "";
   flex: none;
   width: 0.5rem;
@@ -593,7 +594,7 @@ main > .hint {
   border-width: 0 2px 2px 0;
   transform: translateY(-25%) rotate(45deg);
 }
-.steps li > details[open] > summary::after {
+.steps > li > details[open] > summary::after {
   transform: translateY(25%) rotate(-135deg);
 }
 .steps .state {
@@ -608,7 +609,7 @@ main > .hint {
   border-radius: var(--rond);
   font-weight: 650;
 }
-.steps li > details > div {
+.steps > li > details > div {
   display: grid;
   gap: 0.75rem;
   justify-items: start;
@@ -862,6 +863,8 @@ code {
 }
 .chart {
   position: relative;
+  /* Sans ça, la largeur déjà dessinée empêche le bloc de rétrécir. */
+  min-width: 0;
   touch-action: pan-y;
 }
 .chart svg {
@@ -922,6 +925,279 @@ code {
   max-height: 20rem;
   overflow: auto;
 }
+/* Cette semaine : une voie par chemin */
+.week {
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+.week > h2 {
+  font-size: 1.375rem;
+  font-stretch: 80%;
+  font-weight: 700;
+}
+.lanes {
+  display: grid;
+  gap: 1.25rem;
+}
+.lane {
+  display: grid;
+  gap: 0.625rem;
+  align-content: start;
+  justify-items: start;
+}
+.lane + .lane {
+  padding-top: 1.25rem;
+  border-top: 2px solid rgb(23 36 28 / 0.2);
+}
+.lane-name {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.lane .trail {
+  width: 100%;
+  max-width: 22rem;
+  height: 1.375rem;
+  margin: 0;
+}
+.lane h3 {
+  margin: 0.25rem 0 0;
+  font-size: 1.75rem;
+  font-stretch: 75%;
+  font-weight: 750;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.lane p {
+  max-width: 30rem;
+}
+.beacon button.quiet {
+  background: none;
+  color: var(--sur-balise);
+  box-shadow: inset 0 0 0 1.5px rgb(23 36 28 / 0.45);
+}
+.changes,
+.review,
+.gates,
+.lessons {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.changes ul,
+.gates ul,
+.gates ol,
+.lessons ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.changes li {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--trait);
+}
+.changes li:last-child {
+  border-bottom: 1px solid var(--trait);
+}
+.changes h3,
+.review dt {
+  margin: 0;
+  color: var(--encre);
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+.changes .date {
+  color: var(--discret);
+  font-size: 0.875rem;
+}
+.review dl {
+  gap: 0;
+}
+.review dd {
+  padding-bottom: 0.875rem;
+}
+.gates li,
+.lessons li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--trait);
+}
+.gates li:last-child,
+.lessons li:last-child {
+  border-bottom: 1px solid var(--trait);
+}
+.gates li::before,
+.lessons li::before {
+  content: "";
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--encre);
+  border-radius: 50%;
+  transform: translateY(0.0625rem);
+}
+.gates .ok::before,
+.lessons .ok::before {
+  background: var(--encre);
+}
+.gates span,
+.lessons span {
+  flex: 1;
+}
+.gates li > small,
+.lessons li > small {
+  white-space: nowrap;
+}
+.lines small {
+  display: block;
+}
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+.guide-ai {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 1rem 1.125rem;
+  background: var(--feuille);
+  border-radius: var(--bloc);
+}
+.guide-ai h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.guide-ai ol {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+dialog dd small {
+  display: block;
+  color: var(--discret);
+  font-weight: 400;
+}
+
+.chart .reference {
+  stroke: var(--discret);
+  stroke-dasharray: 2 6;
+}
+dialog form + form {
+  margin-top: 1.5rem;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--discret);
+  font-size: 0.875rem;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.legend li::before {
+  content: "";
+  width: 1.5rem;
+  border-top: 2px solid var(--encre);
+}
+.legend .dashed::before {
+  border-top: 2px dotted var(--discret);
+}
+.dot-paper {
+  --dot: var(--trait);
+}
+.rules {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.25rem 0 0 1.25rem;
+  color: var(--discret);
+  font-size: 0.875rem;
+  list-style: disc;
+}
+
+/* Leçon : une colonne de lecture. */
+.lesson {
+  display: grid;
+  gap: 1.75rem;
+  max-width: 40rem;
+}
+.lesson section {
+  display: grid;
+  gap: 0.625rem;
+}
+.lesson .lead {
+  font-size: 1.1875rem;
+}
+.example {
+  padding: 1rem 1.125rem;
+  background: var(--feuille);
+  border-radius: var(--bloc);
+}
+.remember {
+  padding-left: 1rem;
+  border-left: 3px solid var(--encre);
+}
+.lesson .link {
+  padding-inline: 0;
+}
+.lesson .quiz {
+  gap: 1.5rem;
+}
+.quiz fieldset {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.quiz legend {
+  padding: 0 0 0.5rem;
+  font-weight: 650;
+}
+.quiz label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--trait);
+  border-radius: var(--bloc);
+  cursor: pointer;
+}
+.quiz label:has(:disabled) {
+  cursor: default;
+}
+.quiz label small {
+  display: block;
+  font-weight: 650;
+}
+.quiz input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--encre);
+}
+.quiz .right {
+  border: 2px solid var(--foret);
+}
+.quiz .wrong {
+  border: 2px solid var(--alerte);
+}
+.quiz [role="status"]:empty {
+  display: none;
+}
+
 /* Assistant */
 .chat {
   display: grid;
@@ -1081,6 +1357,18 @@ textarea {
     background: var(--carte);
     color: var(--encre);
   }
+  .lanes {
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+  }
+  .lane + .lane {
+    padding: 0 0 0 3rem;
+    border-top: 0;
+    border-left: 2px solid rgb(23 36 28 / 0.2);
+  }
+  .lane h3 {
+    font-size: 2.125rem;
+  }
 }
 
 /* Ordinateur : ce qu'on lit à gauche, ce qu'on consulte à droite. */
@@ -1141,33 +1429,35 @@ textarea {
   .accounts > .rest {
     grid-area: rest;
   }
-  .beacon {
+  .beacon:not(.week) {
     grid-template-columns: 1fr auto;
     align-items: end;
     gap: 1.5rem 3rem;
+  }
+  .beacon {
     padding: 1.75rem 2rem 2rem;
   }
-  .beacon h2 {
+  .beacon:not(.week) h2 {
     font-size: 2.75rem;
   }
-  .trail {
+  .beacon > .trail {
     grid-column: 1 / -1;
     height: auto;
     margin-bottom: 1.5rem;
   }
-  .trail li {
+  .beacon > .trail li {
     position: relative;
     height: 1.375rem;
   }
-  .trail span {
+  .beacon > .trail span {
     display: block;
     position: absolute;
     top: 1.625rem;
     left: 0;
     white-space: nowrap;
   }
-  .trail li:last-child {
-    width: 5.5rem;
+  .beacon > .trail li:last-child {
+    width: 6.5rem;
   }
   .figure {
     font-size: 3.75rem;

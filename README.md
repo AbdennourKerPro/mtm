@@ -1,6 +1,6 @@
 # MTM
 
-Assistant d'investissement personnel pour débuter : un plan étape par étape, le suivi des comptes et un assistant pour comprendre ses chiffres. Quatre écrans : Accueil, Comptes, Plan, Assistant.
+Assistant d'investissement personnel pour débuter, sur deux chemins en parallèle : un plan de placement à long terme, et l'apprentissage de l'investissement actif, d'abord avec de l'argent fictif. Claude rédige à l'avance les conseils des deux chemins, à partir de chiffres calculés par MTM et de sources publiques. Quatre onglets : Accueil, Long terme, Court terme, Comptes.
 
 Application web installable, servie par un Worker Cloudflare sur mtm.abdennour.tech et protégée par Cloudflare Access. Ce dépôt ne contient que du code : les opérations vivent dans la base D1, les clés dans les secrets du Worker.
 
@@ -9,8 +9,8 @@ Application web installable, servie par un Worker Cloudflare sur mtm.abdennour.t
 | Dossier | Contenu |
 | --- | --- |
 | `apps/web` | Application (React, Vite, hors connexion) |
-| `apps/worker` | API, synchronisation, connexions bancaires, assistant et contrôle d'accès |
-| `packages/core` | Journal, positions, prix de revient, indicateurs, plan par étapes, lecture des CSV |
+| `apps/worker` | API, synchronisation, passage planifié, conseils de Claude, cours de Bourse, banques et contrôle d'accès |
+| `packages/core` | Journal, positions, prix de revient, indicateurs, plan par étapes, niveaux et simulation, lecture des CSV |
 | `migrations` | Schéma de la base D1 |
 
 ## Développer
@@ -38,12 +38,31 @@ Facultatives. Le Worker lit les soldes par [Enable Banking](https://enablebankin
 1. Créer une application Production chez Enable Banking, avec l'adresse de retour `https://mtm.abdennour.tech/api/bank/callback`, et y relier ses comptes.
 2. Ajouter deux secrets au Worker, depuis Cloudflare : `ENABLE_BANKING_APP_ID` et `ENABLE_BANKING_KEY` (contenu du fichier .pem). Ils ne passent jamais par ce dépôt.
 
-## Assistant
+## Conseils et assistant
 
-Facultatif. L'écran Assistant interroge Claude Opus 5.6 par l'API d'Anthropic, depuis le Worker. Ajouter le secret `ANTHROPIC_API_KEY` au Worker depuis Cloudflare suffit à l'activer.
+Facultatifs. Ajouter le secret `ANTHROPIC_API_KEY` au Worker depuis Cloudflare suffit à les activer. Tout passe par Claude Opus 5.6.
 
-Le seul texte envoyé sur les finances est produit par `describeSituation` (`packages/core/src/situation.ts`) : totaux arrondis par type de compte, revenus et dépenses, résultats du plan. Il est affiché tel quel dans l'écran. Ni nom de banque ou de compte, ni revenu fiscal, ni journal. Les questions et les réponses ne sont ni enregistrées ni journalisées par MTM. Tout ce qui est propre à Anthropic se trouve dans `apps/worker/src/assistant.ts`.
+Toutes les demi-heures, le Worker (`apps/worker/src/schedule.ts`) dépose des demandes par lots et relève les réponses prêtes :
+
+| Travail | Quand | Recherche sur Internet |
+| --- | --- | --- |
+| `reperes` | Chaque semaine | Sites publics |
+| `conseils` | Après `reperes`, ou quand la situation, l'étape ou le niveau change | Non |
+| `lecons` | Au début du parcours court terme, puis chaque trimestre | Sites publics |
+| `comparatifs` | Chaque mois | Sites des plateformes et des émetteurs |
+
+Les consignes et le contrôle des réponses sont dans `apps/worker/src/writers.ts`. Une réponse hors format est rejetée, un fait sans page réellement lue sur un domaine autorisé est écarté, et les montants de la personne sont toujours insérés par le code. Les travaux qui cherchent sur Internet ne reçoivent rien de personnel. Sans conseil valide, les écrans affichent leurs textes calculés. L'accueil montre l'état de chaque travail et les jetons consommés.
+
+Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis par type de compte, revenus et dépenses, résultats du plan) et `describeActive` (niveau et journal fictif). Le texte exact est affiché dans l'application. Ni nom de banque ou de compte, ni revenu fiscal, ni journal réel. Rien de tout cela n'est écrit dans les journaux de Cloudflare.
+
+## Simulation
+
+Les ordres fictifs sont des réglages synchronisés (`order:<id>`, écrits par l'appareil) et leurs exécutions aussi (`fill:<id>`, écrites par le Worker). Ils ne passent jamais par le journal réel. Les règles et les seuils de chaque niveau sont dans `ACTIVE` (`packages/core/src/active.ts`).
+
+Les cours de clôture viennent d'[EODHD](https://eodhd.com/financial-apis/api-for-historical-data-and-volumes), avec le secret `EODHD_API_KEY`. L'offre gratuite donne 20 lectures par jour, d'où 15 titres suivis au plus. Ses conditions couvrent un usage personnel : ne pas montrer ces cours à d'autres.
 
 ## Chiffres à relire
 
-Les taux et plafonds publics sont dans `RULES` (`packages/core/src/plan.ts`), les frais des plateformes dans `apps/web/src/Platforms.tsx`. Chacun porte sa date de relevé. Le taux du Livret A peut changer en février et en août.
+Les taux du Livret A, du LEP et de la BCE sont relevés chaque jour à la source (`apps/worker/src/rates.ts`). `RULES` (`packages/core/src/rules.ts`) ne sert que si ce relevé manque. Restent à relire à la main, une fois par an : la composition du CAC 40 (`packages/core/src/market.ts`) et les tarifs de secours (`apps/web/src/Platforms.tsx`).
+
+Pour essayer le passage planifié en local : `npx wrangler dev --test-scheduled` dans `apps/worker`, puis `curl "http://localhost:8787/cdn-cgi/handler/scheduled"`.

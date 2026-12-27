@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long terme, maquette MTM</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource-variable/archivo/wdth.css">
+<link rel="stylesheet" href="../../apps/web/src/style.css">
+<link rel="stylesheet" href="maquette.css">
+<style>:root{color-scheme:light}</style>
+</head>
+<body>
+<div class="shell">
+<nav aria-label="Écrans">
+<svg class="brand" viewBox="4 28 112 62" role="img" aria-label="MTM" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 85V55a7 7 0 0 1 14 0v30M23 55a7 7 0 0 1 14 0v30M83 85V55a7 7 0 0 1 14 0v30M97 55a7 7 0 0 1 14 0v30M59 33v42a10 10 0 0 0 10 10M48 46h22"/></svg>
+<a href="accueil.html" ><svg viewBox="0 0 24 24"><path d="M4.5 11.6a2 2 0 0 1 .7-1.5l5.5-4.8a2 2 0 0 1 2.6 0l5.5 4.8a2 2 0 0 1 .7 1.5V17a2.5 2.5 0 0 1-2.5 2.5h-2v-3a2.5 2.5 0 0 0-5 0v3H7A2.5 2.5 0 0 1 4.5 17z"/></svg><span>Accueil</span></a>
+<a href="long-terme.html" aria-current="page"><svg viewBox="0 0 24 24"><path d="M6 20V5.2c3.7-1.8 7 1.8 11.2.3.5-.2.8 0 .8.5v6.2c0 .5-.2.8-.7 1C13 14.6 9.7 11.2 6 13"/></svg><span>Long terme</span></a>
+<a href="court-terme.html" ><svg viewBox="0 0 24 24"><path d="M4 16.5l4.2-5.2a1 1 0 0 1 1.5-.1l2.4 2.3a1 1 0 0 0 1.5-.2L17 8M14 7.5h3.5V11"/></svg><span>Court terme</span></a>
+<a href="#"><svg viewBox="0 0 24 24"><path d="M16.5 5H7a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3H7.5M15.5 13.75h.5"/></svg><span>Comptes</span></a>
+</nav>
+<main>
+<h1>Long terme</h1>
+<div class="layout plan">
+  <aside>
+    <section class="situation">
+      <h2>Ta situation</h2>
+      <p class="lead">Il te reste environ 600 € par mois.</p>
+      <dl><dt>Revenus par mois</dt><dd>2 400 €</dd><dt>Dépenses par mois</dt><dd>1 800 €</dd><dt>Besoin de l’argent placé</dt><dd>Dans plus de 8 ans</dd></dl>
+      <div class="actions"><button type="button" class="quiet">Modifier ma situation</button></div>
+    </section>
+  </aside>
+  <div class="path">
+    <ol class="steps">
+      <li class="done walked"><details><summary><div><h2>Ouvre un LEP</h2><span class="state">Fait</span></div></summary></details></li>
+      <li class="now"><details open><summary><div><h2>Mets 5 400 € de côté</h2><span class="state">À faire maintenant</span></div></summary>
+        <div>
+          <p>C’est 3 mois de dépenses, pour encaisser une panne ou une perte de revenus sans vendre tes placements au mauvais moment.</p>
+          <progress value="3550" max="5400" aria-label="Réserve constituée"></progress>
+          <p class="hint">3 550 € sur tes livrets. Il manque 1 850 €, soit environ 4 mois en y mettant tout ce qui te reste.</p>
+          <section class="guide-ai">
+            <h3>Comment faire, concrètement</h3>
+            <ol>
+              <li>Programme un virement de 600 € le lendemain de ta paie, vers ton LEP.</li>
+              <li>Ton LEP rapporte plus que ton Livret A : remplis-le en premier, jusqu’à son plafond.</li>
+              <li>Laisse un mois de dépenses sur ton compte courant, pas plus.</li>
+            </ol>
+            <small>Rédigé par Claude le 28 décembre. Taux lus sur <a href="#">service-public.gouv.fr</a>.</small>
+          </section>
+          <button type="button" class="quiet">Poser une question sur cette étape</button>
+        </div></details></li>
+      <li><details><summary><div><h2>Ouvre un PEA</h2><span class="state">Ensuite</span></div></summary></details></li>
+      <li><details><summary><div><h2>Investis 420 € par mois</h2><span class="state">Ensuite</span></div></summary></details></li>
+    </ol>
+    <p class="hint">MTM applique des règles générales à tes chiffres, ce n’est pas le conseil d’un professionnel agréé. Taux vérifiés le 28 décembre.</p>
+  </div>
+</div>
+</main>
+</div>
+</body>
+</html>

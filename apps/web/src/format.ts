@@ -10,16 +10,20 @@ const month = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric",
 
 // L'arrondi n'a lieu qu'ici, à l'affichage.
 export const money = (v: Decimal) => euros.format(v.toDecimalPlaces(2).toNumber());
+/** Un cours de Bourse, avec ses centimes. */
+export const price = (v: number) => euros.format(v);
 export const gain = (v: Decimal) => signed.format(v.toDecimalPlaces(2).toNumber());
 /** Ordres de grandeur du plan, sans centimes. */
 export const round = (v: number) => whole.format(v);
+const signedWhole = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0, signDisplay: "exceptZero" });
+export const roundGain = (v: number) => signedWhole.format(v);
 /** Graduations d'un axe : « 12 k€ » au-delà de dix mille. */
 export const compact = (v: number) => (Math.abs(v) < 10_000 ? whole.format(v) : `${(v / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} k€`);
 export const percent = (v: number) => `${v.toLocaleString("fr-FR")} %`;
 export const quantity = (v: Decimal) => units.format(v.toNumber());
 export const amountIn = (v: Decimal, currency: string) =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(v.toDecimalPlaces(2).toNumber());
-export const day = (date: string) => longDay.format(new Date(date));
+export const day = (date: string) => longDay.format(new Date(date)).replace(/^1 /, "1er ");
 const short = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" });
 export const shortDay = (date: string) => short.format(new Date(date));
 export const monthOf = (date: string) => month.format(new Date(date));
