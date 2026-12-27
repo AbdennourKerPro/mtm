@@ -1,9 +1,10 @@
-import { type AssistantStatus, type BankStatus, InvalidEvent, type Session } from "@mtm/core";
+import { type AssistantStatus, type BankStatus, InvalidEvent, securityOf, type Session } from "@mtm/core";
 import { Hono } from "hono";
 import type { JWTVerifyGetKey } from "jose";
 import { authenticate, type Identity } from "./access.ts";
 import { answer, InvalidQuestion, parseConversation } from "./assistant.ts";
 import { bankClient, BankError, type BankSecrets, complete, connect, disconnect, listBanks, listConnections, refresh } from "./bank.ts";
+import { lookUp, PriceError } from "./prices.ts";
 import { readBundle, readRules, refreshAdvice, RefreshRefused, tick } from "./schedule.ts";
 import { readState, situationOf } from "./state.ts";
 import { parseSyncRequest, sync } from "./sync.ts";
@@ -16,6 +17,8 @@ export interface Env extends BankSecrets {
   DEV_EMAIL?: string;
   /** Clé Claude de l'assistant. Sans elle, l'écran explique comment l'ajouter. */
   ANTHROPIC_API_KEY?: string;
+  /** Cours de Bourse de la simulation. */
+  EODHD_API_KEY?: string;
 }
 
 export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
@@ -159,6 +162,18 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
       throw error;
     }
     return c.json(await readBundle(c.env));
+  });
+
+  app.get("/api/prices/:asset", async (c) => {
+    const asset = c.req.param("asset");
+    if (!securityOf(asset)) return c.json({ error: "Titre inconnu" }, 404);
+    if (!c.env.EODHD_API_KEY) return c.json({ error: "La clé des cours de Bourse n’est pas en place." }, 409);
+    try {
+      return c.json(await lookUp(c.env.DB, c.env.EODHD_API_KEY, request ?? ((...args) => fetch(...args)), asset, new Date()));
+    } catch (error) {
+      if (error instanceof PriceError) return c.json({ error: `${error.message}.` }, 502);
+      throw error;
+    }
   });
 
   // Le service worker laisse passer cette adresse jusqu'au réseau : Access affiche

@@ -6,6 +6,7 @@ export * from "./rules.ts";
 export * from "./plan.ts";
 export * from "./advice.ts";
 export * from "./active.ts";
+export * from "./market.ts";
 export * from "./bank.ts";
 export * from "./indicators.ts";
 export * from "./situation.ts";

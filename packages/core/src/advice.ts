@@ -1,3 +1,4 @@
+import type { Closes } from "./active.ts";
 import type { Plan, StepId } from "./plan.ts";
 import { daysBetween, type Fact } from "./rules.ts";
 
@@ -78,6 +79,7 @@ export interface AdviceBundle {
   /** Le texte exact envoyé à Claude pour ces conseils. */
   sent: string | null;
   jobs: JobReport[];
+  market: { configured: boolean; closes: Closes; error: string | null };
 }
 
 /** Le titre avec son montant calculé, ou null si ce montant n'a plus de sens. */
