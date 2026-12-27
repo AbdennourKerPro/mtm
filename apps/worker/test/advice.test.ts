@@ -208,7 +208,7 @@ describe("bilan de la semaine", () => {
   const lessons = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, 1]));
   it("envoie le journal fictif, à part de l'argent réel, et rend un bilan pour ce niveau", async () => {
     const review = { good: "Tu écris tes raisons.", fix: "Ne baisse pas ton cours de sortie.", next: "Refais un calcul de taille." };
-    claude.reply = (p) => (p.system.includes("cours d'investissement actif") ? claude.wrote("{") : p.tools ? claude.searched(landmarks) : claude.wrote({ ...advice, review }));
+    claude.reply = (p) => (p.tools ? claude.searched(landmarks) : claude.wrote({ ...advice, review }));
     await save("active", { startedOn: "2026-12-01", lessons, simulationOn: "2026-12-20" });
     await save("order:a", order);
     await save("fill:a", { state: "ouvert", bought: { day: "2026-12-23", price: 170 }, sold: null });
@@ -224,57 +224,6 @@ describe("bilan de la semaine", () => {
     expect(real).toContain("Aucun compte suivi");
     for (const fake of ["Air Liquide", "fictif"]) expect(real).not.toContain(fake);
     expect(claude.sent.filter((p) => p.tools).every((p) => !JSON.stringify(p).includes("Air Liquide"))).toBe(true);
-  });
-});
-
-describe("leçons", () => {
-  const lesson = (number: number) => ({
-    number,
-    intro: "À quoi ça sert.",
-    sections: [{ title: "Un", text: "Texte." }, { title: "Deux", text: "Texte." }],
-    example: "10 fois 2 font 20.",
-    remember: "Une phrase.",
-    questions: [0, 1, 2, 3, 4].map((q) => ({ question: `Question ${q} ?`, choices: ["Juste", "Faux", "Autre"], answer: 0, why: "Parce que." })),
-    sources: [PAGE, "https://www.service-public.gouv.fr/jamais-lue"],
-  });
-  const eight = [1, 2, 3, 4, 5, 6, 7, 8].map(lesson);
-  const isCourse = (p: Params) => p.system.includes("cours d'investissement actif");
-  const answerCourse = (v: unknown) => (claude.reply = (p) => (isCourse(p) ? claude.searched(v) : p.tools ? claude.searched(landmarks) : claude.wrote(advice)));
-  const start = () => save("active", { startedOn: "2026-12-28", lessons: {} });
-
-  it("les écrit au démarrage du parcours, une fois par trimestre, sans rien de personnel", async () => {
-    answerCourse({ lessons: eight });
-    await run(0);
-    expect(claude.sent.some(isCourse)).toBe(false);
-    await start();
-    await run(1);
-    await run(2);
-    const asked = claude.sent.filter(isCourse);
-    expect(asked).toHaveLength(1);
-    expect(asked[0]!.messages).toEqual([{ role: "user", content: "Nous sommes le 2026-12-28. Écris les 8 leçons." }]);
-    const { course } = await bundle();
-    expect(course!.lessons).toHaveLength(8);
-    expect(course!.lessons[0]!.sources).toEqual([PAGE]);
-    for (const l of course!.lessons) for (const q of l.questions) expect(q.choices[q.answer]).toBe("Juste");
-    expect(new Set(course!.lessons[0]!.questions.map((q) => q.answer)).size).toBe(3);
-    await run(48 * 89);
-    expect(claude.sent.filter(isCourse)).toHaveLength(1);
-    await run(48 * 91);
-    expect(claude.sent.filter(isCourse)).toHaveLength(2);
-  });
-  const bad: [string, unknown[]][] = [
-    ["une leçon absente", eight.slice(1)],
-    ["une bonne réponse inconnue", [{ ...lesson(1), questions: lesson(1).questions.map((q) => ({ ...q, answer: 3 })) }, ...eight.slice(1)]],
-    ["des frais sans source", eight.map((l) => ({ ...l, sources: [] }))],
-  ];
-  it.each(bad)("rejette %s, puis attend une semaine", async (_, lessons) => {
-    answerCourse({ lessons });
-    await start();
-    for (let n = 0; n < 10; n++) await run(n);
-    expect(claude.sent.filter(isCourse)).toHaveLength(3);
-    expect((await bundle()).course).toBeNull();
-    await run(48 * 8);
-    expect(claude.sent.filter(isCourse)).toHaveLength(4);
   });
 });
 

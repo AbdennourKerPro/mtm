@@ -9,6 +9,7 @@ export const FACTS = {
   peaPlafond: { name: "Plafond de versement du PEA", unit: "€", min: 100_000, max: 300_000 },
   pfu: { name: "Prélèvement forfaitaire unique sur les gains de placement", unit: "%", min: 10, max: 60 },
   prelevementsSociaux: { name: "Prélèvements sociaux sur les gains d'un PEA", unit: "%", min: 5, max: 40 },
+  taxeAchat: { name: "Taxe sur les transactions financières, à l'achat d'actions françaises", unit: "%", min: 0.1, max: 2 },
   bceDepot: { name: "Taux de dépôt de la Banque centrale européenne", unit: "%", min: -1, max: 10 },
   inflation: { name: "Inflation en France sur un an", unit: "%", min: -5, max: 20 },
 } as const;
