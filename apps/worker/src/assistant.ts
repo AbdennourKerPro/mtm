@@ -1,18 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import {
-  type Account,
   type AssistantChunk,
   type ChatMessage,
   describeRules,
-  describeSituation,
-  type LedgerEvent,
-  type Profile,
   type Rules,
   QUESTION_LIMIT,
   QUESTIONS_PER_CHAT,
 } from "@mtm/core";
-import { parisDay } from "./contents.ts";
-import { sync } from "./sync.ts";
 
 /** Claude Opus 5.6 : Anthropic supprime les échanges sous 30 jours et ne s'en sert pas pour entraîner ses modèles. */
 const MODEL = "claude-opus-5-6";
@@ -52,20 +46,6 @@ export function parseConversation(input: unknown): ChatMessage[] {
     if (m.text.length > (role === "user" ? QUESTION_LIMIT : ANSWER_LIMIT)) throw new InvalidQuestion("Message trop long");
     return { role, text: m.text };
   });
-}
-
-export async function readSituation(db: D1Database, now: Date, rules: Rules): Promise<string> {
-  const events: LedgerEvent[] = [];
-  for (let cursor = 0; ; ) {
-    const page = await sync(db, { cursor, events: [], documents: [] }, now);
-    events.push(...page.events);
-    cursor = page.cursor;
-    if (page.more) continue;
-    const accounts = page.documents.filter((d) => d.key.startsWith("account:")).map((d) => d.body as Account);
-    const profile = page.documents.find((d) => d.key === "profile")?.body as Profile | undefined;
-    const today = parisDay(now);
-    return describeSituation(accounts.filter((a) => !a.hidden), events, profile ?? null, today, rules);
-  }
 }
 
 /** Ni la question ni la réponse ne vont dans les journaux de Cloudflare : seulement la nature de l'erreur. */

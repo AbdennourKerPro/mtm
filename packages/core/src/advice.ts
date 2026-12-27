@@ -1,6 +1,106 @@
-import type { Fact } from "./rules.ts";
+import type { Plan, StepId } from "./plan.ts";
+import { daysBetween, type Fact } from "./rules.ts";
 
-/** Ce que le serveur prépare à l'avance : relevés publics, conseils, cours. Hors du journal et des réglages synchronisés. */
-export interface AdviceBundle {
+/** Les montants viennent toujours du plan : Claude les désigne par leur nom, l'écran affiche la valeur calculée. */
+export const AMOUNTS = {
+  capacity: "ce qui reste chaque mois",
+  cushionPayment: "versement possible ce mois-ci vers la réserve",
+  cushionMissing: "ce qui manque à la réserve",
+  monthlyEquity: "part mensuelle à investir en actions une fois la réserve complète",
+  monthlySafe: "part mensuelle à garder sur livrets une fois la réserve complète",
+  shortTermCap: "plafond de la poche court terme en argent réel",
+} as const;
+export type AmountRef = keyof typeof AMOUNTS;
+export const amountOf = (plan: Plan, ref: AmountRef): number => (ref === "cushionPayment" ? Math.min(plan.capacity, plan.cushionMissing) : plan[ref]);
+/** Remplacé à l'écran par le montant calculé. */
+export const AMOUNT_SLOT = "{montant}";
+
+export interface Action {
+  title: string;
+  why: string;
+  amount: AmountRef | null;
+}
+
+/** Une nouveauté publique ou une date à venir, avec sa source vérifiée. */
+export interface News {
+  id: string;
+  title: string;
+  summary: string;
+  /** Jour concerné, AAAA-MM-JJ, s'il y en a un. */
+  day: string | null;
+  source: string;
+  readOn: string;
+}
+export interface Landmarks {
   facts: Fact[];
+  news: News[];
+}
+
+export interface Guide {
+  step: StepId;
+  how: string[];
+  watch: string | null;
+}
+export interface Review {
+  good: string;
+  fix: string;
+  next: string;
+}
+export interface Advice {
+  long: Action | null;
+  court: Action | null;
+  /** La nouveauté est recopiée : la liste de la semaine suivante peut arriver avant les conseils. */
+  changes: { news: News; forYou: string }[];
+  guides: Guide[];
+  review: Review | null;
+  /** Pour quoi ces conseils ont été écrits : ils s'effacent dès que l'étape ou le niveau change. */
+  forStep: StepId | null;
+  forLevel: number;
+}
+
+export const ADVICE_KINDS = ["reperes", "conseils"] as const;
+export type AdviceKind = (typeof ADVICE_KINDS)[number];
+export interface JobReport {
+  kind: AdviceKind;
+  state: "attente" | "envoi" | "envoyé" | "fait" | "échec";
+  updatedAt: string;
+  error: string | null;
+  usage: { input: number; output: number; searches: number } | null;
+}
+
+/** Ce que le serveur prépare à l'avance. Hors du journal et des réglages synchronisés. */
+export interface AdviceBundle {
+  /** La clé de Claude est en place. */
+  configured: boolean;
+  facts: Fact[];
+  news: News[];
+  advice: (Advice & { writtenAt: string }) | null;
+  /** Le texte exact envoyé à Claude pour ces conseils. */
+  sent: string | null;
+  jobs: JobReport[];
+}
+
+/** Le titre avec son montant calculé, ou null si ce montant n'a plus de sens. */
+export function actionTitle(action: Action, plan: Plan, format: (v: number) => string): string | null {
+  if (action.amount === null) return action.title;
+  const value = amountOf(plan, action.amount);
+  return value > 0 ? action.title.replaceAll(AMOUNT_SLOT, format(value)) : null;
+}
+
+/** Les taux qui ont bougé depuis moins d'un mois. */
+export const recentChanges = (facts: Fact[], today: string) =>
+  facts.filter((f): f is Fact & Required<Pick<Fact, "previous" | "changedOn">> => f.previous !== undefined && f.changedOn !== undefined && daysBetween(f.changedOn, today) <= 30);
+
+/** Semaine ISO d'un jour, par exemple « 2026-S52 ». */
+export function weekOf(day: string): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  // Le jeudi décide de l'année et du numéro de la semaine.
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  const year = d.getUTCFullYear();
+  return `${year}-S${String(Math.ceil(((d.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7)).padStart(2, "0")}`;
+}
+
+/** Actions de la semaine cochées, sous la clé « week:<semaine> ». */
+export interface WeekLog {
+  done: ("long" | "court")[];
 }

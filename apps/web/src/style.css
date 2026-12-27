@@ -1087,6 +1087,12 @@ code {
   margin: 0;
   padding-left: 1.25rem;
 }
+dialog dd small {
+  display: block;
+  color: var(--discret);
+  font-weight: 400;
+}
+
 /* Assistant */
 .chat {
   display: grid;

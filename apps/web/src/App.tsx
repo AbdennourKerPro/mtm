@@ -8,7 +8,7 @@ import { History } from "./History.tsx";
 import { Home } from "./Home.tsx";
 import { Logo } from "./Logo.tsx";
 import { Plan } from "./Plan.tsx";
-import { follow, usePath } from "./router.ts";
+import { follow, go, usePath } from "./router.ts";
 import { type Snapshot, synchronize, useStore } from "./store.ts";
 
 const tabs = [
@@ -28,6 +28,10 @@ export function App() {
   const store = useStore();
   const banks = useBanks(store.sync);
   const chat = useAssistant();
+  const askAbout = (question: string) => {
+    chat.setDraft(question);
+    go("/assistant");
+  };
   const within = inner.find((s) => s.path === path);
   const screen = within ?? tabs.find((t) => t.path === path) ?? tabs[0];
   const tab = within?.tab ?? screen.path;
@@ -62,7 +66,7 @@ export function App() {
         ) : screen.path === "/comptes" ? (
           <Accounts store={store} banks={banks} />
         ) : screen.path === "/long-terme" ? (
-          <Plan store={store} />
+          <Plan store={store} askAbout={askAbout} />
         ) : screen.path === "/court-terme" ? (
           <Active store={store} />
         ) : screen.path === "/assistant" ? (

@@ -1,6 +1,7 @@
 import { rulesAreStale, type StepId } from "@mtm/core";
 import { type ReactNode, useState } from "react";
 import { AccountForm } from "./AccountForm.tsx";
+import { GuideBlock } from "./Advice.tsx";
 import { day, percent, round } from "./format.ts";
 import { Lexicon, Term } from "./Lexicon.tsx";
 import { Platforms } from "./Platforms.tsx";
@@ -94,7 +95,7 @@ function StepText({ view, id }: { view: PlanView; id: StepId }): ReactNode {
 const STATE = { fait: "Fait", maintenant: "À faire maintenant", ensuite: "Ensuite" } as const;
 const HORIZON = { court: "Dans moins de 5 ans", moyen: "Dans 5 à 8 ans", long: "Dans plus de 8 ans" } as const;
 
-export function Plan({ store }: { store: Snapshot }) {
+export function Plan({ store, askAbout }: { store: Snapshot; askAbout: (question: string) => void }) {
   const [open, setOpen] = useState<"profile" | "lep" | "pea" | null>(null);
   const view = usePlan(store);
   const now = view?.plan.steps.findIndex((s) => s.state === "maintenant") ?? -1;
@@ -154,6 +155,7 @@ export function Plan({ store }: { store: Snapshot }) {
                     </summary>
                     <div>
                       <StepText view={view} id={s.id} />
+                      {s.state !== "fait" && <GuideBlock advice={store.advice?.advice ?? null} step={s.id} title={stepTitle(view, s.id)} askAbout={askAbout} />}
                       {(s.id === "lep" || s.id === "pea") && s.state !== "fait" && (
                         <button type="button" className="quiet" onClick={() => setOpen(s.id as "lep" | "pea")}>
                           {s.id === "lep" ? "J’ai un LEP" : "J’ai un PEA"}

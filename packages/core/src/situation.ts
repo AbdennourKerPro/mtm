@@ -17,7 +17,7 @@ export const reservesOf = (accounts: Account[], portfolio: Portfolio): Reserves 
 });
 
 const HORIZON = { court: "moins de 5 ans", moyen: "5 à 8 ans", long: "plus de 8 ans" } as const;
-const STEPS: Record<StepId, string> = {
+export const STEPS: Record<StepId, string> = {
   dettes: "rembourser les crédits chers",
   lep: "ouvrir un LEP, ou vérifier si on y a droit",
   reserve: "compléter la réserve de sécurité",
@@ -27,7 +27,7 @@ const STEPS: Record<StepId, string> = {
 const STATES = { fait: "fait", maintenant: "à faire maintenant", ensuite: "ensuite" } as const;
 
 /** À la dizaine d'euros : assez pour expliquer, sans livrer les montants exacts. */
-const about = (v: Decimal.Value) => `${(new Decimal(v).div(10).round().times(10).toNumber() || 0).toLocaleString("fr-FR")} €`;
+export const about = (v: Decimal.Value) => `${(new Decimal(v).div(10).round().times(10).toNumber() || 0).toLocaleString("fr-FR")} €`;
 const daysBefore = (date: string, days: number) => new Date(Date.parse(date) - days * 86_400_000).toISOString().slice(0, 10);
 
 /**

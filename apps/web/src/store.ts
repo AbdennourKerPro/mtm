@@ -12,6 +12,8 @@ import {
   type StoredEvent,
   type SyncRequest,
   type SyncResponse,
+  type WeekLog,
+  weekOf,
 } from "@mtm/core";
 import { type DBSchema, openDB } from "idb";
 import { useSyncExternalStore } from "react";
@@ -39,13 +41,15 @@ export interface Snapshot {
   advice: AdviceBundle | null;
   /** Taux et plafonds en vigueur, d'après les derniers relevés. */
   rules: Rules;
+  /** Actions cochées cette semaine. */
+  week: WeekLog;
   pending: number;
   sync: SyncStatus;
   /** Dernière synchronisation réussie, en millisecondes. */
   syncedAt: number | null;
 }
 
-let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, rules: RULES, pending: 0, sync: "en cours", syncedAt: null };
+let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, rules: RULES, week: { done: [] }, pending: 0, sync: "en cours", syncedAt: null };
 const listeners = new Set<() => void>();
 const publish = (change: Partial<Snapshot>) => {
   snapshot = { ...snapshot, ...change };
@@ -72,6 +76,8 @@ const database = openDB<Schema>("mtm", 1, {
 const channel = new BroadcastChannel("mtm");
 channel.onmessage = () => void reload();
 
+const weekKey = () => `week:${weekOf(new Date().toLocaleDateString("sv-SE"))}`;
+
 async function reload() {
   const db = await database;
   const [events, documents, syncedAt, saved] = await Promise.all([
@@ -93,6 +99,7 @@ async function reload() {
     profile: (documents.find((d) => d.key === "profile")?.body as Profile | undefined) ?? null,
     advice,
     rules: currentRules(advice?.facts ?? []),
+    week: (documents.find((d) => d.key === weekKey())?.body as WeekLog | undefined) ?? { done: [] },
     pending: events.filter((e) => e.seq === undefined).length + documents.filter((d) => d.pending).length,
     syncedAt: typeof syncedAt === "number" ? syncedAt : null,
   });
@@ -133,6 +140,11 @@ async function saveDocument(key: string, body: unknown) {
 }
 export const saveAccount = (account: Account) => saveDocument(`account:${account.id}`, account);
 export const saveProfile = (profile: Profile) => saveDocument("profile", profile);
+
+export function toggleDone(lane: WeekLog["done"][number]) {
+  const { done } = snapshot.week;
+  return saveDocument(weekKey(), { done: done.includes(lane) ? done.filter((d) => d !== lane) : [...done, lane] } satisfies WeekLog);
+}
 
 /** Le solde constaté remplace le précédent. */
 export async function addBalance(accountId: string, amount: string) {
@@ -205,6 +217,18 @@ export async function loadAdvice(force = false) {
   await (await database).put("meta", await res.text(), "advice");
   adviceAt = Date.now();
   await changed();
+}
+
+/** Demande de nouveaux conseils. Renvoie la raison d'un refus, ou null. */
+export async function refreshAdvice(): Promise<string | null> {
+  const res = await fetch("/api/advice/refresh", { method: "POST", redirect: "manual" }).catch(() => null);
+  if (!res) return "Tu es hors connexion. Réessaie quand le réseau sera revenu.";
+  if (res.ok) {
+    await loadAdvice(true);
+    return null;
+  }
+  const { error } = ((await res.json().catch(() => null)) ?? {}) as { error?: string };
+  return error ?? "La demande n’est pas partie. Recharge la page, puis réessaie.";
 }
 
 let running: Promise<void> | null = null;

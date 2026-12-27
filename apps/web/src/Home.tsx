@@ -1,12 +1,13 @@
-import { type Account, computePortfolio, idleCash, isSavings, type Pocket, rulesAreStale, type StepId, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
+import { type Account, type Action, actionTitle, computePortfolio, idleCash, isSavings, type Pocket, rulesAreStale, type StepId, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
+import { AdviceByline, Changes } from "./Advice.tsx";
 import { accountName, day, gain, money, percent, POCKETS, round } from "./format.ts";
 import { useInstall } from "./install.ts";
 import { months, stepTitle } from "./Plan.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import { follow } from "./router.ts";
-import type { Snapshot } from "./store.ts";
+import { type Snapshot, toggleDone } from "./store.ts";
 import { planTrail, Trail, type TrailPoint } from "./Trail.tsx";
 import { type PlanView, usePlan } from "./usePlan.ts";
 import { WealthChart } from "./WealthChart.tsx";
@@ -29,7 +30,10 @@ export function Home({ store }: { store: Snapshot }) {
       {store.accounts.length === 0 ? <FirstAccounts described={view !== null} store={store} /> : <NextStep view={view} store={store} />}
       {history.length > 0 && (
         <div className="layout">
-          <Money store={store} history={history} />
+          <div className="side">
+            <Changes bundle={store.advice} />
+            <Money store={store} history={history} />
+          </div>
           <div className="side">
             {pockets.length > 1 && (
               <ul className="lines">
@@ -53,6 +57,7 @@ export function Home({ store }: { store: Snapshot }) {
           </div>
         </div>
       )}
+      {view && <AdviceByline bundle={store.advice} />}
       <Install />
     </>
   );
@@ -123,7 +128,7 @@ function NextStep({ view, store }: { view: PlanView | null; store: Snapshot }) {
     <section className="beacon week">
       <h2>Cette semaine</h2>
       <div className="lanes">
-        <LongLane view={view} />
+        <LongLane view={view} store={store} />
         <ActiveLane />
       </div>
     </section>
@@ -142,7 +147,7 @@ function Lane({ name, points, title, actions, children }: { name: string; points
   );
 }
 
-function LongLane({ view }: { view: PlanView }) {
+function LongLane({ view, store }: { view: PlanView; store: Snapshot }) {
   const { plan, reserves } = view;
   const link = (text: string) => (
     <a className="button" href="/long-terme" onClick={follow}>
@@ -150,6 +155,24 @@ function LongLane({ view }: { view: PlanView }) {
     </a>
   );
   const index = plan.steps.findIndex((s) => s.state === "maintenant");
+  const written = store.advice?.advice;
+  const advised = written && written.forStep === (plan.steps[index]?.id ?? null) && !plan.overspending ? titled(written.long, view) : null;
+  if (advised)
+    return (
+      <Lane
+        name={index < 0 ? "Long terme" : `Long terme, étape ${index + 1} sur ${plan.steps.length}`}
+        points={planTrail(plan)}
+        title={advised.title}
+        actions={
+          <>
+            {link(index < 0 ? "Voir mon plan" : "Voir l’étape")}
+            <Done lane="long" store={store} />
+          </>
+        }
+      >
+        <p>{advised.why}</p>
+      </Lane>
+    );
   if (index < 0) {
     const investing = plan.steps.some((s) => s.id === "investir");
     return (
@@ -168,6 +191,20 @@ function LongLane({ view }: { view: PlanView }) {
       <p>{plan.overspending ? "Tes dépenses dépassent tes revenus : équilibre d’abord ton mois, puis avance vers cette étape." : why(view, id)}</p>
       {id === "reserve" && <progress value={Math.min(Math.max(0, reserves.savings), plan.cushionTarget)} max={plan.cushionTarget || 1} aria-label="Réserve constituée" />}
     </Lane>
+  );
+}
+
+const titled = (action: Action | null, view: PlanView) => {
+  const title = action && actionTitle(action, view.plan, round);
+  return title ? { title, why: action.why } : null;
+};
+
+function Done({ lane, store }: { lane: "long" | "court"; store: Snapshot }) {
+  const done = store.week.done.includes(lane);
+  return (
+    <button type="button" className="quiet" aria-pressed={done} onClick={() => void toggleDone(lane)}>
+      {done ? "Fait. Annuler" : "C’est fait"}
+    </button>
   );
 }
 
