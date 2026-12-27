@@ -113,7 +113,7 @@ export function Review({ bundle, askAbout }: { bundle: AdviceBundle | null; askA
   );
 }
 
-const NAMES: Record<JobReport["kind"], string> = { reperes: "Repères et nouveautés", conseils: "Conseils de la semaine" };
+const NAMES: Record<JobReport["kind"], string> = { reperes: "Repères et nouveautés", conseils: "Conseils de la semaine", lecons: "Leçons" };
 const STATES: Record<JobReport["state"], string> = {
   attente: "En attente d’envoi",
   envoi: "Envoi en cours",
@@ -128,7 +128,7 @@ export function AdviceByline({ bundle }: { bundle: AdviceBundle | null }) {
   const [open, setOpen] = useState<"sent" | "state" | null>(null);
   if (!bundle) return <p className="hint">MTM applique des règles générales à tes chiffres. Ce n’est pas le conseil d’un professionnel agréé.</p>;
   const { advice, jobs, configured } = bundle;
-  const failed = jobs.find((j) => j.state === "échec");
+  const failed = jobs.find((j) => j.kind !== "lecons" && j.state === "échec");
   let text: ReactNode;
   if (advice) {
     const written = localDay(advice.writtenAt);

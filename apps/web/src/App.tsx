@@ -1,3 +1,4 @@
+import { LESSONS } from "@mtm/core";
 import { useEffect } from "react";
 import { Accounts } from "./Accounts.tsx";
 import { Active } from "./Active.tsx";
@@ -6,6 +7,7 @@ import { useAssistant } from "./useAssistant.ts";
 import { useBanks } from "./useBanks.ts";
 import { History } from "./History.tsx";
 import { Home } from "./Home.tsx";
+import { LessonScreen } from "./Lesson.tsx";
 import { Logo } from "./Logo.tsx";
 import { Plan } from "./Plan.tsx";
 import { follow, go, usePath } from "./router.ts";
@@ -32,13 +34,14 @@ export function App() {
     chat.setDraft(question);
     go("/assistant");
   };
-  const within = inner.find((s) => s.path === path);
+  const number = Number(path.match(/^\/court-terme\/lecon\/([1-8])$/)?.[1] ?? 0);
+  const within = number > 0 ? { path, name: LESSONS[number - 1]!, tab: "/court-terme", back: "Retour au court terme" } : inner.find((s) => s.path === path);
   const screen = within ?? tabs.find((t) => t.path === path) ?? tabs[0];
   const tab = within?.tab ?? screen.path;
 
   useEffect(() => {
     document.title = screen.path === "/" ? "MTM" : `${screen.name}, MTM`;
-  }, [screen]);
+  }, [screen.path, screen.name]);
 
   return (
     <div className="shell">
@@ -61,7 +64,9 @@ export function App() {
           </a>
         )}
         <h1 className={screen.path === "/" ? "visually-hidden" : undefined}>{screen.name}</h1>
-        {!store.ready ? null : screen.path === "/historique" ? (
+        {!store.ready ? null : number > 0 ? (
+          <LessonScreen key={number} number={number} store={store} askAbout={askAbout} />
+        ) : screen.path === "/historique" ? (
           <History store={store} />
         ) : screen.path === "/comptes" ? (
           <Accounts store={store} banks={banks} />

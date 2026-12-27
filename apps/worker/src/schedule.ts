@@ -3,6 +3,7 @@ import {
   type Advice,
   type AdviceBundle,
   AMOUNTS,
+  type Course,
   type AmountRef,
   amountOf,
   currentRules,
@@ -11,6 +12,7 @@ import {
   type Fact,
   FACTS,
   type Landmarks,
+  LESSONS,
   mergeFacts,
   type News,
   STEPS,
@@ -53,10 +55,11 @@ export async function readFacts(db: D1Database): Promise<Fact[]> {
 export const readRules = async (db: D1Database) => currentRules(await readFacts(db));
 
 export async function readBundle(env: Env): Promise<AdviceBundle> {
-  const [facts, landmarks, advice, jobs, market] = await Promise.all([
+  const [facts, landmarks, advice, course, jobs, market] = await Promise.all([
     readFacts(env.DB),
     readContent<Landmarks>(env.DB, "reperes"),
     readContent<Advice>(env.DB, "conseils"),
+    readContent<Course>(env.DB, "lecons"),
     reports(env.DB),
     readMarket(env.DB),
   ]);
@@ -66,6 +69,7 @@ export async function readBundle(env: Env): Promise<AdviceBundle> {
     news: landmarks?.body.news ?? [],
     advice: advice && { ...advice.body, writtenAt: advice.writtenAt },
     sent: advice?.input ?? null,
+    course: course?.body ?? null,
     jobs,
     market: { configured: Boolean(env.EODHD_API_KEY), ...market },
   };
@@ -86,6 +90,7 @@ const save =
       const fresh = body as Landmarks;
       return [writeContent(db, "reperes", { facts: mergeFacts(before?.body.facts ?? [], fresh.facts), news: fresh.news } satisfies Landmarks, now)];
     }
+    if (job.kind !== "conseils") return [writeContent(db, job.kind, body, now)];
     const written = body as WrittenAdvice;
     const news = (await readContent<Landmarks>(db, "reperes"))?.body.news ?? [];
     const [stamp] = JSON.parse(job.cause.slice(job.cause.indexOf("|") + 1)) as [ReturnType<typeof stampOf>];
@@ -123,9 +128,16 @@ async function askAdvice(db: D1Database, s: State): Promise<string> {
 const queueAdvice = async (db: D1Database, s: State, now: Date) => queue(db, "conseils", causeOf(s), await askAdvice(db, s), now);
 const createdOn = (job: Job) => parisDay(new Date(job.created_at));
 
+/** Une réponse valable un trimestre. Après un échec, on attend une semaine avant de repayer. */
+const isDue = (job: Job | null, today: string, days: number) => !isActive(job) && (!job || daysBetween(createdOn(job), today) >= (job.state === "échec" ? 7 : days));
+const askLessons = (db: D1Database, now: Date) => queue(db, "lecons", parisDay(now), `Nous sommes le ${parisDay(now)}. Écris les ${LESSONS.length} leçons.`, now);
+const hasStarted = async (db: D1Database) => (await db.prepare("SELECT key FROM documents WHERE key = 'active'").first()) !== null;
+
 /** Décide ce qu'il faut demander à Claude. */
 async function plan(db: D1Database, now: Date) {
   const today = parisDay(now);
+  // Les leçons s'écrivent quand la personne commence le parcours, pas avant.
+  if (isDue(await latestJob(db, "lecons"), today, 90) && (await hasStarted(db))) await askLessons(db, now);
   let landmarks = await latestJob(db, "reperes");
   if (!isActive(landmarks) && (!landmarks || weekOf(createdOn(landmarks)) !== weekOf(today))) {
     await queue(db, "reperes", weekOf(today), askLandmarks(today), now);
@@ -151,7 +163,12 @@ export class RefreshRefused extends Error {}
 export async function refreshAdvice(env: Env, now: Date, request: typeof fetch = (...args) => fetch(...args)) {
   const db = env.DB;
   if (!env.ANTHROPIC_API_KEY) throw new RefreshRefused("La clé de Claude n’est pas en place.");
-  const [landmarks, advice] = await Promise.all([latestJob(db, "reperes"), latestJob(db, "conseils")]);
+  const [landmarks, advice, lessons] = await Promise.all([latestJob(db, "reperes"), latestJob(db, "conseils"), latestJob(db, "lecons")]);
+  // Des leçons en échec se redemandent seules, sans attendre la semaine ni la limite d'un conseil par jour.
+  if (lessons?.state === "échec") {
+    await askLessons(db, now);
+    return submit(db, claude(env.ANTHROPIC_API_KEY, request), now);
+  }
   if (isActive(landmarks) || isActive(advice)) throw new RefreshRefused("Des conseils sont déjà en préparation.");
   if (advice?.state === "fait" && createdOn(advice) === parisDay(now)) throw new RefreshRefused("Tes conseils ont déjà été rédigés aujourd’hui. Réessaie demain.");
   if (!landmarks || landmarks.state === "échec") await queue(db, "reperes", weekOf(parisDay(now)), askLandmarks(parisDay(now)), now);

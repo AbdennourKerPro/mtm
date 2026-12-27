@@ -47,7 +47,7 @@ function params(job: Job): Anthropic.Messages.MessageCreateParamsNonStreaming {
   const w = WRITERS[job.kind];
   return {
     model: MODEL,
-    max_tokens: MAX_TOKENS,
+    max_tokens: w.maxTokens ?? MAX_TOKENS,
     system: w.system,
     output_config: { effort: w.effort, format: { type: "json_schema", schema: w.schema } },
     messages: [
