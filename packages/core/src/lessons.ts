@@ -1,4 +1,4 @@
-/** Une leçon rédigée à l'avance par Claude. Texte brut, corrigé sur l'appareil, sans réseau. */
+/** Une question à choix, corrigée sur l'appareil, sans réseau. */
 export interface Question {
   question: string;
   choices: string[];
@@ -6,6 +6,7 @@ export interface Question {
   answer: number;
   why: string;
 }
+/** Une leçon : du texte brut, un paragraphe par ligne. */
 export interface Lesson {
   intro: string;
   sections: { title: string; text: string }[];
@@ -14,13 +15,8 @@ export interface Lesson {
   /** Ce qu'il faut retenir, en une phrase. */
   remember: string;
   questions: Question[];
-  /** Pages réellement lues, vérifiées. */
-  sources: string[];
-}
-/** Les huit leçons, dans l'ordre de `LESSONS`. */
-export interface Course {
-  lessons: Lesson[];
-  readOn: string;
+  /** Pages réellement lues, avec le jour de lecture. */
+  sources: { url: string; readOn: string }[];
 }
 
 /** Part de bonnes réponses, de 0 à 1. */

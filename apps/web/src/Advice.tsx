@@ -113,7 +113,7 @@ export function Review({ bundle, askAbout }: { bundle: AdviceBundle | null; askA
   );
 }
 
-const NAMES: Record<JobReport["kind"], string> = { reperes: "Repères et nouveautés", conseils: "Conseils de la semaine", lecons: "Leçons", comparatifs: "Tarifs des plateformes et des fonds" };
+const NAMES: Record<JobReport["kind"], string> = { reperes: "Repères et nouveautés", conseils: "Conseils de la semaine", comparatifs: "Tarifs des plateformes et des fonds" };
 const STATES: Record<JobReport["state"], string> = {
   attente: "En attente d’envoi",
   envoi: "Envoi en cours",

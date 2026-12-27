@@ -1,6 +1,5 @@
 import type { Closes } from "./active.ts";
 import type { Comparison } from "./comparison.ts";
-import type { Course } from "./lessons.ts";
 import type { Plan, StepId } from "./plan.ts";
 import { daysBetween, type Fact } from "./rules.ts";
 
@@ -61,7 +60,7 @@ export interface Advice {
   forLevel: number;
 }
 
-export const ADVICE_KINDS = ["reperes", "conseils", "lecons", "comparatifs"] as const;
+export const ADVICE_KINDS = ["reperes", "conseils", "comparatifs"] as const;
 export type AdviceKind = (typeof ADVICE_KINDS)[number];
 export interface JobReport {
   kind: AdviceKind;
@@ -80,7 +79,6 @@ export interface AdviceBundle {
   advice: (Advice & { writtenAt: string }) | null;
   /** Le texte exact envoyé à Claude pour ces conseils. */
   sent: string | null;
-  course: Course | null;
   comparison: Comparison | null;
   jobs: JobReport[];
   market: { configured: boolean; closes: Closes; error: string | null };

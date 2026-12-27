@@ -12,18 +12,14 @@ import {
   isFactId,
   isPlausible,
   type Comparison,
-  type Course,
   isIsin,
   PLATFORM_NAMES,
   type PlatformFees,
   type PlatformId,
   type WorldFund,
-  type Lesson,
-  LESSONS,
   type Landmarks,
   type News,
   OFFICIAL_FACTS,
-  type Question,
   type Review,
   type StepId,
   STEPS,
@@ -44,7 +40,6 @@ export interface Writer {
   /** Domaines autorisés pour la recherche. Sans eux, aucune recherche. */
   domains?: readonly string[];
   searches?: number;
-  maxTokens?: number;
   system: string;
   schema: Record<string, unknown>;
   parse: (answer: unknown, sources: Sources, today: string) => unknown;
@@ -185,57 +180,6 @@ Pour les deux :
 };
 const review = (r: Record<string, unknown>): Review => ({ good: text(r.good, 400), fix: text(r.fix, 400), next: text(r.next, 400) });
 
-const lecons: Writer = {
-  effort: "high",
-  domains: [...PUBLIC_DOMAINS, "lafinancepourtous.com"],
-  searches: 12,
-  maxTokens: 64_000,
-  system: `${COMMON}
-
-Ta tâche : écrire le cours d'investissement actif de MTM, sur des actions cotées gardées quelques semaines ou quelques mois. La personne s'entraînera ensuite avec de l'argent fictif : un ordre passe au cours de clôture, chaque achat a une raison écrite et un cours de sortie fixé d'avance, la perte prévue ne dépasse pas 1 % du portefeuille et un titre 20 %. ${SEARCH}
-
-Écris exactement ces ${LESSONS.length} leçons, dans cet ordre, avec leur numéro :
-${LESSONS.map((title, i) => `${i + 1}. ${title}`).join("\n")}
-
-Pour chacune :
-- « intro » : à quoi elle sert, en deux phrases.
-- « sections » : 3 ou 4 parties, un titre court et un texte de 60 à 130 mots.
-- « example » : un exemple chiffré simple avec une entreprise inventée, dont chaque calcul est juste et montré.
-- « remember » : la phrase à retenir.
-- « questions » : 5 questions à choix qui vérifient la compréhension, pas la mémoire. 3 ou 4 choix de longueur proche, une seule bonne réponse, sans « toutes les réponses ». « answer » est la position de la bonne réponse, à partir de 0. « why » explique la bonne réponse en une ou deux phrases.
-- « sources » : 1 à 3 adresses de pages trouvées qui appuient la leçon.
-
-Cherche en priorité les règles fiscales et les frais en vigueur (leçon 3), les études de l'Autorité des marchés financiers sur les résultats des particuliers et sur les biais (leçon 7), et les types d'ordres (leçon 2). La leçon 3 doit avoir au moins une source. Dis clairement que la plupart des particuliers actifs font moins bien qu'un fonds qui suit le marché.`,
-  schema: object({
-    lessons: list(
-      object({
-        number: { type: "integer" },
-        intro: string,
-        sections: list(object({ title: string, text: string })),
-        example: string,
-        remember: string,
-        questions: list(object({ question: string, choices: list(string), answer: { type: "integer" }, why: string })),
-        sources: list(string),
-      }),
-    ),
-  }),
-  parse(answer, sources, today): Course {
-    const given = array(record(answer).lessons, 20).map(record);
-    const lessons = LESSONS.map((_, n): Lesson => {
-      const l = given.find((g) => g.number === n + 1) ?? refuse(`leçon ${n + 1} absente`);
-      const sections = array(l.sections, 5).map((v) => {
-        const s = record(v);
-        return { title: text(s.title, 120), text: text(s.text, 1500) };
-      });
-      const questions = array(l.questions, 6).map((v, i) => question(record(v), n + i));
-      if (sections.length < 2 || questions.length < 4) refuse(`leçon ${n + 1} incomplète`);
-      const read = array(l.sources, 3).filter((v): v is string => typeof v === "string" && sources.has(normalUrl(v)));
-      if (n === 2 && read.length === 0) refuse("frais et impôts sans source vérifiée");
-      return { intro: text(l.intro, 600), sections, example: text(l.example, 1500), remember: text(l.remember, 300), questions, sources: [...new Set(read)] };
-    });
-    return { lessons, readOn: today };
-  },
-};
 const PLATFORM_SITES = ["traderepublic.com", "fortuneo.fr", "boursobank.com", "boursedirect.fr", "lcl.fr", "revolut.com"];
 const FUND_SITES = ["amundietf.fr", "blackrock.com", "bnpparibas-am.com"];
 const platformIds = Object.keys(PLATFORM_NAMES) as PlatformId[];
@@ -284,19 +228,4 @@ Omets une plateforme si sa page officielle ne donne pas le tarif.
   },
 };
 
-/** Les choix tournent selon la question : la bonne réponse n'est pas toujours à la même place. */
-function question(q: Record<string, unknown>, turn: number): Question {
-  const choices = array(q.choices, 5).map((c) => text(c, 240));
-  const { answer } = q;
-  if (choices.length < 3 || new Set(choices).size !== choices.length) refuse("choix manquants ou répétés");
-  if (typeof answer !== "number" || !Number.isInteger(answer) || !choices[answer]) return refuse("bonne réponse inconnue");
-  const shift = turn % choices.length;
-  return {
-    question: text(q.question, 400),
-    choices: choices.map((_, i) => choices[(i + shift) % choices.length]!),
-    answer: (answer - shift + choices.length) % choices.length,
-    why: text(q.why, 500),
-  };
-}
-
-export const WRITERS: Record<AdviceKind, Writer> = { reperes, conseils, lecons, comparatifs };
+export const WRITERS: Record<AdviceKind, Writer> = { reperes, conseils, comparatifs };

@@ -6,7 +6,6 @@ import {
   type AdviceBundle,
   AMOUNTS,
   type Comparison,
-  type Course,
   type AmountRef,
   amountOf,
   currentRules,
@@ -16,7 +15,6 @@ import {
   type Fact,
   FACTS,
   type Landmarks,
-  LESSONS,
   mergeFacts,
   type News,
   STEPS,
@@ -59,11 +57,10 @@ export async function readFacts(db: D1Database): Promise<Fact[]> {
 const readRules = async (db: D1Database) => currentRules(await readFacts(db));
 
 export async function readBundle(env: Env): Promise<AdviceBundle> {
-  const [facts, landmarks, advice, course, comparison, jobs, market] = await Promise.all([
+  const [facts, landmarks, advice, comparison, jobs, market] = await Promise.all([
     readFacts(env.DB),
     readContent<Landmarks>(env.DB, "reperes"),
     readContent<Advice>(env.DB, "conseils"),
-    readContent<Course>(env.DB, "lecons"),
     readContent<Comparison>(env.DB, "comparatifs"),
     reports(env.DB),
     readMarket(env.DB),
@@ -74,7 +71,6 @@ export async function readBundle(env: Env): Promise<AdviceBundle> {
     news: landmarks?.body.news ?? [],
     advice: advice && { ...advice.body, writtenAt: advice.writtenAt },
     sent: advice?.input ?? null,
-    course: course?.body ?? null,
     comparison: comparison?.body ?? null,
     jobs,
     market: { configured: Boolean(env.EODHD_API_KEY), ...market },
@@ -167,14 +163,9 @@ const createdOn = (job: Job) => parisDay(new Date(job.created_at));
 
 /** Une réponse valable un trimestre. Après un échec, on attend une semaine avant de repayer. */
 const isDue = (job: Job | null, today: string, days: number) => !isActive(job) && (!job || daysBetween(createdOn(job), today) >= (job.state === "échec" ? 7 : days));
-const askLessons = (db: D1Database, now: Date) => queue(db, "lecons", parisDay(now), `Nous sommes le ${parisDay(now)}. Écris les ${LESSONS.length} leçons.`, now);
-const hasStarted = async (db: D1Database) => (await db.prepare("SELECT key FROM documents WHERE key = 'active'").first()) !== null;
-
 /** Décide ce qu'il faut demander à Claude. */
 async function plan(db: D1Database, now: Date) {
   const today = parisDay(now);
-  // Les leçons s'écrivent quand la personne commence le parcours, pas avant.
-  if (isDue(await latestJob(db, "lecons"), today, 90) && (await hasStarted(db))) await askLessons(db, now);
   // Les tarifs changent peu : un relevé par mois, au premier passage du mois.
   const compared = await latestJob(db, "comparatifs");
   if (isDue(compared, today, 0) && (!compared || compared.state === "échec" || createdOn(compared).slice(0, 7) !== today.slice(0, 7))) await queue(db, "comparatifs", today.slice(0, 7), `Nous sommes le ${today}. Relève les tarifs.`, now);
@@ -203,12 +194,7 @@ export class RefreshRefused extends Error {}
 export async function refreshAdvice(env: Env, now: Date, request: typeof fetch = (...args) => fetch(...args)) {
   const db = env.DB;
   if (!env.ANTHROPIC_API_KEY) throw new RefreshRefused("La clé de Claude n’est pas en place.");
-  const [landmarks, advice, lessons] = await Promise.all([latestJob(db, "reperes"), latestJob(db, "conseils"), latestJob(db, "lecons")]);
-  // Des leçons en échec se redemandent seules, sans attendre la semaine ni la limite d'un conseil par jour.
-  if (lessons?.state === "échec") {
-    await askLessons(db, now);
-    return submit(db, claude(env.ANTHROPIC_API_KEY, request), now);
-  }
+  const [landmarks, advice] = await Promise.all([latestJob(db, "reperes"), latestJob(db, "conseils")]);
   if (isActive(landmarks) || isActive(advice)) throw new RefreshRefused("Des conseils sont déjà en préparation.");
   if (advice?.state === "fait" && createdOn(advice) === parisDay(now)) throw new RefreshRefused("Tes conseils ont déjà été rédigés aujourd’hui. Réessaie demain.");
   if (!landmarks || landmarks.state === "échec") await queue(db, "reperes", weekOf(parisDay(now)), askLandmarks(parisDay(now)), now);

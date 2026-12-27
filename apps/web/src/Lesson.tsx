@@ -1,4 +1,4 @@
-import { ACTIVE, lessonPassed, LESSONS, quizScore, type Question } from "@mtm/core";
+import { ACTIVE, courseOf, lessonPassed, LESSONS, quizScore, type Question } from "@mtm/core";
 import { useState } from "react";
 import { lessonPath } from "./Active.tsx";
 import { Source } from "./Advice.tsx";
@@ -8,9 +8,7 @@ import { saveProgress, type Snapshot } from "./store.ts";
 
 export function LessonScreen({ number, store, askAbout }: { number: number; store: Snapshot; askAbout: (question: string) => void }) {
   const [attempt, setAttempt] = useState(0);
-  const course = store.advice?.course;
-  const lesson = course?.lessons[number - 1];
-  if (!course || !lesson) return <Missing store={store} />;
+  const lesson = courseOf(store.advice?.facts ?? [])[number - 1]!;
   const title = LESSONS[number - 1]!;
   return (
     <article className="lesson">
@@ -34,9 +32,9 @@ export function LessonScreen({ number, store, askAbout }: { number: number; stor
       </p>
       <div className="hint">
         Rédigé par Claude. Ce n’est pas le conseil d’un professionnel agréé.
-        {lesson.sources.map((url) => (
+        {lesson.sources.map(({ url, readOn }) => (
           <div key={url}>
-            <Source url={url} readOn={course.readOn} />
+            <Source url={url} readOn={readOn} />
           </div>
         ))}
         <button type="button" className="link" onClick={() => askAbout(`J’ai une question sur la leçon « ${title} » : `)}>
@@ -45,25 +43,6 @@ export function LessonScreen({ number, store, askAbout }: { number: number; stor
       </div>
       <Quiz key={attempt} number={number} questions={lesson.questions} store={store} onRetry={() => setAttempt(attempt + 1)} />
     </article>
-  );
-}
-
-function Missing({ store }: { store: Snapshot }) {
-  const job = store.advice?.jobs.find((j) => j.kind === "lecons");
-  const text = !store.advice
-    ? "Les leçons n’ont pas encore été chargées sur cet appareil. Ouvre MTM une fois avec du réseau."
-    : !store.advice.configured
-      ? "Il manque la clé de Claude, qui rédige les leçons. Ajoute-la dans Cloudflare, sous le nom ANTHROPIC_API_KEY."
-      : job?.state === "échec"
-        ? "Claude n’a pas pu rédiger les leçons. Sur l’accueil, ouvre « État des conseils » pour voir pourquoi et les redemander."
-        : store.progress
-          ? "Claude rédige tes huit leçons. Elles arrivent en général en moins de deux heures, puis restent disponibles hors connexion."
-          : "Commence le parcours : Claude rédigera alors tes huit leçons.";
-  return (
-    <section className="empty">
-      <h2>Cette leçon n’est pas encore là</h2>
-      <p>{text}</p>
-    </section>
   );
 }
 

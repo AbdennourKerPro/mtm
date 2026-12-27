@@ -48,12 +48,15 @@ Toutes les demi-heures, le Worker (`apps/worker/src/schedule.ts`) dépose des de
 | --- | --- | --- |
 | `reperes` | Chaque semaine | Sites publics |
 | `conseils` | Après `reperes`, ou quand la situation, l'étape ou le niveau change | Non |
-| `lecons` | Au début du parcours court terme, puis chaque trimestre | Sites publics |
 | `comparatifs` | Chaque mois | Sites des plateformes et des émetteurs |
 
 Les consignes et le contrôle des réponses sont dans `apps/worker/src/writers.ts`. Une réponse hors format est rejetée, un fait sans page réellement lue sur un domaine autorisé est écarté, et les montants de la personne sont toujours insérés par le code. Les travaux qui cherchent sur Internet ne reçoivent rien de personnel. Sans conseil valide, les écrans affichent leurs textes calculés. L'accueil montre l'état de chaque travail et les jetons consommés.
 
 Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis par type de compte, revenus et dépenses, résultats du plan) et `describeActive` (niveau et journal fictif). Le texte exact est affiché dans l'application. Ni nom de banque ou de compte, ni revenu fiscal, ni journal réel. Rien de tout cela n'est écrit dans les journaux de Cloudflare.
+
+## Leçons
+
+Les huit leçons du court terme et leurs quiz sont écrits dans `packages/core/src/course.ts`. Seule la leçon 3 change toute seule : ses taux d'impôt et de taxe suivent les repères de la semaine.
 
 ## Simulation
 
