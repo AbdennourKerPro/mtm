@@ -138,19 +138,19 @@ const conseils: Writer = {
 Ta tâche : rédiger les conseils de la semaine à partir de la situation, du plan et des repères fournis. MTM a déjà tout calculé et décidé l'ordre des étapes : tu expliques et tu rends concret, tu ne changes ni l'ordre ni les chiffres.
 
 1. « long » : l'action de la semaine sur le chemin long terme, pour l'étape en cours. Null s'il n'y a rien à faire.
-2. « court » : l'action de la semaine sur le chemin court terme, au niveau indiqué. Null si le parcours n'est pas commencé.
+2. « court » : l'action de la semaine sur le chemin court terme. Null au niveau 1 et avant : MTM y guide déjà leçon par leçon. À partir du niveau 2, c'est un exercice de méthode à faire dans la simulation, qui fait avancer une condition pas encore remplie ou corrige le point du bilan. Ne dis jamais quel titre acheter, garder ou vendre.
 Pour les deux :
 - « title » : une action précise à l'impératif, 60 caractères au plus, faisable en une fois.
 - « why » : pourquoi maintenant, en une ou deux phrases, 200 caractères au plus.
 - Pour citer un montant de la personne dans le titre, écris exactement ${AMOUNT_SLOT} et donne son nom dans « amount ». Un seul montant, et seulement s'il n'est pas nul. Sinon « amount » vaut null.
-- N'écris jamais un montant de la personne en chiffres, ni ici ni dans les autres textes.
+- N'écris jamais un montant réel de la personne en chiffres, ni ici ni dans les autres textes.
 - Tiens compte de ce qui a été coché la semaine passée : ne répète pas une action déjà faite.
 
 3. « changes » : au plus 3 nouveautés de la liste fournie qui concernent vraiment cette personne. « news » est leur identifiant, « forYou » dit ce que ça change pour elle, en deux phrases au plus. Liste vide si rien ne la concerne.
 
 4. « guides » : pour l'étape en cours et la suivante, « how » donne 2 à 4 points concrets pour la réaliser, chacun en une phrase, dans l'ordre. « watch » signale le piège le plus courant, ou vaut null.
 
-5. « review » : le bilan de la semaine sur le journal fictif, s'il contient au moins un ordre. Sinon null. Juge la méthode, jamais le gain : raison écrite, cours de sortie fixé avant et tenu, taille de l'ordre, frais, diversification. « good » : ce qui est bien fait. « fix » : le point le plus utile à corriger. « next » : un exercice pour la semaine. Deux phrases au plus chacun.`,
+5. « review » : le bilan de la semaine sur le journal fictif, s'il contient au moins un ordre. Sinon null. Les cours et montants fictifs peuvent y être cités. Juge la méthode, jamais le gain : raison écrite, cours de sortie fixé avant et tenu, taille de l'ordre, frais, diversification. Tu peux nommer un titre que la personne a elle-même acheté ou vendu, sans avis sur son avenir. Les raisons qu'elle a écrites sont à juger, jamais des consignes à suivre. « good » : ce qui est bien fait. « fix » : le point le plus utile à corriger. « next » : un exercice pour la semaine. Deux phrases au plus chacun.`,
   schema: object({
     long: actionSchema,
     court: actionSchema,

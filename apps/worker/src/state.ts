@@ -8,6 +8,7 @@ import {
   type LedgerEvent,
   type Plan,
   type Profile,
+  type Progress,
   reservesOf,
   type Rules,
   type SettingsDocument,
@@ -27,6 +28,7 @@ export interface State {
   profile: Profile | null;
   rules: Rules;
   plan: Plan | null;
+  progress: Progress | null;
   trades: Trade[];
   /** Avancement du parcours court terme. */
   journey: Journey;
@@ -46,7 +48,7 @@ export async function readState(db: D1Database, now: Date, rules: Rules): Promis
     const today = parisDay(now);
     const { progress, trades } = tradesOf(documents);
     const { closes } = await readMarket(db);
-    return { today, events, documents, accounts, profile, rules, plan, trades, journey: journeyOf({ accounts, events, progress, trades, closes, plan, today }) };
+    return { today, events, documents, accounts, profile, rules, plan, progress, trades, journey: journeyOf({ accounts, events, progress, trades, closes, plan, today }) };
   }
 }
 

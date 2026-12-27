@@ -8,6 +8,7 @@ import {
   amountOf,
   currentRules,
   daysBetween,
+  describeActive,
   describeRules,
   type Fact,
   FACTS,
@@ -120,7 +121,7 @@ async function askAdvice(db: D1Database, s: State): Promise<string> {
     "",
     ...(news.length > 0 ? ["Nouveautés publiques, avec leur identifiant :", ...news] : ["Aucune nouveauté publique relevée."]),
     "",
-    "Court terme : parcours pas encore commencé.",
+    ...describeActive(s.progress, s.journey, s.trades, s.today),
     `Actions cochées depuis une semaine : ${done.length > 0 ? done.map((d) => (d === "long" ? "long terme" : "court terme")).join(", ") : "aucune"}.`,
   ].join("\n");
 }

@@ -153,7 +153,7 @@ export function AdviceByline({ bundle }: { bundle: AdviceBundle | null }) {
       {open === "sent" && (
         <Dialog title="Ce qui a été envoyé à Claude" onClose={() => setOpen(null)}>
           <div className="sent">
-            <p>Voici le texte exact, arrondi à la dizaine d’euros. MTM n’y met ni ton nom, ni tes banques, ni ton revenu fiscal.</p>
+            <p>Voici le texte exact. Ton argent réel y est arrondi à la dizaine d’euros, ta simulation y figure en entier. MTM n’y met ni ton nom, ni tes banques, ni ton revenu fiscal.</p>
             <pre tabIndex={0}>{bundle.sent}</pre>
             <p>Les recherches sur Internet se font à part, sans aucune de ces données. Anthropic conserve les échanges 30 jours au plus, sauf abus ou obligation légale.</p>
           </div>

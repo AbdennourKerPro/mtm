@@ -198,6 +198,30 @@ describe("réponses inutilisables", () => {
   });
 });
 
+describe("bilan de la semaine", () => {
+  const order = { id: "a", asset: "AI", quantity: 5, kind: "marché", limit: null, why: "Je veux apprendre", horizon: "semaines", placedAt: "2026-12-23T10:00:00Z", exits: [{ at: "2026-12-23T10:00:00Z", price: 160 }, { at: "2026-12-24T10:00:00Z", price: 150 }], broken: ["taille"], sale: null };
+  const lessons = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, 1]));
+  it("envoie le journal fictif, à part de l'argent réel, et rend un bilan pour ce niveau", async () => {
+    const review = { good: "Tu écris tes raisons.", fix: "Ne baisse pas ton cours de sortie.", next: "Refais un calcul de taille." };
+    claude.reply = (p) => (p.system.includes("cours d'investissement actif") ? claude.wrote("{") : p.tools ? claude.searched(landmarks) : claude.wrote({ ...advice, review }));
+    await save("active", { startedOn: "2026-12-01", lessons, simulationOn: "2026-12-20" });
+    await save("order:a", order);
+    await save("fill:a", { state: "ouvert", bought: { day: "2026-12-23", price: 170 }, sold: null });
+    for (const n of [0, 1, 2]) await run(n);
+    const b = await bundle();
+    expect(b.advice).toMatchObject({ forLevel: 2, review });
+    expect(b.sent).toContain("niveau 2 sur 5, Simulation");
+    expect(b.sent).toContain("Air Liquide : 5 titres, ordre au marché passé le 2026-12-23, acheté 170 € le 2026-12-23, encore détenu.");
+    expect(b.sent).toContain("« Je veux apprendre ». Cours de sortie : 160 €, puis 150 € le 2026-12-24.");
+    expect(b.sent).toContain("titre à plus de 20 % du portefeuille, cours de sortie abaissé");
+    // L'argent fictif n'entre dans aucun total réel.
+    const real = b.sent!.slice(0, b.sent!.indexOf("Court terme :"));
+    expect(real).toContain("Aucun compte suivi");
+    for (const fake of ["Air Liquide", "fictif"]) expect(real).not.toContain(fake);
+    expect(claude.sent.filter((p) => p.tools).every((p) => !JSON.stringify(p).includes("Air Liquide"))).toBe(true);
+  });
+});
+
 describe("leçons", () => {
   const lesson = (number: number) => ({
     number,
