@@ -21,6 +21,7 @@ import {
   weekOf,
   type WeekLog,
 } from "@mtm/core";
+import { bankClient, refresh } from "./bank.ts";
 import { parisDay, readContent, writeContent } from "./contents.ts";
 import type { Env } from "./index.ts";
 import { claude, collect, isActive, type Job, latestJob, queue, reports, type Save, submit } from "./jobs.ts";
@@ -41,6 +42,8 @@ async function attempt(name: string, step: () => Promise<unknown>) {
 /** Toutes les demi-heures. Chaque tâche est sans effet si elle est déjà faite. */
 export async function tick(env: Env, now: Date, request: typeof fetch = (...args) => fetch(...args)) {
   await attempt("taux", () => readRates(env.DB, request, now));
+  const bank = bankClient(env, request);
+  if (bank) await attempt("banques", () => refresh(env.DB, bank, null, now));
   const key = env.EODHD_API_KEY;
   if (key) await attempt("cours", () => runSimulation(env.DB, key, request, now));
   if (!env.ANTHROPIC_API_KEY) return;

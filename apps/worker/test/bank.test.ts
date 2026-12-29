@@ -3,6 +3,7 @@ import { decodeProtectedHeader, exportPKCS8, exportSPKI, generateKeyPair, import
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { describeAccount, nameAccounts, normalizeKey, pickBalance } from "../src/bank.ts";
 import { createApp } from "../src/index.ts";
+import { tick } from "../src/schedule.ts";
 import { testDatabase } from "./d1.ts";
 
 let privateKey = "";
@@ -19,6 +20,7 @@ let balance: string;
 let failure: { status: number; body: string } | null;
 let sessions: number;
 let extra: object[];
+let required: string[];
 /** Ce que la banque répond pour un compte précis, sinon le solde habituel. */
 let balancesOf: Record<string, { currency: string; amount: string }>;
 
@@ -32,7 +34,7 @@ const enableBanking = (async (url: string, init: RequestInit) => {
     return json({
       aspsps: [
         { name: "Revolut", maximum_consent_validity: 90 * 86_400 },
-        { name: "LCL", maximum_consent_validity: 180 * 86_400, required_psu_headers: ["Psu-Ip-Address", "Psu-User-Agent"] },
+        { name: "LCL", maximum_consent_validity: 180 * 86_400, required_psu_headers: required },
       ],
     });
   if (pathname === "/auth") return json({ url: "https://banque.example/accord" });
@@ -85,6 +87,7 @@ beforeEach(() => {
   failure = null;
   sessions = 0;
   extra = [];
+  required = ["Psu-Ip-Address", "Psu-User-Agent"];
   balancesOf = {};
 });
 afterEach(() => vi.useRealTimers());
@@ -110,10 +113,43 @@ describe("connexion bancaire", () => {
     expect(account.body).toMatchObject({ name: "Compte courant LCL", pocket: "reserve" });
     expect(computePortfolio(events as LedgerEvent[]).accounts.get(account.body.id)!.cash.toFixed()).toBe("1250.4");
     expect(calls.at(-1)!.headers).toMatchObject({ "Psu-Ip-Address": "203.0.113.7", "Psu-User-Agent": "Test" });
-    // Revolut n'exige rien : rien n'est transmis.
+    // Revolut n'exige rien, mais savoir que la personne est là évite de consommer son quota.
     await link("Revolut");
     await send("/bank/refresh", {});
-    expect(calls.at(-1)!.headers).not.toHaveProperty("Psu-Ip-Address");
+    expect(calls.at(-1)!.headers).toMatchObject({ "Psu-Ip-Address": "203.0.113.7" });
+  });
+
+  it("n'envoie aucun en-tête si la banque en exige un que l'appareil n'a pas", async () => {
+    required = ["Psu-Ip-Address", "Psu-Geo-Location"];
+    await link();
+    await send("/bank/refresh", {});
+    expect(calls.at(-1)!.path).toMatch(/balances$/);
+    expect(Object.keys(calls.at(-1)!.headers).filter((h) => h.startsWith("Psu"))).toEqual([]);
+  });
+
+  it("lit les soldes en arrière-plan, trois fois par jour au plus et sans se dire présente", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await link();
+    const env = { DB: base.db, ACCESS_TEAM_DOMAIN: "", ACCESS_AUD: "", ENABLE_BANKING_APP_ID: "app-1", ENABLE_BANKING_KEY: privateKey };
+    const start = Date.now();
+    const reads = () => calls.filter((c) => c.path.endsWith("/balances"));
+    const pass = async (hours: number) => {
+      vi.setSystemTime(start + hours * 3_600_000);
+      await tick(env, new Date(), enableBanking);
+      return reads().length;
+    };
+    for (let h = 0; h < 24; h += 0.5) await pass(h);
+    expect(reads()).toHaveLength(3);
+    expect(reads().every((c) => !Object.keys(c.headers).some((h) => h.startsWith("Psu")))).toBe(true);
+    // Une lecture faite à l'ouverture repousse la suivante.
+    vi.setSystemTime(start + 24 * 3_600_000);
+    await send("/bank/refresh", {});
+    expect([await pass(31), await pass(32.5)]).toEqual([4, 5]);
+    // La banque refuse : rien avant six heures. L'accord expire : plus aucune lecture.
+    failure = { status: 429, body: "ASPSP_RATE_LIMIT_EXCEEDED" };
+    expect([await pass(41), await pass(46.5), await pass(49.5)]).toEqual([6, 6, 7]);
+    failure = { status: 401, body: '{"error":"EXPIRED_SESSION"}' };
+    expect([await pass(58), await pass(67), await pass(90)]).toEqual([8, 8, 8]);
   });
 
   it("espace les lectures de six heures et n'écrit pas deux fois le même solde", async () => {
