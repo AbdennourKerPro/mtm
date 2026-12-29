@@ -27,6 +27,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ["/push-sw.js"],
+        globIgnores: ["push-sw.js"],
         globPatterns: ["**/*.{js,css,html}", "**/*-latin-wdth-*.woff2"],
         // L’API et les pages de connexion d’Access doivent toujours atteindre le réseau.
         navigateFallbackDenylist: [/^\/api\//, /^\/cdn-cgi\//],

@@ -108,7 +108,7 @@ export function watch(s: Watched, known: ReadonlySet<string> = new Set()): Signa
   for (const a of s.accounts) {
     const last = balances.get(a.id);
     if (!isReserve(a.envelope) || !last || last.deviceId === BANK_DEVICE || daysBetween(last.date, s.today) <= WATCH.manualDays) continue;
-    add("pointage", `${a.id}:${month}`, "action", { account: a.name, since: last.date });
+    add("pointage", `${a.id}:${month}`, "action", { id: a.id, account: a.name, since: last.date });
   }
 
   if (s.progress && !s.progress.simulationOn && s.progressOn) {

@@ -2,7 +2,10 @@ import {
   type Account,
   type AdviceBundle,
   currentRules,
+  DEFAULT_NOTIFICATIONS,
   type LedgerEvent,
+  type NotificationSettings,
+  notificationSettings,
   type Order,
   type Profile,
   type Progress,
@@ -51,13 +54,14 @@ export interface Snapshot {
   trades: Trade[];
   /** Actions cochées cette semaine. */
   week: WeekLog;
+  notifications: NotificationSettings;
   pending: number;
   sync: SyncStatus;
   /** Dernière synchronisation réussie, en millisecondes. */
   syncedAt: number | null;
 }
 
-let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, rules: RULES, progress: null, trades: [], week: { done: [] }, pending: 0, sync: "en cours", syncedAt: null };
+let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, rules: RULES, progress: null, trades: [], week: { done: [] }, notifications: DEFAULT_NOTIFICATIONS, pending: 0, sync: "en cours", syncedAt: null };
 const listeners = new Set<() => void>();
 const publish = (change: Partial<Snapshot>) => {
   snapshot = { ...snapshot, ...change };
@@ -109,6 +113,7 @@ async function reload() {
     rules: currentRules(advice?.facts ?? []),
     ...tradesOf(documents),
     week: (documents.find((d) => d.key === weekKey())?.body as WeekLog | undefined) ?? { done: [] },
+    notifications: notificationSettings(documents.find((d) => d.key === "notifications")?.body),
     pending: events.filter((e) => e.seq === undefined).length + documents.filter((d) => d.pending).length,
     syncedAt: typeof syncedAt === "number" ? syncedAt : null,
   });
@@ -152,6 +157,8 @@ export const saveProfile = (profile: Profile) => saveDocument("profile", profile
 
 export const saveProgress = (progress: Progress) => saveDocument("active", progress);
 export const saveOrder = (order: Order) => saveDocument(`order:${order.id}`, order);
+
+export const saveNotifications = (settings: NotificationSettings) => saveDocument("notifications", settings);
 
 export function toggleDone(lane: WeekLog["done"][number]) {
   const { done } = snapshot.week;
@@ -229,6 +236,18 @@ export async function loadAdvice(force = false) {
   await (await database).put("meta", await res.text(), "advice");
   adviceAt = Date.now();
   await changed();
+}
+
+/** Un signal vu n'est plus à annoncer. Hors connexion, il redeviendra nouveau à la prochaine lecture. */
+export async function markRead(keys: string[]) {
+  const db = await database;
+  const saved = await db.get("meta", "advice");
+  if (typeof saved !== "string") return;
+  const bundle = JSON.parse(saved) as AdviceBundle;
+  const readAt = new Date().toISOString();
+  await db.put("meta", JSON.stringify({ ...bundle, signals: bundle.signals.map((s) => (keys.includes(s.key) ? { ...s, readAt } : s)) } satisfies AdviceBundle), "advice");
+  await changed();
+  await fetch("/api/signals/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys }), redirect: "manual" }).catch(() => null);
 }
 
 /** Demande de nouveaux conseils. Renvoie la raison d'un refus, ou null. */

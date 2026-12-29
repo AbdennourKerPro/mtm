@@ -6,9 +6,9 @@ import { day } from "./format.ts";
 
 const when = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const ERRORS: Record<NonNullable<BankConnection["error"]>, string> = {
-  expiré: "Ton accord a pris fin. Reconnecte cette banque pour continuer.",
+  expiré: "Ton accord a pris fin. Renouvelle-le pour que MTM relise tes soldes.",
   limite: "La banque limite les lectures. Prochain essai dans quelques heures.",
-  échec: "La dernière lecture a échoué. MTM réessaiera à la prochaine ouverture.",
+  échec: "La dernière lecture a échoué. MTM réessaiera dans quelques heures.",
 };
 
 const skippedLabel = (reason: string) =>
@@ -45,11 +45,9 @@ export function Banks({ status, disconnect }: { status: BankStatus | null; disco
                 {c.error && <span className="issue">{ERRORS[c.error]}</span>}
               </div>
               <div className="actions">
-                {c.error === "expiré" && (
-                  <button type="button" onClick={() => connect(c.bank)}>
-                    Reconnecter
-                  </button>
-                )}
+                <button type="button" className={c.error === "expiré" ? undefined : "link"} onClick={() => connect(c.bank)} aria-label={`Renouveler l’accord avec ${c.bank}`}>
+                  Renouveler l’accord
+                </button>
                 <button type="button" className="link" onClick={() => setOpen(c)} aria-label={`Déconnecter ${c.bank}`}>
                   Déconnecter
                 </button>

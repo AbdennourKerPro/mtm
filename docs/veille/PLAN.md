@@ -170,7 +170,7 @@ Web Push standard, sans service payant. Chrome sur Android le prend en charge po
 Voir `maquette.jpg`.
 
 - **Bloc jaune** : s'il existe un signal `action` ou `urgent` non lu de moins de 3 jours, il prend la place de « Cette semaine » avec son geste. Sinon « Cette semaine » reste tel quel. Toujours un seul aplat jaune par écran.
-- **Carnet de route** : les 5 derniers signaux, du plus récent au plus ancien. Lien « Tout le carnet » vers l'écran intérieur `/carnet` (même principe que `/historique`).
+- **Carnet de route** : les 3 derniers signaux, du plus récent au plus ancien. Lien « Tout le carnet » vers l'écran intérieur `/carnet` (même principe que `/historique`).
 - « Ce qui a changé » disparaît de l'accueil : ses nouveautés deviennent des entrées du carnet, avec leur source.
 - Sur ordinateur : bloc jaune sur toute la largeur, puis carnet à gauche, argent et sécurité à droite (grille `.layout` existante).
 

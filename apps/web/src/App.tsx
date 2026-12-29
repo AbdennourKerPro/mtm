@@ -8,9 +8,11 @@ import { useBanks } from "./useBanks.ts";
 import { History } from "./History.tsx";
 import { Home } from "./Home.tsx";
 import { LessonScreen } from "./Lesson.tsx";
+import { LogScreen } from "./Log.tsx";
 import { Logo } from "./Logo.tsx";
 import { Plan } from "./Plan.tsx";
 import { follow, go, usePath } from "./router.ts";
+import { Settings } from "./Settings.tsx";
 import { type Snapshot, synchronize, useStore } from "./store.ts";
 
 const tabs = [
@@ -23,6 +25,8 @@ const tabs = [
 const inner = [
   { path: "/historique", name: "Historique", tab: "/comptes", back: "Retour aux comptes" },
   { path: "/assistant", name: "Assistant", tab: "/", back: "Retour à l’accueil" },
+  { path: "/carnet", name: "Carnet de route", tab: "/", back: "Retour à l’accueil" },
+  { path: "/reglages", name: "Notifications", tab: "/", back: "Retour à l’accueil" },
 ] as const;
 
 export function App() {
@@ -76,6 +80,10 @@ export function App() {
           <Active store={store} askAbout={askAbout} />
         ) : screen.path === "/assistant" ? (
           <Assistant store={store} chat={chat} />
+        ) : screen.path === "/carnet" ? (
+          <LogScreen store={store} />
+        ) : screen.path === "/reglages" ? (
+          <Settings store={store} />
         ) : (
           <Home store={store} />
         )}

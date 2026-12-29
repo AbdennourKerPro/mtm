@@ -154,7 +154,8 @@ button,
   text-decoration: none;
   cursor: pointer;
 }
-button.quiet {
+button.quiet,
+.button.quiet {
   background: none;
   color: var(--encre);
   box-shadow: inset 0 0 0 1px var(--trait);
@@ -176,7 +177,8 @@ button.link {
   .button:hover {
     filter: brightness(1.15);
   }
-  button.quiet:not(:disabled):hover {
+  button.quiet:not(:disabled):hover,
+  .button.quiet:hover {
     background: var(--feuille);
     box-shadow: inset 0 0 0 1px var(--discret);
     filter: none;
@@ -975,7 +977,6 @@ code {
   color: var(--sur-balise);
   box-shadow: inset 0 0 0 1.5px rgb(23 36 28 / 0.45);
 }
-.changes,
 .review,
 .gates,
 .lessons {
@@ -983,7 +984,6 @@ code {
   gap: 0.5rem;
   min-width: 0;
 }
-.changes ul,
 .gates ul,
 .gates ol,
 .lessons ol {
@@ -992,25 +992,11 @@ code {
   padding: 0;
   list-style: none;
 }
-.changes li {
-  display: grid;
-  gap: 0.25rem;
-  padding: 0.875rem 0;
-  border-top: 1px solid var(--trait);
-}
-.changes li:last-child {
-  border-bottom: 1px solid var(--trait);
-}
-.changes h3,
 .review dt {
   margin: 0;
   color: var(--encre);
   font-size: 1.0625rem;
   font-weight: 650;
-}
-.changes .date {
-  color: var(--discret);
-  font-size: 0.875rem;
 }
 .review dl {
   gap: 0;
@@ -1054,6 +1040,107 @@ code {
 }
 .lines small {
   display: block;
+}
+/* Aujourd'hui : un seul message, celui qui compte le plus. */
+.beacon.today {
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+.today .day {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.beacon.today h2 {
+  font-size: 2rem;
+  font-stretch: 75%;
+  font-weight: 750;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.today p {
+  max-width: 30rem;
+}
+
+/* Carnet de route : le sentier, à la verticale. Un point plein = vérifié par MTM. */
+.log {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.log ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.log li {
+  position: relative;
+  display: grid;
+  gap: 0.25rem;
+  padding: 0 0 1.25rem 1.75rem;
+}
+.log li::before {
+  content: "";
+  position: absolute;
+  left: 0.3125rem;
+  top: 0.375rem;
+  bottom: -0.375rem;
+  border-left: 2px dashed var(--trait);
+}
+.log li:last-child::before {
+  display: none;
+}
+.log li::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.3125rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--carte);
+  box-shadow: inset 0 0 0 2px var(--encre);
+}
+.log li.verified::after {
+  background: var(--encre);
+}
+.log li.todo::after {
+  background: var(--balise);
+}
+.log .date {
+  color: var(--discret);
+  font-size: 0.875rem;
+}
+.log h3 {
+  margin: 0;
+  color: var(--encre);
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+.log small {
+  color: var(--discret);
+}
+.log .actions {
+  margin-top: 0.25rem;
+}
+
+.settings {
+  display: grid;
+  gap: 2rem;
+  max-width: 36rem;
+}
+.settings section {
+  display: grid;
+  gap: 0.75rem;
+}
+.settings .check small {
+  display: block;
+}
+.hours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  max-width: 20rem;
 }
 .byline {
   display: flex;
@@ -1429,7 +1516,7 @@ textarea {
   .accounts > .rest {
     grid-area: rest;
   }
-  .beacon:not(.week) {
+  .beacon:not(.week, .today) {
     grid-template-columns: 1fr auto;
     align-items: end;
     gap: 1.5rem 3rem;
@@ -1437,7 +1524,7 @@ textarea {
   .beacon {
     padding: 1.75rem 2rem 2rem;
   }
-  .beacon:not(.week) h2 {
+  .beacon:not(.week, .today) h2 {
     font-size: 2.75rem;
   }
   .beacon > .trail {
@@ -1461,8 +1548,5 @@ textarea {
   }
   .figure {
     font-size: 3.75rem;
-  }
-  .safety {
-    order: -1;
   }
 }
