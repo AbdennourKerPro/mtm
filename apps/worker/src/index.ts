@@ -6,7 +6,9 @@ import { answer, InvalidQuestion, parseConversation } from "./assistant.ts";
 import { bankClient, BankError, type BankSecrets, complete, connect, disconnect, listBanks, listConnections, refresh } from "./bank.ts";
 import { lookUp, PriceError } from "./prices.ts";
 import { assistantContext, readBundle, refreshAdvice, RefreshRefused, tick } from "./schedule.ts";
+import { InvalidSubscription, parseSubscription, vapid } from "./push.ts";
 import { parseSyncRequest, sync } from "./sync.ts";
+import { markRead, notify, subscribe, unsubscribe } from "./watch.ts";
 
 export interface Env extends BankSecrets {
   DB: D1Database;
@@ -161,6 +163,38 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
       throw error;
     }
     return c.json(await readBundle(c.env));
+  });
+
+  app.post("/api/signals/read", async (c) => {
+    const { keys } = ((await c.req.json().catch(() => null)) ?? {}) as { keys?: unknown };
+    if (!Array.isArray(keys) || keys.length > 100 || !keys.every((k) => typeof k === "string")) return c.json({ error: "Liste invalide" }, 400);
+    await markRead(c.env.DB, keys, new Date());
+    return c.json({ ok: true });
+  });
+
+  app.get("/api/push/key", async (c) => c.json({ key: (await vapid(c.env.DB, new Date())).publicKey }));
+
+  app.post("/api/push/subscribe", async (c) => {
+    try {
+      const subscription = parseSubscription(await c.req.json().catch(() => null));
+      const now = new Date();
+      await subscribe(c.env.DB, subscription, now);
+      // Une première notification prouve tout de suite que le chemin marche.
+      const message = { title: "Les notifications marchent", text: "MTM te préviendra ici quand un geste est utile, une fois par jour au plus.", link: "/reglages", key: "bienvenue" };
+      const received = await notify(c.env.DB, [subscription], message, false, request ?? ((...args) => fetch(...args)), now);
+      if (received) return c.json({ ok: true });
+      await unsubscribe(c.env.DB, subscription.endpoint);
+      return c.json({ error: "Le service de notification de ton navigateur n’a pas accepté l’envoi. Réessaie dans quelques minutes." }, 502);
+    } catch (error) {
+      if (error instanceof InvalidSubscription) return c.json({ error: error.message }, 400);
+      throw error;
+    }
+  });
+
+  app.post("/api/push/unsubscribe", async (c) => {
+    const { endpoint } = ((await c.req.json().catch(() => null)) ?? {}) as { endpoint?: unknown };
+    await unsubscribe(c.env.DB, String(endpoint));
+    return c.json({ ok: true });
   });
 
   app.get("/api/prices/:asset", async (c) => {

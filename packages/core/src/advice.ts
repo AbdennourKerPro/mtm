@@ -2,6 +2,7 @@ import type { Closes } from "./active.ts";
 import type { Comparison } from "./comparison.ts";
 import type { Plan, StepId } from "./plan.ts";
 import { daysBetween, type Fact } from "./rules.ts";
+import type { StoredSignal } from "./watch.ts";
 
 /** Les montants viennent toujours du plan : Claude les désigne par leur nom, l'écran affiche la valeur calculée. */
 export const AMOUNTS = {
@@ -82,6 +83,8 @@ export interface AdviceBundle {
   comparison: Comparison | null;
   jobs: JobReport[];
   market: { configured: boolean; closes: Closes; error: string | null };
+  /** Ce que MTM a remarqué depuis deux mois, du plus récent au plus ancien. */
+  signals: StoredSignal[];
 }
 
 /** Le titre avec son montant calculé, ou null si ce montant n'a plus de sens. */
