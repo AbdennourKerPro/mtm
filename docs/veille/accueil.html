@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accueil, maquette MTM</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource-variable/archivo/wdth.css">
+<link rel="stylesheet" href="../../apps/web/src/style.css">
+<link rel="stylesheet" href="../conseils/maquette.css">
+<link rel="stylesheet" href="maquette.css">
+<style>:root{color-scheme:light}</style>
+</head>
+<body>
+<div class="phone">
+  <p>Sur ton téléphone, sans ouvrir MTM</p>
+  <div class="push"><small>MTM, 7 h 12</small><strong>Ta paie est arrivée</strong><span>Ton plan prévoit un virement vers ton LEP ce mois-ci.</span></div>
+  <div class="push"><small>MTM, dimanche</small><strong>Virement vers ton LEP : vu et coché</strong><span>Ta réserve avance. Détail dans ton carnet.</span></div>
+</div>
+<div class="shell">
+<nav aria-label="Écrans">
+<a href="#" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4.5 11.6a2 2 0 0 1 .7-1.5l5.5-4.8a2 2 0 0 1 2.6 0l5.5 4.8a2 2 0 0 1 .7 1.5V17a2.5 2.5 0 0 1-2.5 2.5h-2v-3a2.5 2.5 0 0 0-5 0v3H7A2.5 2.5 0 0 1 4.5 17z"/></svg><span>Accueil</span></a>
+<a href="#"><svg viewBox="0 0 24 24"><path d="M6 20V5.2c3.7-1.8 7 1.8 11.2.3.5-.2.8 0 .8.5v6.2c0 .5-.2.8-.7 1C13 14.6 9.7 11.2 6 13"/></svg><span>Long terme</span></a>
+<a href="#"><svg viewBox="0 0 24 24"><path d="M4 16.5l4.2-5.2a1 1 0 0 1 1.5-.1l2.4 2.3a1 1 0 0 0 1.5-.2L17 8M14 7.5h3.5V11"/></svg><span>Court terme</span></a>
+<a href="#"><svg viewBox="0 0 24 24"><path d="M16.5 5H7a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3H7.5M15.5 13.75h.5"/></svg><span>Comptes</span></a>
+</nav>
+<main>
+<h1 class="visually-hidden">Accueil</h1>
+<section class="beacon today">
+  <p class="day">Aujourd’hui, mardi 29 décembre</p>
+  <h2>Ta paie est arrivée. Vire 600 € vers ton LEP</h2>
+  <p>Fais le virement depuis l’application de ta banque. MTM le verra passer et le cochera pour toi.</p>
+  <ol class="trail"><li class="done walked"><span>LEP</span></li><li class="now"><span>Réserve</span></li><li><span>PEA</span></li><li><span>Investir</span></li></ol>
+  <p class="checks">Réserve : 3 550 € sur 5 400 €. Complète en avril à ce rythme.</p>
+  <div class="actions"><a class="button" href="#">Voir comment faire</a><button type="button" class="quiet">Me le rappeler ce soir</button></div>
+</section>
+<section class="log">
+  <h2>Carnet de route</h2>
+  <ol>
+    <li class="todo"><p class="date">Aujourd’hui, 7 h 12</p><h3>Paie reçue sur ton compte courant</h3><p>Comme chaque mois autour du 28. Le virement vers ton LEP reste à faire.</p></li>
+    <li><p class="date">Hier</p><h3>Simulation : ton ordre a été exécuté</h3><p>Acheté à l’ouverture. Ton cours de sortie est en place : tu n’as rien à surveiller.</p></li>
+    <li class="verified"><p class="date">Dimanche 27 décembre</p><h3>Virement de 600 € vers ton LEP, vérifié</h3><p>MTM l’a vu arriver sur ton livret. Ta réserve est remplie aux deux tiers.</p></li>
+    <li><p class="date">Samedi 26 décembre</p><h3>Le taux du Livret A baisse à 1,7 % le 1er février</h3><p>Ton plan est recalculé. Ta réserve reste au bon endroit.</p><small>Source : banque-france.fr, lue le 26 décembre</small></li>
+    <li class="todo"><p class="date">Dans 14 jours</p><h3>Ton accord avec LCL arrive à sa fin</h3><p>Sans renouvellement, MTM ne pourra plus lire ce compte.</p><div class="actions"><button type="button" class="quiet">Renouveler l’accord</button></div></li>
+  </ol>
+  <a href="#">Tout le carnet</a>
+</section>
+<section class="money">
+  <h2>Ton argent</h2>
+  <p class="figure">6 230 €</p>
+  <p class="hint">+ 412 € en 30 jours, dont 600 € mis de côté par toi</p>
+  <svg class="spark" viewBox="0 0 300 72" preserveAspectRatio="none" aria-hidden="true"><path stroke="var(--encre)" d="M2 58h40v-6h52v4h38V34h60v6h44V18h62"/></svg>
+</section>
+<section class="ahead">
+  <h2>Si tu continues ainsi</h2>
+  <dl>
+    <dt>En avril</dt><dd>Réserve complète</dd>
+    <dt>En mai</dt><dd>Premier versement à long terme</dd>
+    <dt>Dans 5 ans</dt><dd>Entre 38 000 € et 47 000 €</dd>
+  </dl>
+  <p class="hint">Fourchette calculée avec trois hypothèses de rendement, affichées dans Long terme. Ce n’est pas une prévision.</p>
+</section>
+</main>
+</div>
+</body>
+</html>

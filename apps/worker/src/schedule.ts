@@ -21,12 +21,14 @@ import {
   weekOf,
   type WeekLog,
 } from "@mtm/core";
+import { bankClient, refresh } from "./bank.ts";
 import { parisDay, readContent, writeContent } from "./contents.ts";
 import type { Env } from "./index.ts";
 import { claude, collect, isActive, type Job, latestJob, queue, reports, type Save, submit } from "./jobs.ts";
 import { readMarket, runSimulation } from "./prices.ts";
 import { readRates } from "./rates.ts";
 import { readState, situationOf, type State } from "./state.ts";
+import { readSignals, runWatch } from "./watch.ts";
 import type { WrittenAdvice } from "./writers.ts";
 
 /** Une étape en panne n'arrête pas les suivantes : le prochain passage la reprendra. */
@@ -41,13 +43,18 @@ async function attempt(name: string, step: () => Promise<unknown>) {
 /** Toutes les demi-heures. Chaque tâche est sans effet si elle est déjà faite. */
 export async function tick(env: Env, now: Date, request: typeof fetch = (...args) => fetch(...args)) {
   await attempt("taux", () => readRates(env.DB, request, now));
+  const bank = bankClient(env, request);
+  if (bank) await attempt("banques", () => refresh(env.DB, bank, null, now));
   const key = env.EODHD_API_KEY;
   if (key) await attempt("cours", () => runSimulation(env.DB, key, request, now));
-  if (!env.ANTHROPIC_API_KEY) return;
-  const client = claude(env.ANTHROPIC_API_KEY, request);
-  await attempt("relevé des réponses", () => collect(env.DB, client, now, save(env.DB)));
-  await attempt("demandes", () => plan(env.DB, now));
-  await attempt("dépôt", () => submit(env.DB, client, now));
+  if (env.ANTHROPIC_API_KEY) {
+    const client = claude(env.ANTHROPIC_API_KEY, request);
+    await attempt("relevé des réponses", () => collect(env.DB, client, now, save(env.DB)));
+    await attempt("demandes", () => plan(env.DB, now));
+    await attempt("dépôt", () => submit(env.DB, client, now));
+  }
+  // En dernier : elle constate ce que les étapes précédentes ont changé.
+  await attempt("veille", async () => runWatch(env.DB, await readFacts(env.DB), request, now));
 }
 
 export async function readFacts(db: D1Database): Promise<Fact[]> {
@@ -56,14 +63,15 @@ export async function readFacts(db: D1Database): Promise<Fact[]> {
 }
 const readRules = async (db: D1Database) => currentRules(await readFacts(db));
 
-export async function readBundle(env: Env): Promise<AdviceBundle> {
-  const [facts, landmarks, advice, comparison, jobs, market] = await Promise.all([
+export async function readBundle(env: Env, now = new Date()): Promise<AdviceBundle> {
+  const [facts, landmarks, advice, comparison, jobs, market, signals] = await Promise.all([
     readFacts(env.DB),
     readContent<Landmarks>(env.DB, "reperes"),
     readContent<Advice>(env.DB, "conseils"),
     readContent<Comparison>(env.DB, "comparatifs"),
     reports(env.DB),
     readMarket(env.DB),
+    readSignals(env.DB, now),
   ]);
   return {
     configured: Boolean(env.ANTHROPIC_API_KEY),
@@ -74,6 +82,7 @@ export async function readBundle(env: Env): Promise<AdviceBundle> {
     comparison: comparison?.body ?? null,
     jobs,
     market: { configured: Boolean(env.EODHD_API_KEY), ...market },
+    signals,
   };
 }
 

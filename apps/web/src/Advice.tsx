@@ -1,7 +1,7 @@
-import { actionTitle, type AdviceBundle, daysBetween, type Fact, FACTS, type JobReport, type Plan, recentChanges, type StepId } from "@mtm/core";
+import { actionTitle, type AdviceBundle, daysBetween, type JobReport, type Plan, type StepId } from "@mtm/core";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "./Form.tsx";
-import { day, percent, round } from "./format.ts";
+import { day, round } from "./format.ts";
 import { follow } from "./router.ts";
 import { refreshAdvice } from "./store.ts";
 
@@ -17,46 +17,6 @@ export function Source({ url, readOn }: { url: string; readOn: string }) {
       </a>
       , lue le {day(readOn)}
     </small>
-  );
-}
-
-const shown = (f: Fact, value: number) => (FACTS[f.id].unit === "%" ? percent(value) : round(value));
-
-export function Changes({ bundle }: { bundle: AdviceBundle | null }) {
-  if (!bundle) return null;
-  const items: { key: string; date: string; title: string; text: string; source: string; readOn: string }[] = [
-    ...recentChanges(bundle.facts, today()).map((f) => ({
-      key: f.id,
-      date: `Depuis le ${day(f.changedOn)}`,
-      title: `${FACTS[f.id].name} : ${shown(f, f.value)}, au lieu de ${shown(f, f.previous)}`,
-      text: "MTM utilise déjà cette valeur dans tes calculs.",
-      source: f.source,
-      readOn: f.readOn,
-    })),
-    ...(bundle.advice?.changes ?? []).map(({ news, forYou }) => ({
-      key: news.id,
-      date: news.day ? `Le ${day(news.day)}` : `Relevé le ${day(news.readOn)}`,
-      title: news.title,
-      text: forYou,
-      source: news.source,
-      readOn: news.readOn,
-    })),
-  ].slice(0, 3);
-  if (items.length === 0) return null;
-  return (
-    <section className="changes">
-      <h2>Ce qui a changé</h2>
-      <ul>
-        {items.map((i) => (
-          <li key={i.key}>
-            <p className="date">{i.date}</p>
-            <h3>{i.title}</h3>
-            <p>{i.text}</p>
-            <Source url={i.source} readOn={i.readOn} />
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

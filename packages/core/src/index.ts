@@ -15,3 +15,4 @@ export * from "./bank.ts";
 export * from "./indicators.ts";
 export * from "./situation.ts";
 export * from "./assistant.ts";
+export * from "./watch.ts";

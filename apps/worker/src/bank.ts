@@ -260,28 +260,45 @@ export function pickBalance(list: Balance[]) {
   return (best ?? euros[0])?.balance_amount.amount;
 }
 
-/** Les banques n'exigent pas toutes les mêmes informations : on n'envoie que celles qu'elles demandent. */
+/** Ce que la banque peut savoir de la personne devant l'écran. L'adresse vient de Cloudflare. */
+const PSU: Record<string, string> = {
+  "Psu-Ip-Address": "cf-connecting-ip",
+  "Psu-User-Agent": "user-agent",
+  "Psu-Referer": "referer",
+  "Psu-Accept": "accept",
+  "Psu-Accept-Charset": "accept-charset",
+  "Psu-Accept-Encoding": "accept-encoding",
+  "Psu-Accept-Language": "accept-language",
+};
+/**
+ * Annonce que la personne est présente : la lecture ne compte pas dans le quota des lectures automatiques.
+ * Règle d'Enable Banking : tous les en-têtes exigés par la banque, ou aucun.
+ */
 function psuHeaders(required: string[], incoming: Headers) {
-  const from: Record<string, string> = { "psu-ip-address": "cf-connecting-ip" };
-  const out: Record<string, string> = {};
-  for (const name of required) {
-    const value = incoming.get(from[name.toLowerCase()] ?? name.toLowerCase().replace(/^psu-/, ""));
-    if (value) out[name] = value;
-  }
-  return out;
+  const out = Object.fromEntries(Object.entries(PSU).flatMap(([name, from]) => (incoming.get(from) ? [[name, incoming.get(from)!]] : [])));
+  const sent = new Set(Object.keys(out).map((n) => n.toLowerCase()));
+  return required.every((n) => sent.has(n.toLowerCase())) ? out : {};
 }
 
-/** Relève les soldes des connexions lues il y a plus de six heures, ou un quart d'heure après une panne. */
-export async function refresh(db: D1Database, call: Call, incoming: Headers, now: Date) {
+/** Sans personne devant l'écran, beaucoup de banques n'acceptent que quatre lectures par jour : MTM en fait trois. */
+const BACKGROUND_MS = 8 * 3600 * 1000;
+const BACKGROUND_RETRY_MS = 4 * 3600 * 1000;
+
+/**
+ * Relève les soldes des connexions dont la dernière lecture est assez ancienne.
+ * `incoming` : les en-têtes de l'appareil ouvert, ou null pour une lecture en arrière-plan.
+ */
+export async function refresh(db: D1Database, call: Call, incoming: Headers | null, now: Date) {
   const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
   // La tentative est notée avant l'appel : deux appareils ouverts ensemble ne consomment qu'une lecture.
   const [due] = await db.batch<Row>([
     db
       .prepare(
         `UPDATE bank_connections SET attempted_at = ?1
-         WHERE attempted_at IS NULL OR attempted_at < CASE WHEN error = 'échec' THEN ?3 ELSE ?2 END RETURNING *`,
+         WHERE (attempted_at IS NULL OR attempted_at < CASE WHEN error = 'échec' THEN ?3 ELSE ?2 END)
+           AND (?4 OR error IS NOT 'expiré') RETURNING *`,
       )
-      .bind(now.toISOString(), before(BANK_INTERVAL_MS), before(RETRY_MS)),
+      .bind(now.toISOString(), before(incoming ? BANK_INTERVAL_MS : BACKGROUND_MS), before(incoming ? RETRY_MS : BACKGROUND_RETRY_MS), incoming ? 1 : 0),
   ]);
   const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(now);
   for (const row of due!.results) {
@@ -290,7 +307,7 @@ export async function refresh(db: D1Database, call: Call, incoming: Headers, now
     if (row.valid_until <= now.toISOString()) error = "expiré";
     else
       try {
-        const headers = psuHeaders(JSON.parse(row.psu_headers), incoming);
+        const headers = incoming ? psuHeaders(JSON.parse(row.psu_headers), incoming) : {};
         for (const { uid, accountId, unsure } of JSON.parse(row.accounts) as Linked[]) {
           const { balances } = await call<{ balances: Balance[] }>("GET", `/accounts/${encodeURIComponent(uid)}/balances`, undefined, headers);
           const amount = pickBalance(balances);

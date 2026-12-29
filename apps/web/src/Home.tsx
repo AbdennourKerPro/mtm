@@ -2,9 +2,10 @@ import { type Account, computePortfolio, idleCash, isSavings, LEVELS, type Pocke
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
 import { activeStep, levelTrail, useJourney } from "./journey.ts";
-import { actionOf, AdviceByline, Changes } from "./Advice.tsx";
+import { actionOf, AdviceByline } from "./Advice.tsx";
 import { accountName, day, gain, money, percent, POCKETS, round } from "./format.ts";
 import { useInstall } from "./install.ts";
+import { entriesOf, LogSection, Today, todaySignal } from "./Log.tsx";
 import { months, stepTitle } from "./Plan.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import { follow } from "./router.ts";
@@ -27,16 +28,24 @@ export function Home({ store }: { store: Snapshot }) {
     })
     .filter((p) => !p.value.isZero());
 
+  const urgent = view && store.accounts.length > 0 ? todaySignal(store.advice) : null;
+  const hasLog = entriesOf(store.advice).some((e) => e.key !== urgent?.key);
+  const wealth = <Money store={store} history={history} />;
+
   return (
     <>
-      {store.accounts.length === 0 ? <FirstAccounts described={view !== null} store={store} /> : <NextStep view={view} store={store} />}
+      {store.accounts.length === 0 ? (
+        <FirstAccounts described={view !== null} store={store} />
+      ) : urgent ? (
+        <Today signal={urgent} store={store} />
+      ) : (
+        <NextStep view={view} store={store} />
+      )}
       {history.length > 0 && (
         <div className="layout">
+          <div className="side">{hasLog ? <LogSection store={store} except={urgent?.key ?? null} /> : wealth}</div>
           <div className="side">
-            <Changes bundle={store.advice} />
-            <Money store={store} history={history} />
-          </div>
-          <div className="side">
+            {hasLog && wealth}
             {(pockets.length > 1 || paper) && (
               <ul className="lines">
                 {pockets.map((p) => (

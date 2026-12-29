@@ -9,8 +9,8 @@ Application web installable, servie par un Worker Cloudflare sur mtm.abdennour.t
 | Dossier | Contenu |
 | --- | --- |
 | `apps/web` | Application (React, Vite, hors connexion) |
-| `apps/worker` | API, synchronisation, passage planifié, conseils de Claude, cours de Bourse, banques et contrôle d'accès |
-| `packages/core` | Journal, positions, prix de revient, indicateurs, plan par étapes, niveaux et simulation, lecture des CSV |
+| `apps/worker` | API, synchronisation, passage planifié, veille et notifications, conseils de Claude, cours de Bourse, banques et contrôle d'accès |
+| `packages/core` | Journal, signaux, positions, prix de revient, indicateurs, plan par étapes, niveaux et simulation, lecture des CSV |
 | `migrations` | Schéma de la base D1 |
 
 ## Développer
@@ -33,7 +33,7 @@ Le journal est en ajout seul : la base refuse toute modification ou suppression 
 
 ## Connexions bancaires
 
-Facultatives. Le Worker lit les soldes par [Enable Banking](https://enablebanking.com/docs/api/linked-accounts/), en mode restreint à ses propres comptes. L'accord demandé couvre les soldes seulement : ni le détail des opérations, ni les paiements. Une banque est relue à l'ouverture de l'application, au plus une fois toutes les six heures. Si elle exige l'adresse IP ou le navigateur de l'utilisateur, ils lui sont transmis.
+Facultatives. Le Worker lit les soldes par [Enable Banking](https://enablebanking.com/docs/api/linked-accounts/), en mode restreint à ses propres comptes. L'accord demandé couvre les soldes seulement : ni le détail des opérations, ni les paiements. Une banque est relue trois fois par jour en arrière-plan, et à l'ouverture de l'application si le dernier relevé a plus de six heures. À l'ouverture seulement, l'adresse IP et le navigateur de l'appareil sont transmis à Enable Banking, pour que la lecture ne compte pas dans le quota automatique de la banque.
 
 1. Créer une application Production chez Enable Banking, avec l'adresse de retour `https://mtm.abdennour.tech/api/bank/callback`, et y relier ses comptes.
 2. Ajouter deux secrets au Worker, depuis Cloudflare : `ENABLE_BANKING_APP_ID` et `ENABLE_BANKING_KEY` (contenu du fichier .pem). Ils ne passent jamais par ce dépôt.
@@ -53,6 +53,12 @@ Toutes les demi-heures, le Worker (`apps/worker/src/schedule.ts`) dépose des de
 Les consignes et le contrôle des réponses sont dans `apps/worker/src/writers.ts`. Une réponse hors format est rejetée, un fait sans page réellement lue sur un domaine autorisé est écarté, et les montants de la personne sont toujours insérés par le code. Les travaux qui cherchent sur Internet ne reçoivent rien de personnel. Sans conseil valide, les écrans affichent leurs textes calculés. L'accueil montre l'état de chaque travail et les jetons consommés.
 
 Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis par type de compte, revenus et dépenses, résultats du plan) et `describeActive` (niveau et journal fictif). Le texte exact est affiché dans l'application. Ni nom de banque ou de compte, ni revenu fiscal, ni journal réel. Rien de tout cela n'est écrit dans les journaux de Cloudflare.
+
+## Veille et notifications
+
+À la fin de chaque passage planifié, `watch` (`packages/core/src/watch.ts`) relit l'état du moment et en tire des signaux : étape franchie, taux qui change, argent qui dort, accord bancaire qui se termine. Tout est calculé et rédigé par le code, sans Claude. Chaque signal a une clé stable, donc n'est enregistré qu'une fois (table `signals`). Ils forment le carnet de route de l'application.
+
+Les notifications passent par Web Push, sans service payant (`apps/worker/src/push.ts`) : contenu chiffré pour l'appareil, une par jour au plus sauf urgence, rien pendant les heures calmes, aucun montant sauf réglage contraire. Le Worker crée lui-même ses clés de signature au premier besoin et les garde dans la base (`advice`, clé `vapid`). Effacer cette ligne oblige à réactiver les notifications sur chaque appareil.
 
 ## Leçons
 

@@ -67,17 +67,17 @@ export function AccountForm({ account, envelope: initial = "Livret A", onClose }
   );
 }
 
-export function BalanceForm({ account, onClose }: { account: Account; onClose: () => void }) {
+export function BalanceForm({ account, onClose }: { account: Account; onClose: (saved?: boolean) => void }) {
   const [error, setError] = useState("");
   return (
-    <Dialog title={`Solde de ${account.name}`} onClose={onClose}>
+    <Dialog title={`Solde de ${account.name}`} onClose={() => onClose()}>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
           const amount = parseAmount(String(new FormData(e.currentTarget).get("balance")));
           if (amount === null) return setError("Le solde doit être un nombre, par exemple 1 250,40.");
           await addBalance(account.id, amount);
-          onClose();
+          onClose(true);
         }}
       >
         <Field label="Solde affiché par ta banque aujourd’hui">
