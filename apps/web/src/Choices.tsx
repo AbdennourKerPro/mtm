@@ -19,6 +19,7 @@ export function MyChoices({ view, store }: { view: PlanView; store: Snapshot }) 
     { id: "plateforme", name: "Plateforme", value: choices.platform && PLATFORM_NAMES[choices.platform] },
     { id: "fonds", name: "Fonds", value: fund },
     { id: "versement", name: "Jour du versement", value: choices.day === null ? null : choices.day === 1 ? "Le 1er du mois" : `Le ${choices.day} du mois` },
+    { id: "fonds", name: "Si ton fonds baisse beaucoup", value: choices.fall && `« ${choices.fall} »` },
   ];
   const five = fiveYears(store.accounts.find((a) => a.envelope === "PEA") ?? null, choices);
   return (
@@ -51,10 +52,10 @@ export function MyChoices({ view, store }: { view: PlanView; store: Snapshot }) 
         {invests ? (
           <ul>
             {lines.map((l) => (
-              <li key={l.id}>
+              <li key={l.name}>
                 <span>
                   {l.name}
-                  <strong>{l.value ?? "Pas encore choisi"}</strong>
+                  <strong>{l.value ?? "Pas encore décidé"}</strong>
                 </span>
                 <a href={gesturePath(l.id)} onClick={follow} aria-label={`${l.value ? "Changer" : "Choisir"} : ${l.name}`}>
                   {l.value ? "Changer" : "Choisir"}

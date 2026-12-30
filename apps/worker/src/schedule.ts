@@ -91,7 +91,7 @@ export async function readBundle(env: Env, now = new Date()): Promise<AdviceBund
     readContent<Comparison>(env.DB, "comparatifs"),
     readContent<Procedure[]>(env.DB, "demarches"),
     reports(env.DB),
-    readMarket(env.DB),
+    readMarket(env.DB, now),
     readSignals(env.DB, now),
     readFlows(env.DB, now),
     readContent(env.DB, "bilan"),

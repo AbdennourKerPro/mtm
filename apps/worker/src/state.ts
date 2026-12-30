@@ -63,7 +63,7 @@ export async function readState(db: D1Database, now: Date, rules: Rules): Promis
     const profile = (documents.find((d) => d.key === "profile")?.body as Profile | undefined) ?? null;
     const today = parisDay(now);
     const { progress, trades } = tradesOf(documents);
-    const [quoted, flows] = await Promise.all([readMarket(db), readFlows(db, now)]);
+    const [quoted, flows] = await Promise.all([readMarket(db, now), readFlows(db, now)]);
     const values = manualValues(documents.find((d) => d.key === "valeurs")?.body);
     const market = { ...quoted, held: withValues(quoted.held, values) };
     const reserves = reservesOf(accounts, computePortfolio(events, market.held));

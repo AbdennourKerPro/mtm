@@ -283,7 +283,10 @@ export function OpeningDate({ choices }: { choices: Choices }) {
   );
 }
 
-export function PaymentDay({ choices }: { choices: Choices }) {
+/** `paidOn` : jour de la dernière paie vue, pour proposer le lendemain. */
+export function PaymentDay({ choices, paidOn }: { choices: Choices; paidOn: string | null }) {
+  const usual = paidOn ? Number(paidOn.slice(8)) + 1 : 5;
+  const proposed = usual > LAST_DAY ? 1 : usual;
   return (
     <form
       onSubmit={(e) => {
@@ -291,8 +294,8 @@ export function PaymentDay({ choices }: { choices: Choices }) {
         void saveChoices({ ...choices, day: Number(new FormData(e.currentTarget).get("day")) });
       }}
     >
-      <Field label="Jour de chaque mois" hint={`Jusqu’au ${LAST_DAY}, pour qu’il existe tous les mois.`}>
-        <select name="day" defaultValue={choices.day ?? 5}>
+      <Field label="Jour de chaque mois" hint={`${paidOn && choices.day === null ? "MTM propose le lendemain de ta paie. " : ""}Jusqu’au ${LAST_DAY}, pour qu’il existe tous les mois.`}>
+        <select name="day" defaultValue={choices.day ?? proposed}>
           {Array.from({ length: LAST_DAY }, (_, i) => (
             <option key={i} value={i + 1}>
               {i === 0 ? "Le 1er" : `Le ${i + 1}`}

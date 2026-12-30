@@ -684,6 +684,7 @@ main > .hint {
 .ahead-of,
 .procedure,
 .pea-state,
+.month-card,
 .ranked {
   display: grid;
   align-content: start;
@@ -697,8 +698,41 @@ main > .hint {
 .journey,
 .ahead-of,
 .procedure,
-.pea-state {
+.pea-state,
+.month-card {
   gap: 0.5rem;
+}
+.year > div {
+  display: grid;
+  gap: 0.75rem;
+}
+.year .actions {
+  align-items: center;
+}
+/* Les parts du mois : un point plein quand MTM l'a constaté. */
+.parts li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 0.625rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 18%, transparent);
+}
+.parts li::before {
+  content: "";
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.parts li.ok::before {
+  background: currentColor;
+}
+.parts small {
+  display: block;
+  color: inherit;
+  font-size: 0.875rem;
 }
 .procedure :is(ul, ol) {
   display: grid;
@@ -710,6 +744,7 @@ main > .hint {
   list-style: disc;
 }
 .situation dl,
+.year dl,
 .pea-state dl {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -717,6 +752,8 @@ main > .hint {
 }
 .situation dt,
 .situation dd,
+.year dt,
+.year dd,
 .pea-state dt,
 .pea-state dd {
   padding: 0.625rem 0;
@@ -724,6 +761,7 @@ main > .hint {
   font-size: 1rem;
 }
 .situation dd,
+.year dd,
 .pea-state dd {
   text-align: right;
 }

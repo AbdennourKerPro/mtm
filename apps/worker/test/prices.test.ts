@@ -159,7 +159,7 @@ describe("titres réellement détenus", () => {
     await at("2027-01-05T20:30:00Z");
     expect(searches).toEqual([]);
     expect(calls.map((c) => c.asset)).toEqual(["AI"]);
-    expect(await market()).toMatchObject({ held: { FR0000120073: [["2027-01-04", 100], ["2027-01-05", 95]] }, unpriced: [], closes: {} });
+    expect(await market()).toMatchObject({ held: { FR0000120073: [["2027-01-04", 100], ["2027-01-05", 95]] }, highs: { FR0000120073: ["2027-01-04", 100] }, unpriced: [], closes: {} });
   });
   it("cherche les autres par code ISIN, une seule fois, à Paris de préférence", async () => {
     found[ISIN] = [

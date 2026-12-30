@@ -90,8 +90,8 @@ describe("parcours à long terme", () => {
   });
 
   it("écarte un réglage illisible sans perdre le reste", () => {
-    expect(pathChoices(undefined)).toEqual({ done: [], way: null, platform: null, newBank: null, auto: null, fund: null, day: null, openedOn: null, statementOn: null });
-    expect(pathChoices({ done: ["ranger", "cap", 3], way: "toString", platform: "fortuneo", fund: "  ", day: 31, openedOn: "hier" })).toEqual({ done: ["ranger"], way: null, platform: "fortuneo", newBank: null, auto: null, fund: null, day: null, openedOn: null, statementOn: null });
+    expect(pathChoices(undefined)).toEqual({ done: [], way: null, platform: null, newBank: null, auto: null, fund: null, day: null, openedOn: null, statementOn: null, fall: null });
+    expect(pathChoices({ done: ["ranger", "cap", 3], way: "toString", platform: "fortuneo", fund: "  ", day: 31, openedOn: "hier" })).toEqual({ done: ["ranger"], way: null, platform: "fortuneo", newBank: null, auto: null, fund: null, day: null, openedOn: null, statementOn: null, fall: null });
   });
 
   it("décrit le parcours sans nommer la plateforme ni le fonds", () => {

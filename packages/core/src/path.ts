@@ -96,8 +96,11 @@ export interface Choices {
   openedOn: string | null;
   /** Jour où le journal a été comparé à un relevé de la plateforme. */
   statementOn: string | null;
+  /** Ce que la personne se promet de faire en cas de forte baisse, avec ses mots. Ne part jamais chez Claude. */
+  fall: string | null;
 }
 export const FUND_LIMIT = 80;
+export const FALL_LIMIT = 200;
 export const LAST_DAY = 28;
 
 /** Une valeur illisible redevient « pas encore choisi », sans perdre les autres. */
@@ -114,6 +117,7 @@ export function pathChoices(body: unknown): Choices {
     day: Number.isInteger(b.day) && (b.day as number) >= 1 && (b.day as number) <= LAST_DAY ? (b.day as number) : null,
     openedOn: isDate(b.openedOn) ? b.openedOn : null,
     statementOn: isDate(b.statementOn) ? b.statementOn : null,
+    fall: typeof b.fall === "string" && b.fall.trim() ? b.fall.trim().slice(0, FALL_LIMIT) : null,
   };
 }
 
