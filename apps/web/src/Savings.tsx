@@ -1,4 +1,5 @@
 import { bookPhrase, type Ladder } from "@mtm/core";
+import { Source } from "./Advice.tsx";
 import { percent, round } from "./format.ts";
 import { Term } from "./Lexicon.tsx";
 import { follow } from "./router.ts";
@@ -62,5 +63,29 @@ export function LadderList({ ladder }: { ladder: Ladder }) {
   );
 }
 
-/** Au-delà des plafonds : des familles à comprendre, sans en classer une. */
-const Beyond = ({ amount }: { amount: number }) => <p>{round(amount)} dépassent les plafonds.</p>;
+/** Relevé le 31 décembre 2026. Des familles à comprendre, sans en classer une. */
+const FAMILIES = [
+  { name: "Compte à terme", text: "Tu bloques une somme pour une durée fixée. S’il est à taux fixe, tu connais le gain d’avance. En sortant avant, tu perds une partie des intérêts. Ils sont imposés.", url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F2372" },
+  { name: "Livret bancaire ordinaire", text: "La banque fixe son taux et peut le changer. Les intérêts sont imposés.", url: "https://www.lafinancepourtous.com/pratique/placements/epargne-disponible-non-reglementee/livrets-bancaires-et-super-livrets/" },
+  { name: "Fonds en euros d’une assurance vie", text: "Le capital est en général garanti, hors frais de gestion : lis le contrat. L’argent peut mettre jusqu’à deux mois à revenir, donc il ne remplace pas la réserve.", url: "https://www.abe-infoservice.fr/fr/assurance/assurance-vie/que-faut-il-savoir-si-vous-avez-conclu-un-contrat-dassurance-vie" },
+];
+function Beyond({ amount }: { amount: number }) {
+  return (
+    <details>
+      <summary>Où mettre les {round(amount)} qui dépassent</summary>
+      <dl>
+        {FAMILIES.map((f) => (
+          <div key={f.name}>
+            <dt>{f.name}</dt>
+            <dd>
+              {f.text} <Source url={f.url} readOn="2026-12-31" />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="hint">
+        Dans une même banque, comptes et livrets ordinaires sont garantis jusqu’à 100 000 € au total. MTM ne classe pas ces solutions : compare le taux après impôt et la durée de blocage.
+      </p>
+    </details>
+  );
+}
