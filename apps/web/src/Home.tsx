@@ -1,17 +1,16 @@
-import { type Account, computePortfolio, idleCash, inEuros, isSavings, LEVELS, type Pocket, rulesAreStale, type StepId, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
+import { type Account, computePortfolio, gestureText, idleCash, inEuros, isSavings, LEVELS, placeOf, type Pocket, rulesAreStale, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
 import { AmountsToggle } from "./amounts.tsx";
 import { activeStep, levelTrail, useJourney } from "./journey.ts";
 import { actionOf, AdviceByline } from "./Advice.tsx";
-import { accountName, day, gain, money, percent, POCKETS, round } from "./format.ts";
+import { POCKETS, accountName, day, gain, glued, money, percent, round } from "./format.ts";
 import { useInstall } from "./install.ts";
 import { entriesOf, LogSection, Today, todaySignal } from "./Log.tsx";
-import { months, stepTitle } from "./Plan.tsx";
 import { Ahead } from "./Projection.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import { follow } from "./router.ts";
-import { type Snapshot, toggleDone } from "./store.ts";
+import { type Snapshot, toggleWeek } from "./store.ts";
 import { planTrail, Trail, type TrailData } from "./Trail.tsx";
 import { type PlanView, usePlan } from "./usePlan.ts";
 import { WealthChart } from "./WealthChart.tsx";
@@ -170,55 +169,31 @@ function Lane({ name, trail, title, actions, children }: { name: string; trail?:
 }
 
 function LongLane({ view, store }: { view: PlanView; store: Snapshot }) {
-  const { plan, reserves } = view;
-  const link = (text: string) => (
-    <a className="button" href="/long-terme" onClick={follow}>
-      {text}
-    </a>
-  );
-  const index = plan.steps.findIndex((s) => s.state === "maintenant");
-  const advised = plan.overspending ? null : actionOf(store.advice, "long", plan.steps[index]?.id ?? null, plan);
-  if (advised)
-    return (
-      <Lane
-        name={index < 0 ? "Long terme" : `Long terme, étape ${index + 1} sur ${plan.steps.length}`}
-        trail={planTrail(plan)}
-        title={advised.title}
-        actions={
-          <>
-            {link(index < 0 ? "Voir mon plan" : "Voir l’étape")}
-            <Done lane="long" store={store} />
-          </>
-        }
-      >
-        <p>{advised.why}</p>
-      </Lane>
-    );
-  if (index < 0) {
-    const investing = plan.steps.some((s) => s.id === "investir");
-    return (
-      <Lane name="Long terme" trail={planTrail(plan)} title={investing ? "Continue tes versements chaque mois" : "Ta réserve est complète"} actions={link("Voir mon plan")}>
-        <p>
-          {investing
-            ? "Ta réserve est prête et tes placements ont commencé. La régularité fait le reste."
-            : "Tu auras besoin de ton argent dans moins de cinq ans : garde-le sur des livrets, sans risque de perte."}
-        </p>
-      </Lane>
-    );
-  }
-  const { id } = plan.steps[index]!;
+  const { path, plan, context, reserves } = view;
+  const id = path.current?.gesture;
+  const text = id ? gestureText(id, context, round) : { title: "Ta réserve est complète", text: "Tu auras besoin de ton argent dans moins de cinq ans : garde-le sur des livrets, sans risque de perte." };
+  const why = store.advice?.advice?.gestures?.find((g) => g.id === id)?.why;
   return (
-    <Lane name={`Long terme, étape ${index + 1} sur ${plan.steps.length}`} trail={planTrail(plan)} title={stepTitle(view, id)} actions={link("Voir l’étape")}>
-      <p>{plan.overspending ? "Tes dépenses dépassent tes revenus : équilibre d’abord ton mois, puis avance vers cette étape." : why(view, id)}</p>
-      {id === "reserve" && <progress value={Math.min(Math.max(0, reserves.savings), plan.cushionTarget)} max={plan.cushionTarget || 1} aria-label="Réserve constituée" />}
+    <Lane
+      name={id ? `Long terme. ${placeOf(path, id)}` : "Long terme"}
+      trail={planTrail(plan)}
+      title={text.title}
+      actions={
+        <a className="button" href="/long-terme" onClick={follow}>
+          {id ? "Ouvrir ce geste" : "Voir mon parcours"}
+        </a>
+      }
+    >
+      <p>{plan.overspending ? "Tes dépenses dépassent tes revenus : équilibre d’abord ton mois, puis avance vers ce geste." : glued(why ?? text.text)}</p>
+      {id === "objectif" && <progress value={Math.min(Math.max(0, reserves.savings), plan.cushionTarget)} max={plan.cushionTarget || 1} aria-label="Réserve constituée" />}
     </Lane>
   );
 }
 
-function Done({ lane, store }: { lane: "long" | "court"; store: Snapshot }) {
-  const done = store.week.done.includes(lane);
+function Done({ store }: { store: Snapshot }) {
+  const done = store.week.done.includes("court");
   return (
-    <button type="button" className="quiet" aria-pressed={done} onClick={() => void toggleDone(lane)}>
+    <button type="button" className="quiet" aria-pressed={done} onClick={() => void toggleWeek()}>
       {done ? "Fait. Annuler" : "C’est fait"}
     </button>
   );
@@ -229,7 +204,7 @@ function ActiveLane({ view, store }: { view: PlanView; store: Snapshot }) {
   const { level } = journey.status;
   const step = activeStep(store, journey);
   // Les leçons et les changements de niveau avancent en cours de semaine : leur texte reste calculé.
-  const advised = step.action === "ordre" ? actionOf(store.advice, "court", level, view.plan) : null;
+  const advised = step.action === "ordre" ? actionOf(store.advice, level, view.plan) : null;
   return (
     <Lane
       name={level === 0 ? "Court terme" : `Court terme, niveau ${level} sur ${LEVELS.length}`}
@@ -240,7 +215,7 @@ function ActiveLane({ view, store }: { view: PlanView; store: Snapshot }) {
           <a className="button" href="/court-terme" onClick={follow}>
             {step.open}
           </a>
-          {advised && <Done lane="court" store={store} />}
+          {advised && <Done store={store} />}
         </>
       }
     >
@@ -248,15 +223,6 @@ function ActiveLane({ view, store }: { view: PlanView; store: Snapshot }) {
     </Lane>
   );
 }
-
-const why = ({ plan, rules }: PlanView, id: StepId): string =>
-  ({
-    dettes: "Un crédit cher coûte en général plus que ce qu’un placement rapporte. Le rembourser passe avant tout le reste.",
-    lep: `C’est un livret garanti qui rapporte ${percent(rules.lep.rate)}, contre ${percent(rules.livretA.rate)} pour le Livret A. Il est réservé aux revenus modestes.`,
-    reserve: `Il te manque ${round(plan.cushionMissing)}. Vise ${months(plan.cushionMonths)} de dépenses, pour encaisser un coup dur.`,
-    pea: "C’est l’enveloppe la plus avantageuse pour investir en actions sur la durée. Une petite somme suffit pour l’ouvrir.",
-    investir: "À date fixe, sur un fonds diversifié. Sa valeur peut baisser : n’y mets que l’argent dont tu te passeras longtemps.",
-  })[id];
 
 const RANGES = [
   { name: "30 jours", days: 30 },

@@ -1,4 +1,4 @@
-import { answerParts, type AssistantStatus, lessonNumber, QUESTION_LIMIT, QUESTIONS_PER_CHAT } from "@mtm/core";
+import { answerParts, type AssistantStatus, gestureOf, lessonNumber, QUESTION_LIMIT, QUESTIONS_PER_CHAT } from "@mtm/core";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { follow } from "./router.ts";
 import type { Snapshot } from "./store.ts";
@@ -7,13 +7,16 @@ import type { Chat, Shown } from "./useAssistant.ts";
 /** Des questions qui partent de l'écran qu'on vient de quitter. */
 const IDEAS: Record<string, string[]> = {
   "/": ["Explique-moi où j’en suis, simplement.", "Que dois-je faire en premier cette semaine ?", "Et si je mettais 100 € de plus de côté chaque mois ?", "À quoi sert chaque écran de MTM ?"],
-  "/long-terme": ["Pourquoi mon plan est dans cet ordre ?", "Et si je mettais 100 € de plus de côté chaque mois ?", "Et si j’avais besoin de cet argent dans 6 ans ?", "Comment est calculée la projection ?"],
+  "/long-terme": ["Explique-moi ce geste plus simplement.", "Pourquoi mon plan est dans cet ordre ?", "Qui choisit les fonds, moi ou la plateforme ?", "Et si je mettais 100 € de plus de côté chaque mois ?"],
+  "/long-terme/choix": ["Que change chacun de ces choix ?", "Puis-je changer de plateforme plus tard ?", "Et si mes dépenses augmentaient de 100 € par mois ?"],
+  "/long-terme/projection": ["Comment est calculée la projection ?", "Et si je mettais 100 € de plus de côté chaque mois ?", "Et si j’avais besoin de cet argent dans 6 ans ?"],
   "/court-terme": ["Où j’en suis dans le parcours ?", "Pourquoi m’entraîner avant d’utiliser de l’argent réel ?", "Comment choisir un cours de sortie ?", "Pourquoi le gain ne compte pas pour changer de niveau ?"],
   "/comptes": ["Que faire de l’argent qui dort sur mes comptes ?", "Que se passe-t-il si je change de banque ?", "Et si je plaçais 1 000 € sur un livret dès aujourd’hui ?", "Pourquoi un de mes comptes n’apparaît pas ?"],
   "/historique": ["Que dois-je noter dans l’historique ?", "Comment importer un relevé ?", "C’est quoi le prix de revient ?"],
   "/carnet": ["Qu’est-ce qui compte le plus dans mes dernières nouvelles ?", "Un taux qui change, ça a quel effet pour moi ?", "Quels gestes m’attendent ?"],
   "/reglages": ["Quelles notifications me conseilles-tu de garder ?", "Quand MTM peut-il me prévenir ?"],
 };
+const GESTURE_IDEAS = ["Explique-moi ce geste plus simplement.", "Pourquoi maintenant, et pas plus tard ?", "Quel est le piège à éviter ?"];
 const LESSON_IDEAS = ["Explique-moi cette leçon plus simplement.", "Donne-moi un autre exemple chiffré.", "Quel lien avec ma situation ?"];
 
 /** Relu après chaque synchronisation : le résumé montré est celui que le serveur enverrait maintenant. */
@@ -43,7 +46,7 @@ export function Assistant({ store, chat }: { store: Snapshot; chat: Chat }) {
   const { status, failed } = useStatus(store.sync);
   const { messages, draft, partial, error } = chat;
   const busy = partial !== null;
-  const ideas = lessonNumber(chat.from) > 0 ? LESSON_IDEAS : (IDEAS[chat.from] ?? IDEAS["/"]!);
+  const ideas = lessonNumber(chat.from) > 0 ? LESSON_IDEAS : gestureOf(chat.from) ? GESTURE_IDEAS : (IDEAS[chat.from] ?? IDEAS["/"]!);
   const full = messages.length >= QUESTIONS_PER_CHAT * 2;
   const last = useRef<HTMLLIElement>(null);
   // La question posée remonte en haut de l'écran, la réponse s'écrit dessous sans faire défiler la page.
@@ -225,7 +228,7 @@ function Sent({ situation }: { situation: string }) {
       </ul>
       <p>
         Dans ce résumé, ton argent réel est arrondi, et tes placements et tes mouvements ne sont que des totaux. Ta simulation y figure en entier. Les nouvelles de ton
-        carnet y sont sans montant ni nom de banque.
+        carnet y sont sans montant ni nom de banque. Le geste où tu en es, ce que tu as coché et ta façon d’investir y sont aussi, sans le nom de ta plateforme ni de ton fonds.
       </p>
       <pre tabIndex={0}>{situation}</pre>
       <p>

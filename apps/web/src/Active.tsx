@@ -70,7 +70,7 @@ function Path({ store, journey, askAbout }: { store: Snapshot; journey: Journey;
   const { status, paper } = journey;
   const market = store.advice?.market;
   const step = activeStep(store, journey);
-  const advised = step.action === "ordre" ? actionOf(store.advice, "court", status.level, plan) : null;
+  const advised = step.action === "ordre" ? actionOf(store.advice, status.level, plan) : null;
   const progress = store.progress!;
   const missingKey = paper !== null && market?.configured === false;
 

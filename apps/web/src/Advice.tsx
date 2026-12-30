@@ -1,4 +1,4 @@
-import { actionTitle, type AdviceBundle, daysBetween, type JobReport, type Plan, type StepId } from "@mtm/core";
+import { actionTitle, type AdviceBundle, daysBetween, type GestureId, type JobReport, type Plan } from "@mtm/core";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "./Form.tsx";
 import { day, round } from "./format.ts";
@@ -19,12 +19,14 @@ export function Source({ url, readOn }: { url: string; readOn: string }) {
   );
 }
 
-export function GuideBlock({ advice, step, title, askAbout }: { advice: AdviceBundle["advice"]; step: StepId; title: string; askAbout: (question: string) => void }) {
-  const guide = advice?.guides.find((g) => g.step === step);
+/** Le mode d'emploi du geste, écrit par Claude. Sans lui, le texte du geste suffit. */
+export function GestureGuide({ advice, id }: { advice: AdviceBundle["advice"]; id: GestureId }) {
+  const guide = advice?.gestures?.find((g) => g.id === id);
   if (!advice || !guide) return null;
   return (
     <section className="guide-ai">
-      <h3>Comment faire, concrètement</h3>
+      <h2>Comment faire, concrètement</h2>
+      <p>{guide.why}</p>
       <ol>
         {guide.how.map((h) => (
           <li key={h}>{h}</li>
@@ -32,18 +34,13 @@ export function GuideBlock({ advice, step, title, askAbout }: { advice: AdviceBu
       </ol>
       {guide.watch && <p>À surveiller : {guide.watch}</p>}
       <p className="hint">Rédigé par Claude le {day(localDay(advice.writtenAt))}.</p>
-      <button type="button" className="link" onClick={() => askAbout(`J’ai une question sur l’étape « ${title} » : `)}>
-        Poser une question sur cette étape
-      </button>
     </section>
   );
 }
 
-/** L'action rédigée pour l'étape ou le niveau où l'on est encore, avec son montant calculé. */
-export function actionOf(bundle: AdviceBundle | null, lane: "long" | "court", now: StepId | null | number, plan: Plan | null): { title: string; why: string } | null {
-  const advice = bundle?.advice;
-  if (!advice || (lane === "long" ? advice.forStep : advice.forLevel) !== now) return null;
-  const action = advice[lane];
+/** L'action court terme rédigée pour le niveau où l'on est encore, avec son montant calculé. */
+export function actionOf(bundle: AdviceBundle | null, level: number, plan: Plan | null): { title: string; why: string } | null {
+  const action = bundle?.advice?.forLevel === level ? bundle.advice.court : null;
   const title = action && (action.amount === null ? action.title : plan && actionTitle(action, plan, round));
   return title ? { title, why: action.why } : null;
 }
@@ -109,7 +106,7 @@ export function AdviceByline({ bundle }: { bundle: AdviceBundle | null }) {
       {open === "sent" && (
         <Dialog title="Ce qui a été envoyé à Claude" onClose={() => setOpen(null)}>
           <div className="sent">
-            <p>Voici le texte exact. Ton argent réel y est arrondi à la dizaine d’euros, ta simulation y figure en entier. Tes placements y figurent par leur total, au prix d’achat et à la valeur du jour, sans le nom des titres. De tes mouvements, il n’y a que des totaux par mois. MTM n’y met ni ton nom, ni tes banques, ni ton revenu fiscal.</p>
+            <p>Voici le texte exact. Ton argent réel y est arrondi à la dizaine d’euros, ta simulation y figure en entier. Tes placements y figurent par leur total, au prix d’achat et à la valeur du jour, sans le nom des titres. De tes mouvements, il n’y a que des totaux par mois. Le geste où tu en es dans ton parcours y est aussi, sans le nom de ta plateforme ni de ton fonds. MTM n’y met ni ton nom, ni tes banques, ni ton revenu fiscal.</p>
             <pre tabIndex={0}>{bundle.sent}</pre>
             {bundle.sentReview && (
               <>

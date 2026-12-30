@@ -1,9 +1,8 @@
-import { type Advice, choosePush, currentRules, type Fact, type MonthReview, type News, notificationSettings, renderSignal, type Signal, type StoredSignal, watch, type WeekLog, weekOf } from "@mtm/core";
+import { type Advice, choosePush, currentRules, type Fact, type MonthReview, type News, notificationSettings, renderSignal, type Signal, type StoredSignal, watch } from "@mtm/core";
 import { listConnections } from "./bank.ts";
 import { parisDay, readContent, writeContent } from "./contents.ts";
 import { push, type PushMessage, type Subscription, vapid } from "./push.ts";
 import { readState, type State } from "./state.ts";
-import { sync } from "./sync.ts";
 
 interface Row {
   key: string;
@@ -101,7 +100,6 @@ export async function runWatch(db: D1Database, facts: Fact[], news: News[], requ
         .bind(JSON.stringify(fresh), at, first ? at : null),
     ]);
   if (settled.length > 0) await markRead(db, settled, now);
-  if (fresh.some((s) => s.kind === "geste" || s.kind === "versement")) await tickWeek(db, state, advice?.body ?? null, now);
   // Au premier passage, tout est nouveau : MTM ne réveille personne pour ça.
   if (first) return void (await writeContent(db, "veille", { lastPush: null } satisfies Log, now).run());
 
@@ -122,16 +120,6 @@ export async function runWatch(db: D1Database, facts: Fact[], news: News[], requ
       db.prepare("UPDATE signals SET pushed_at = ?2 WHERE key IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(waiting.map((r) => r.key)), at),
       writeContent(db, "veille", { lastPush: state.today } satisfies Log, now),
     ]);
-}
-
-/** Le virement prévu a été vu : l'action de la semaine se coche seule, si c'est bien de verser qu'elle demandait. */
-async function tickWeek(db: D1Database, state: State, advice: Advice | null, now: Date) {
-  const amount = advice?.long?.amount;
-  if (!amount || !["capacity", "cushionPayment", "monthlyEquity", "monthlySafe"].includes(amount)) return;
-  const key = `week:${weekOf(state.today)}`;
-  const done = (state.documents.find((d) => d.key === key)?.body as WeekLog | undefined)?.done ?? [];
-  if (done.includes("long")) return;
-  await sync(db, { cursor: 0, events: [], documents: [{ key, updatedAt: now.toISOString(), body: { done: [...done, "long"] } satisfies WeekLog }] }, now);
 }
 
 /** Vrai si au moins un appareil l'a reçue. Un abonnement terminé est oublié. */

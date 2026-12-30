@@ -1,4 +1,4 @@
-import { LESSONS, lessonNumber, SCREENS, type ScreenPath } from "@mtm/core";
+import { gestureOf, LESSONS, lessonNumber, SCREENS, type ScreenPath } from "@mtm/core";
 import { useEffect, useRef } from "react";
 import { Accounts } from "./Accounts.tsx";
 import { Active } from "./Active.tsx";
@@ -10,7 +10,7 @@ import { Home } from "./Home.tsx";
 import { LessonScreen } from "./Lesson.tsx";
 import { LogScreen } from "./Log.tsx";
 import { Logo } from "./Logo.tsx";
-import { Plan } from "./Plan.tsx";
+import { LongTerm } from "./Path.tsx";
 import { follow, go, usePath } from "./router.ts";
 import { Settings } from "./Settings.tsx";
 import { type Snapshot, synchronize, useStore } from "./store.ts";
@@ -26,7 +26,9 @@ const BUBBLE = "M12 4.5c4.7 0 8 3 8 7s-3.3 7-8 7c-1 0-2-.1-2.9-.4L5 19.5l.9-3.3C
 const PARENTS: Partial<Record<ScreenPath, ScreenPath>> = { "/historique": "/comptes", "/carnet": "/", "/reglages": "/" };
 const BACK: Record<ScreenPath, string> = {
   "/": "Retour à l’accueil",
-  "/long-terme": "Retour au long terme",
+  "/long-terme": "Retour au parcours",
+  "/long-terme/choix": "Retour à mes choix",
+  "/long-terme/projection": "Retour à la projection",
   "/court-terme": "Retour au court terme",
   "/comptes": "Retour aux comptes",
   "/historique": "Retour à l’historique",
@@ -34,8 +36,9 @@ const BACK: Record<ScreenPath, string> = {
   "/reglages": "Retour aux notifications",
   "/assistant": "",
 };
-const known = (path: string): ScreenPath => (Object.hasOwn(SCREENS, path) ? (path as ScreenPath) : "/");
-const tabOf = (path: string): ScreenPath => (lessonNumber(path) > 0 ? "/court-terme" : (PARENTS[known(path)] ?? known(path)));
+const known = (path: string): ScreenPath => (Object.hasOwn(SCREENS, path) ? (path as ScreenPath) : gestureOf(path) ? "/long-terme" : "/");
+const isLong = (path: string) => known(path).startsWith("/long-terme");
+const tabOf = (path: string): ScreenPath => (lessonNumber(path) > 0 ? "/court-terme" : isLong(path) ? "/long-terme" : (PARENTS[known(path)] ?? known(path)));
 
 export function App() {
   const path = usePath();
@@ -88,18 +91,18 @@ export function App() {
         <SyncNotice store={store} />
         {back && (
           <a className="back" href={back} onClick={follow}>
-            {lessonNumber(back) > 0 ? "Retour à la leçon" : BACK[known(back)]}
+            {lessonNumber(back) > 0 ? "Retour à la leçon" : gestureOf(back) ? "Retour au geste" : BACK[known(back)]}
           </a>
         )}
-        <h1 className={number === 0 && screen === "/" ? "visually-hidden" : undefined}>{name}</h1>
+        <h1 className={number === 0 && screen === "/" ? "visually-hidden" : undefined}>{isLong(path) ? SCREENS["/long-terme"] : name}</h1>
         {!store.ready ? null : number > 0 ? (
           <LessonScreen key={number} number={number} store={store} askAbout={askAbout} />
         ) : screen === "/historique" ? (
           <History store={store} />
         ) : screen === "/comptes" ? (
           <Accounts store={store} banks={banks} />
-        ) : screen === "/long-terme" ? (
-          <Plan store={store} askAbout={askAbout} />
+        ) : isLong(path) ? (
+          <LongTerm store={store} path={path} askAbout={askAbout} />
         ) : screen === "/court-terme" ? (
           <Active store={store} askAbout={askAbout} />
         ) : screen === "/assistant" ? (

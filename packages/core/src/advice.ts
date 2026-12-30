@@ -1,7 +1,8 @@
 import type { Closes } from "./active.ts";
 import type { Comparison } from "./comparison.ts";
 import type { FlowView } from "./flows.ts";
-import type { Plan, StepId } from "./plan.ts";
+import type { GestureId } from "./path.ts";
+import type { Plan } from "./plan.ts";
 import { daysBetween, type Fact } from "./rules.ts";
 import type { StoredSignal } from "./watch.ts";
 
@@ -40,8 +41,10 @@ export interface Landmarks {
   news: News[];
 }
 
-export interface Guide {
-  step: StepId;
+/** Le mode d'emploi d'un geste : MTM fixe le geste, Claude dit pourquoi et comment. */
+export interface GestureAdvice {
+  id: GestureId;
+  why: string;
   how: string[];
   watch: string | null;
 }
@@ -51,14 +54,13 @@ export interface Review {
   next: string;
 }
 export interface Advice {
-  long: Action | null;
   court: Action | null;
   /** La nouveauté est recopiée : la liste de la semaine suivante peut arriver avant les conseils. */
   changes: { news: News; forYou: string }[];
-  guides: Guide[];
+  /** Absent des conseils écrits par étape, avant le parcours par gestes. */
+  gestures?: GestureAdvice[];
   review: Review | null;
-  /** Pour quoi ces conseils ont été écrits : ils s'effacent dès que l'étape ou le niveau change. */
-  forStep: StepId | null;
+  /** L'action court terme s'efface dès que le niveau change. */
   forLevel: number;
 }
 
@@ -121,7 +123,7 @@ export function weekOf(day: string): string {
   return `${year}-S${String(Math.ceil(((d.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7)).padStart(2, "0")}`;
 }
 
-/** Actions de la semaine cochées, sous la clé « week:<semaine> ». */
+/** Action de la semaine cochée, sous la clé « week:<semaine> ». Les semaines d'avant le parcours par gestes ont aussi « long ». */
 export interface WeekLog {
-  done: ("long" | "court")[];
+  done: string[];
 }

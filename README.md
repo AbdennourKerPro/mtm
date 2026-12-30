@@ -28,6 +28,7 @@ npm run dev:web   # http://localhost:5173, rechargement à chaud
 ## Affichage
 
 - **Montants masqués** (`apps/web/src/amounts.tsx`) : réglage propre à chaque appareil. Les montants sont repérés dans le texte affiché par `findAmounts` et recouverts par un surlignage CSS, sans modifier la page. Les textes généraux (leçons, lexique, comparatifs) restent lisibles. Un lecteur d'écran lit toujours les montants. Le bouton n'apparaît pas si le navigateur ne connaît pas `CSS.highlights`.
+- **Parcours à long terme** (`packages/core/src/path.ts`) : chaque étape du plan se découpe en gestes, et un seul est montré à la fois. `pathOf` en déduit l'avancement : ce que les comptes prouvent d'abord, puis ce que la personne a coché ou choisi (réglage « parcours »). Chaque geste a son adresse, `/long-terme/geste/<geste>`, et un texte écrit dans le code.
 - **Sentier** (`Trail.tsx`) : l'appareil retient les étapes déjà vues comme franchies ; une nouvelle étape franchie remplit son point une seule fois, sauf si le système demande moins de mouvement.
 - **Raccourcis de l'icône** : déclarés dans le manifeste (`vite.config.ts`).
 
@@ -63,7 +64,7 @@ Toutes les demi-heures, le Worker (`apps/worker/src/schedule.ts`) dépose des de
 | Travail | Quand | Recherche sur Internet |
 | --- | --- | --- |
 | `reperes` | Chaque semaine | Sites publics |
-| `conseils` | Après `reperes`, ou quand la situation, l'étape ou le niveau change | Non |
+| `conseils` | Après `reperes`, ou quand la situation, l'étape ou le niveau change. Détaille les gestes restants de l'étape | Non |
 | `comparatifs` | Chaque mois | Sites des plateformes et des émetteurs |
 | `bilan` | Du 1er au 10, quand le mois précédent est entièrement lu | Non |
 
@@ -76,7 +77,7 @@ Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis
 `apps/worker/src/assistant.ts` envoie à chaque question deux textes :
 
 - **Le site**, le même pour tous et gardé cinq minutes en cache chez Anthropic : mode d'emploi, lexique, leçons sans les réponses des quiz, comparatifs (`packages/core/src/manual.ts`). Quand un écran change, relire `MANUAL` : un test vérifie que chaque bouton ou titre cité entre « » existe encore dans le code.
-- **La situation**, affichée telle quelle dans l'écran : totaux arrondis, projection, conseils en cours, nouvelles du carnet sans montant ni nom.
+- **La situation**, affichée telle quelle dans l'écran : totaux arrondis, projection, geste en cours (sans le nom de la plateforme ni du fonds), conseils en cours, nouvelles du carnet sans montant ni nom.
 
 Pour un « et si », Claude appelle l'outil `simuler`. MTM refait le plan et la projection (`packages/core/src/whatif.ts`), affiche le texte rendu à Claude et n'enregistre rien. Quatre calculs au plus par question. Claude désigne un écran par `[[/comptes]]`, que l'application change en lien si l'adresse est connue. Le coût affiché est estimé d'après les jetons consommés et les tarifs inscrits dans `PRICES`.
 

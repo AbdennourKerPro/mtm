@@ -53,7 +53,7 @@ export function Ahead({ store }: { store: Snapshot }) {
       </dl>
       <p className="hint">
         En mettant {round(p.monthly)} de côté chaque mois{both.observed ? ", comme ces derniers temps" : ""}. C’est un calcul, pas une prévision.{" "}
-        <a href="/long-terme" onClick={follow}>
+        <a href="/long-terme/projection" onClick={follow}>
           Voir les hypothèses
         </a>
       </p>

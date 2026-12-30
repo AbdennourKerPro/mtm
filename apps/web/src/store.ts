@@ -4,6 +4,7 @@ import {
   type BankSwitch,
   type Closes,
   bankSwitch,
+  type Choices,
   computePortfolio,
   currentRules,
   DEFAULT_NOTIFICATIONS,
@@ -12,6 +13,7 @@ import {
   moveRules,
   notificationSettings,
   type Order,
+  pathChoices,
   type Profile,
   type Progress,
   parseEvent,
@@ -64,13 +66,15 @@ export interface Snapshot {
   notifications: NotificationSettings;
   /** Changement de banque en cours. */
   change: BankSwitch | null;
+  /** Ce qui est fixé et coché dans le parcours à long terme. */
+  choices: Choices;
   pending: number;
   sync: SyncStatus;
   /** Dernière synchronisation réussie, en millisecondes. */
   syncedAt: number | null;
 }
 
-let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, quotes: {}, rules: RULES, progress: null, trades: [], week: { done: [] }, notifications: DEFAULT_NOTIFICATIONS, change: null, pending: 0, sync: "en cours", syncedAt: null };
+let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, quotes: {}, rules: RULES, progress: null, trades: [], week: { done: [] }, notifications: DEFAULT_NOTIFICATIONS, change: null, choices: pathChoices(null), pending: 0, sync: "en cours", syncedAt: null };
 const listeners = new Set<() => void>();
 const publish = (change: Partial<Snapshot>) => {
   snapshot = { ...snapshot, ...change };
@@ -125,6 +129,7 @@ async function reload() {
     week: (documents.find((d) => d.key === weekKey())?.body as WeekLog | undefined) ?? { done: [] },
     notifications: notificationSettings(documents.find((d) => d.key === "notifications")?.body),
     change: bankSwitch(documents.find((d) => d.key === "changement")?.body),
+    choices: pathChoices(documents.find((d) => d.key === "parcours")?.body),
     pending: events.filter((e) => e.seq === undefined).length + documents.filter((d) => d.pending).length,
     syncedAt: typeof syncedAt === "number" ? syncedAt : null,
   });
@@ -170,12 +175,11 @@ export const saveProgress = (progress: Progress) => saveDocument("active", progr
 export const saveOrder = (order: Order) => saveDocument(`order:${order.id}`, order);
 
 export const saveSwitch = (change: BankSwitch | null) => saveDocument("changement", change);
+export const saveChoices = (choices: Choices) => saveDocument("parcours", choices);
 export const saveNotifications = (settings: NotificationSettings) => saveDocument("notifications", settings);
 
-export function toggleDone(lane: WeekLog["done"][number]) {
-  const { done } = snapshot.week;
-  return saveDocument(weekKey(), { done: done.includes(lane) ? done.filter((d) => d !== lane) : [...done, lane] } satisfies WeekLog);
-}
+/** L'action court terme de la semaine. Celle du long terme est un geste du parcours, avec sa propre case. */
+export const toggleWeek = () => saveDocument(weekKey(), { done: snapshot.week.done.includes("court") ? [] : ["court"] } satisfies WeekLog);
 
 /** Une correction change les totaux calculés par le serveur : on les relit aussitôt. */
 export async function saveMoveRule(key: string, rule: string) {

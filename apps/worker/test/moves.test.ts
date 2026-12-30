@@ -190,9 +190,8 @@ describe("veille et bilan", () => {
     await save("account:l", { id: "l", name: "Livret A", envelope: "Livret A", pocket: "reserve" });
   });
 
-  it("annonce la paie, puis coche la semaine quand le virement est vu", async () => {
+  it("annonce la paie, puis constate le virement", async () => {
     await link(true);
-    await base.db.prepare("INSERT INTO advice (kind, written_at, body, input) VALUES ('conseils', '2026-12-28T06:00:00Z', ?1, '')").bind(JSON.stringify({ long: { title: "Verse {montant}", why: "", amount: "cushionPayment" }, changes: [], guides: [] })).run();
     await run("2026-12-30T10:30:00Z");
     expect((await bundle()).signals.map((s) => s.key)).toContain("paie:2026-12");
     list.push(t("2026-12-30", "-600.00", "VIR LIVRET A"));
@@ -200,8 +199,6 @@ describe("veille et bilan", () => {
     const { signals } = await bundle();
     expect(signals.find((s) => s.key === "geste:2026-12")).toMatchObject({ verified: true, data: { amount: 600 } });
     expect(signals.find((s) => s.key === "paie:2026-12")!.readAt).not.toBeNull();
-    const { documents } = (await (await send("/sync", { cursor: 0, events: [], documents: [] })).json()) as any;
-    expect(documents.find((d: any) => d.key === "week:2026-S53").body).toEqual({ done: ["long"] });
   });
 
   it("demande un seul bilan, au début du mois, avec des totaux arrondis et aucun libellé", async () => {
