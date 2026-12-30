@@ -47,3 +47,6 @@ export const OPERATION_NAMES: Record<OperationType, string> = {
 };
 export const operationName = (e: LedgerEvent) => (e.type === "void" ? "Annulation" : OPERATION_NAMES[e.type]);
 export const accountName = (accounts: Account[], id: string) => accounts.find((a) => a.id === id)?.name ?? "Compte inconnu";
+
+/** Un deux-points ne passe jamais seul à la ligne. */
+export const glued = (text: string) => text.replace(/ ([:;?!])/g, "\u00a0$1");

@@ -5,6 +5,7 @@ export * from "./projection.ts";
 export * from "./sync.ts";
 export * from "./rules.ts";
 export * from "./plan.ts";
+export * from "./path.ts";
 export * from "./advice.ts";
 export * from "./active.ts";
 export * from "./comparison.ts";

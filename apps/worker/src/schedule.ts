@@ -14,16 +14,19 @@ import {
   describeActive,
   describeFlows,
   describeOutlook,
+  describePath,
   describeRules,
   describeSignals,
   describeSite,
   type Fact,
   FACTS,
+  gestureText,
   type Inputs,
   type Landmarks,
   mergeFacts,
   monthlyGesture,
   type News,
+  nextGestures,
   type SignalKind,
   STEPS,
   weekOf,
@@ -74,6 +77,9 @@ export async function readFacts(db: D1Database): Promise<Fact[]> {
 }
 const readRules = async (db: D1Database) => currentRules(await readFacts(db));
 
+/** Une application pas encore rechargée lit ces deux champs sans vérifier qu'ils existent. */
+const OLD_ADVICE = { long: null, guides: [] };
+
 export async function readBundle(env: Env, now = new Date()): Promise<AdviceBundle> {
   const [facts, landmarks, advice, comparison, jobs, market, signals, flows, review] = await Promise.all([
     readFacts(env.DB),
@@ -90,7 +96,7 @@ export async function readBundle(env: Env, now = new Date()): Promise<AdviceBund
     configured: Boolean(env.ANTHROPIC_API_KEY),
     facts,
     news: landmarks?.body.news ?? [],
-    advice: advice && { ...advice.body, writtenAt: advice.writtenAt },
+    advice: advice && { ...OLD_ADVICE, ...advice.body, writtenAt: advice.writtenAt },
     sent: advice?.input ?? null,
     comparison: comparison?.body ?? null,
     jobs,
@@ -101,8 +107,11 @@ export async function readBundle(env: Env, now = new Date()): Promise<AdviceBund
   };
 }
 
-/** Pour qui et pour quoi un conseil est écrit. Quand cette empreinte change, il faut le réécrire. */
-const stampOf = (s: State) => ({ step: s.plan?.steps.find((x) => x.state === "maintenant")?.id ?? null, level: s.journey.status.level });
+/**
+ * Pour qui et pour quoi un conseil est écrit. Quand cette empreinte change, il faut le réécrire.
+ * Les gestes restants d'une étape sont détaillés d'un coup : en franchir un ne redemande rien.
+ */
+const stampOf = (s: State) => ({ by: "geste", step: s.plan?.steps.find((x) => x.state === "maintenant")?.id ?? null, level: s.journey.status.level });
 const causeOf = (s: State) => {
   const p = s.profile!;
   return `${weekOf(s.today)}|${JSON.stringify([stampOf(s), p.steady, p.costlyDebt, p.horizon, p.reaction, s.plan!.lep, s.plan!.overspending])}`;
@@ -121,7 +130,7 @@ const save =
     const written = body as WrittenAdvice;
     const news = (await readContent<Landmarks>(db, "reperes"))?.body.news ?? [];
     const [stamp] = JSON.parse(job.cause.slice(job.cause.indexOf("|") + 1)) as [ReturnType<typeof stampOf>];
-    const advice: Advice = { ...written, changes: written.changes.flatMap((c) => news.filter((n) => n.id === c.news).map((n) => ({ news: n, forYou: c.forYou }))), forStep: stamp.step, forLevel: stamp.level };
+    const advice: Advice = { ...written, changes: written.changes.flatMap((c) => news.filter((n) => n.id === c.news).map((n) => ({ news: n, forYou: c.forYou }))), forLevel: stamp.level };
     return [writeContent(db, "conseils", advice, now, job.input!)];
   };
 
@@ -151,24 +160,23 @@ export async function assistantContext(db: D1Database, now: Date) {
   const inputs: Inputs | null = s.profile && { accounts: s.accounts, portfolio: computePortfolio(s.events, s.market.held), profile: s.profile, rules: s.rules, flows: s.flows, today: s.today };
   const current = advice?.body;
   const action = (a: Action | null) => (a && s.plan ? actionTitle(a, s.plan, about) : null);
-  const long = current && action(current.long);
   const court = current && action(current.court);
   const news = landmarks?.body.news ?? [];
-  const guides = current?.guides.filter((g) => s.plan?.steps.some((x) => x.id === g.step && x.state !== "fait")) ?? [];
+  const guide = current?.gestures?.find((g) => g.id === s.long?.path.current?.gesture);
   const recent = describeSignals(signals, s.accounts);
   const situation = [
     situationOf(s),
     ...describeFlows(s.flows),
     ...(inputs && s.accounts.length > 0 ? ["", ...describeOutlook(inputs)] : []),
+    ...(s.long ? ["", ...describePath(s.long.path, s.long.context, about)] : []),
+    ...(guide ? [`Mode d'emploi de ce geste, rédigé par Claude : ${guide.why} ${guide.how.join(" ")}${guide.watch ? ` À surveiller : ${guide.watch}` : ""}`] : []),
     "",
     ...describeActive(s.progress, s.journey, s.trades, s.today),
     ...(facts.length > 0 ? ["", "Repères publics :", ...describeFacts(facts, s.today)] : []),
     ...(news.length > 0 ? ["", "Nouveautés publiques :", ...news.map((n) => `- ${describeNews(n)}`)] : []),
-    ...(current ? ["", `Conseils affichés par MTM, rédigés le ${parisDay(new Date(advice.writtenAt))} :`] : []),
-    ...(long ? [`- Long terme : ${long}. ${current!.long!.why}`] : []),
+    ...(court || current?.review ? ["", `Conseils affichés par MTM, rédigés le ${parisDay(new Date(advice!.writtenAt))} :`] : []),
     ...(court ? [`- Court terme : ${court}. ${current!.court!.why}`] : []),
     ...(current?.review ? [`- Bilan de la semaine. Bien fait : ${current.review.good} À corriger : ${current.review.fix} À travailler : ${current.review.next}`] : []),
-    ...guides.map((g) => `- Mode d'emploi de l'étape « ${STEPS[g.step]} » : ${g.how.join(" ")}${g.watch ? ` À surveiller : ${g.watch}` : ""}`),
     ...(recent.length > 0 ? ["", ...recent] : []),
   ].join("\n");
   return { situation, rules: s.rules, site: describeSite(facts, comparison?.body ?? null), inputs } satisfies Knowledge;
@@ -182,11 +190,18 @@ async function askAdvice(db: D1Database, s: State): Promise<string> {
   const last = new Date(Date.parse(s.today) - 7 * 86_400_000).toISOString().slice(0, 10);
   const done = [last, s.today].flatMap((d) => (s.documents.find((x) => x.key === `week:${weekOf(d)}`)?.body as WeekLog | undefined)?.done ?? []);
   const news = (landmarks?.body.news ?? []).map((n) => `- ${n.id} : ${describeNews(n)}`);
+  const { path, context } = s.long!;
+  const gestures = nextGestures(path).map((id) => {
+    const { title, text } = gestureText(id, context, about);
+    return `- ${id} : ${title}. ${text}`;
+  });
   return [
     situationOf(s),
     ...describeFlows(s.flows),
     "",
     `Étape en cours : ${now < 0 ? "toutes les étapes sont faites, continuer les versements" : step(now)}. Étape suivante : ${now < 0 ? "aucune" : step(now + 1)}.`,
+    ...(gestures.length > 0 ? ["Gestes à détailler, le premier est celui en cours :", ...gestures] : ["Gestes à détailler : aucun."]),
+    "",
     "Montants utilisables, par leur nom :",
     ...(Object.keys(AMOUNTS) as AmountRef[]).map((ref) => `- ${ref} : ${AMOUNTS[ref]}, environ ${about(amountOf(plan, ref))}`),
     "",
@@ -196,7 +211,7 @@ async function askAdvice(db: D1Database, s: State): Promise<string> {
     ...(news.length > 0 ? ["Nouveautés publiques, avec leur identifiant :", ...news] : ["Aucune nouveauté publique relevée."]),
     "",
     ...describeActive(s.progress, s.journey, s.trades, s.today),
-    `Actions cochées depuis une semaine : ${done.length > 0 ? done.map((d) => (d === "long" ? "long terme" : "court terme")).join(", ") : "aucune"}.`,
+    `Action court terme cochée depuis une semaine : ${done.includes("court") ? "oui" : "non"}.`,
   ].join("\n");
 }
 

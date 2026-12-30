@@ -3,8 +3,11 @@ import { type Comparison, fundRows, PLATFORM_NAMES, platformRows, yearlyFees } f
 import { courseOf } from "./course.ts";
 import { FLOWS } from "./flows.ts";
 import { LEXICON, type Word } from "./lexicon.ts";
+import { GESTURE_NAMES, gesturePath, PATH, WAYS } from "./path.ts";
+import type { StepId } from "./plan.ts";
 import { BAD_YEAR, HYPOTHESES, YEARS } from "./projection.ts";
 import type { Fact } from "./rules.ts";
+import { STEPS } from "./situation.ts";
 import { WATCH } from "./watch.ts";
 
 const n = (v: number) => v.toLocaleString("fr-FR");
@@ -15,7 +18,7 @@ const share = (v: number) => `${n(Math.round(v * 1000) / 10)} %`;
  * un test vérifie qu'ils existent encore dans l'application. À relire dès qu'un écran change.
  */
 export const MANUAL = `Accueil [[/]]
-- En haut, dans le bloc jaune : le geste utile du jour s'il y en a un, avec un bouton pour le faire et « J’ai vu » pour le passer. Sinon « Cette semaine », avec une action pour le long terme et une pour le court terme. « C’est fait » coche une action de la semaine.
+- En haut, dans le bloc jaune : le geste utile du jour s'il y en a un, avec un bouton pour le faire et « J’ai vu » pour le passer. Sinon « Cette semaine », avec le geste en cours du parcours à long terme, « Ouvrir ce geste », et une action pour le court terme, que « C’est fait » coche.
 - « Carnet de route » : les trois dernières nouvelles. « Tout le carnet » ouvre la suite.
 - « Ton argent » : le total des comptes suivis, sa courbe, et « Voir les relevés ». « Masquer les montants » cache tous les montants de l'application sur cet appareil.
 - Le total par usage : « Disponible tout de suite », « Placé pour longtemps », « Court terme ». La simulation est à part et ne compte jamais dans l'argent réel.
@@ -24,12 +27,15 @@ export const MANUAL = `Accueil [[/]]
 - En bas : « Voir ce qui a été envoyé » montre le texte transmis à Claude pour les conseils, « État des conseils » montre quand ils ont été écrits et permet « Demander de nouveaux conseils ».
 
 Long terme [[/long-terme]]
-- « Ta situation » : revenus, dépenses, date où l'argent placé pourrait servir. « Modifier ma situation » change ces réponses et recalcule tout le plan. Le revenu fiscal et le nombre de parts, facultatifs, disent si la personne a droit au LEP.
-- Les étapes du plan, dans l'ordre, chacune avec son explication et son mode d'emploi. « J’ai un LEP » et « J’ai un PEA » ajoutent ce compte et font avancer le plan.
-- Dans l'étape du PEA, « Comparer les plateformes ». Dans l'étape des versements, « Comparer les fonds monde ».
-- « Ta répartition », une fois les placements commencés : leur part réelle dans l'épargne au-delà de la réserve, à côté de la part visée.
-- « Où ça peut te mener » : la projection à ${YEARS.join(", ")} ans.
-- « Les mots à connaître » : le lexique.
+- Trois vues : « Parcours », « Mes choix » et « Projection ».
+- « Parcours » montre un seul geste à la fois, dans le bloc jaune, avec son explication et de quoi le faire. Le geste suivant prend sa place dès qu'il est fait. MTM constate ce qu'il peut sur les comptes (compte ajouté, réserve complète, argent mis de côté deux mois de suite, premier achat noté). Le reste se coche, et « Annuler » décoche.
+- « Ton parcours », dessous sur téléphone ou à droite sur ordinateur : toutes les étapes. Toucher une étape montre ses gestes, et toucher un geste l'ouvre, même en avance. Pendant que la réserve se remplit, « En attendant, prépare la suite » propose les choix du PEA.
+- Les gestes, étape par étape :
+${(Object.keys(PATH) as StepId[]).map((s) => `  - ${STEPS[s]} : ${PATH[s].map((g) => `${GESTURE_NAMES[g]} [[${gesturePath(g)}]]`).join(", ")}`).join("\n")}
+- Quatre choix se fixent dans ces gestes : qui choisit les placements, la plateforme, le fonds et le jour du versement. MTM compare et trie par frais, la personne choisit. Il n'ouvre aucun compte.
+- « J’ai un LEP » et « J’ai un PEA » ajoutent ce compte et font avancer le parcours. « Noter un achat » enregistre un achat passé chez la plateforme.
+- Mes choix [[/long-terme/choix]] : la situation, avec « Modifier ma situation », et les quatre choix, chacun avec « Changer ». Modifier la situation recalcule tout le plan. Le revenu fiscal et le nombre de parts, facultatifs, disent si la personne a droit au LEP.
+- Projection [[/long-terme/projection]] : « Où ça peut te mener », à ${YEARS.join(", ")} ans ; « Ta répartition », une fois les placements commencés, avec leur part réelle dans l'épargne au-delà de la réserve à côté de la part visée ; « Les mots à connaître », le lexique.
 
 Court terme [[/court-terme]]
 - Un parcours en ${LEVELS.length} niveaux : ${LEVELS.join(", ")}. « Commencer par les bases » le démarre.
@@ -84,6 +90,9 @@ export const describeSite = (facts: Fact[], comparison: Comparison | null): stri
     "",
     "LEXIQUE",
     ...words,
+    "",
+    "TROIS FAÇONS D'INVESTIR DANS UN PEA",
+    ...Object.values(WAYS).map((w) => `- ${w.name}. Qui choisit : ${w.who} Ce qui reste à faire : ${w.work} Frais : ${w.fees} Lu le ${w.readOn}.`),
     "",
     "COMPARATIF DES PLATEFORMES (frais de douze achats de 500 € dans un PEA, un par mois, du moins cher au plus cher)",
     ...platformRows(comparison).map((p) => `- ${PLATFORM_NAMES[p.id]} : ${p.monthly === null ? "" : `${n(yearlyFees({ perOrder: p.monthly, perMonth: 0 }))} € par an. `}${p.how} Lu le ${p.readOn}.`),

@@ -19,13 +19,12 @@ const landmarks = {
   ],
 };
 const advice = {
-  long: { title: "Verse {montant} sur ton livret", why: "Ta réserve n'est pas complète.", amount: "cushionPayment" },
-  court: null,
+  court: { title: "Garde {montant} pour plus tard", why: "Ta réserve n'est pas complète.", amount: "cushionPayment" },
   changes: [
     { news: "2026-12-28-1", forYou: "Une partie de ta réserve y est." },
     { news: "inconnue", forYou: "Rien." },
   ],
-  guides: [{ step: "reserve", how: ["Programme un virement."], watch: null }],
+  gestures: [{ id: "virement", why: "Ta réserve n'est pas complète.", how: ["Programme un virement."], watch: null }],
   review: null,
 };
 
@@ -103,7 +102,7 @@ describe("conseils rédigés à l'avance", () => {
     expect(claude.sent).toHaveLength(2);
     expect(claude.deleted).toBe(2);
     const b = await bundle();
-    expect(b.advice).toMatchObject({ long: advice.long, forStep: "reserve", forLevel: 0, guides: advice.guides });
+    expect(b.advice).toMatchObject({ court: advice.court, forLevel: 0, gestures: advice.gestures });
     expect(b.advice!.changes).toEqual([{ forYou: "Une partie de ta réserve y est.", news: expect.objectContaining({ title: "Le taux du Livret A sera révisé" }) }]);
     expect(b.jobs.slice(0, 2).map((j) => j.state)).toEqual(["fait", "fait"]);
     expect(b.jobs[0]!.usage).toEqual({ input: 100, output: 20, searches: 1 });
@@ -135,10 +134,27 @@ describe("conseils rédigés à l'avance", () => {
     await run(48);
     expect(claude.sent).toHaveLength(3);
     await run(49);
-    expect((await bundle()).advice!.forStep).toBe("dettes");
+    // Les gestes à détailler sont ceux de la nouvelle étape, le premier en tête.
+    expect(claude.sent[2]!.messages[0]!.content).toMatch(/Gestes à détailler, le premier est celui en cours :\n- liste : .+\n- rembourser : /);
     await run(48 * 7);
     await run(48 * 7 + 1);
     expect(claude.sent).toHaveLength(5);
+  });
+  it("ne redemande rien pour un geste coché, et n'envoie ni la plateforme ni le fonds", async () => {
+    for (const n of [0, 1, 2]) await run(n);
+    await save("parcours", { done: ["ranger", "virement"], way: "libre", platform: "fortuneo", fund: "FR001400U5Q4", day: 5 }, at(3));
+    await run(50);
+    expect(claude.sent).toHaveLength(2);
+    for (const n of [48 * 7, 48 * 7 + 1]) await run(n);
+    const text = String(claude.sent.at(-1)!.messages[0]!.content);
+    expect(text).toMatch(/celui en cours :\n- objectif : /);
+    expect(text.toLowerCase()).not.toMatch(/fortuneo|fr001400u5q4/);
+  });
+  it("laisse lire des conseils écrits par étape, et sert une application pas encore rechargée", async () => {
+    base.sqlite.prepare("INSERT INTO advice (kind, written_at, body) VALUES ('conseils', '2026-12-20T06:00:00.000Z', ?)").run(JSON.stringify({ long: { title: "x", why: "y", amount: null }, court: null, changes: [], guides: [{ step: "reserve", how: ["x"], watch: null }], review: null, forStep: "reserve", forLevel: 0 }));
+    expect((await bundle()).advice!.gestures).toBeUndefined();
+    for (const n of [0, 1, 2]) await run(n);
+    expect((await bundle()).advice).toMatchObject({ long: null, guides: [], gestures: advice.gestures });
   });
   it("attend que la situation soit décrite", async () => {
     base.sqlite.exec("DELETE FROM documents");
@@ -159,10 +175,10 @@ describe("réponses inutilisables", () => {
     ["une réponse coupée", () => claude.wrote(advice, "max_tokens")],
     ["un schéma non respecté", () => claude.wrote(advice, "schema_enforcement_failed")],
     ["un JSON illisible", () => claude.wrote("{")],
-    ["un lien", () => claude.wrote({ ...advice, long: { ...advice.long, why: "Va sur www.exemple.fr" } })],
-    ["un titre trop long", () => claude.wrote({ ...advice, long: { ...advice.long, title: `{montant} ${"a".repeat(100)}` } })],
-    ["un montant annoncé sans emplacement", () => claude.wrote({ ...advice, long: { ...advice.long, title: "Verse 500 €" } })],
-    ["une étape inconnue", () => claude.wrote({ ...advice, guides: [{ step: "court", how: ["x"], watch: null }] })],
+    ["un lien", () => claude.wrote({ ...advice, court: { ...advice.court, why: "Va sur www.exemple.fr" } })],
+    ["un titre trop long", () => claude.wrote({ ...advice, court: { ...advice.court, title: `{montant} ${"a".repeat(100)}` } })],
+    ["un montant annoncé sans emplacement", () => claude.wrote({ ...advice, court: { ...advice.court, title: "Verse 500 €" } })],
+    ["un geste inconnu", () => claude.wrote({ ...advice, gestures: [{ id: "court", why: "x", how: ["x"], watch: null }] })],
     ["une erreur du lot", () => ({ type: "errored", error: { type: "error", error: { type: "invalid_request_error", message: "non" } } })],
     ["un lot expiré", () => ({ type: "expired" })],
   ];
@@ -179,7 +195,7 @@ describe("réponses inutilisables", () => {
     claude.reply = () => claude.wrote("{");
     for (let n = 0; n < 10; n++) await run(48 * 7 + n);
     const b = await bundle();
-    expect(b.advice!.long).toEqual(advice.long);
+    expect(b.advice!.gestures).toEqual(advice.gestures);
     expect(b.jobs.slice(0, 2).map((j) => j.state)).toEqual(["échec", "échec"]);
   });
   it("reprend une recherche interrompue avec ce qui a déjà été lu", async () => {

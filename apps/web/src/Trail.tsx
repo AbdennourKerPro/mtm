@@ -1,4 +1,4 @@
-import type { Plan, StepId } from "@mtm/core";
+import { GESTURE_NAMES, type GestureId, type PathStep, type Plan, type StepId } from "@mtm/core";
 import { useLayoutEffect, useState } from "react";
 
 export interface TrailPoint {
@@ -6,11 +6,17 @@ export interface TrailPoint {
   state: "fait" | "maintenant" | "ensuite";
 }
 export interface TrailData {
-  id: "long" | "court";
+  /** Sous quel nom l'appareil retient les points déjà vus. */
+  id: string;
   points: TrailPoint[];
 }
 const NAMES: Record<StepId, string> = { dettes: "Dettes", lep: "LEP", reserve: "Réserve", pea: "PEA", investir: "Investir" };
 export const planTrail = (plan: Plan): TrailData => ({ id: "long", points: plan.steps.map((s) => ({ name: NAMES[s.id], state: s.state })) });
+/** Les gestes d'une étape. Celui qu'on regarde est marqué, même s'il est déjà fait. */
+export const gestureTrail = (step: PathStep, shown: GestureId): TrailData => ({
+  id: step.id,
+  points: step.gestures.map((g) => ({ name: GESTURE_NAMES[g.id], state: g.id === shown ? "maintenant" : g.done ? "fait" : "ensuite" })),
+});
 
 /** Les étapes franchies depuis la dernière visite sur cet appareil : leur point se remplit sous les yeux, une seule fois. */
 function useCrossed({ id, points }: TrailData) {

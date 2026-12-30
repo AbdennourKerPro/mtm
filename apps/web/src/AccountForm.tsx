@@ -4,7 +4,7 @@ import { Dialog, Field } from "./Form.tsx";
 import { currencyName, POCKETS } from "./format.ts";
 import { addBalance, saveAccount } from "./store.ts";
 
-export function AccountForm({ account, envelope: initial = "Livret A", onClose }: { account?: Account; envelope?: Envelope; onClose: () => void }) {
+export function AccountForm({ account, envelope: initial = "Livret A", openedOn, onClose }: { account?: Account; envelope?: Envelope; openedOn?: string; onClose: () => void }) {
   const [envelope, setEnvelope] = useState<Envelope>(account?.envelope ?? initial);
   const [error, setError] = useState("");
   const reserve = isReserve(envelope);
@@ -59,7 +59,7 @@ export function AccountForm({ account, envelope: initial = "Livret A", onClose }
         )}
         {pea && (
           <Field label="Premier versement, si tu connais la date" hint="Le compteur de cinq ans du PEA part de ce jour. MTM te préviendra.">
-            <input name="openedOn" type="date" defaultValue={account?.openedOn} max={new Date().toLocaleDateString("sv-SE")} />
+            <input name="openedOn" type="date" defaultValue={account?.openedOn ?? openedOn} max={new Date().toLocaleDateString("sv-SE")} />
           </Field>
         )}
         {account && (

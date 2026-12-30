@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
 const KEY = "mtm-montants";
 const NAME = "montants";
 /** Textes généraux : leurs chiffres ne disent rien de la personne. */
-const PUBLIC = ".lesson, .platforms, .lexicon, .definition";
+const PUBLIC = ".lesson, .ranked, .lexicon, .definition";
 
 export const canHide = "highlights" in CSS && typeof Highlight === "function";
 let setting = canHide && localStorage.getItem(KEY) === "masqués";
