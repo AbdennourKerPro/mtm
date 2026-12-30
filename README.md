@@ -33,11 +33,17 @@ Le journal est en ajout seul : la base refuse toute modification ou suppression 
 
 ## Connexions bancaires
 
-Facultatives. Le Worker lit les soldes par [Enable Banking](https://enablebanking.com/docs/api/linked-accounts/), en mode restreint à ses propres comptes. L'accord demandé couvre les soldes seulement : ni le détail des opérations, ni les paiements. Une banque est relue trois fois par jour en arrière-plan, et à l'ouverture de l'application si le dernier relevé a plus de six heures. À l'ouverture seulement, l'adresse IP et le navigateur de l'appareil sont transmis à Enable Banking, pour que la lecture ne compte pas dans le quota automatique de la banque.
+Facultatives. Le Worker lit les soldes par [Enable Banking](https://enablebanking.com/docs/api/linked-accounts/), en mode restreint à ses propres comptes. L'accord demandé couvre les soldes, et les mouvements seulement si la personne coche la case. Jamais les paiements. Une banque est relue trois fois par jour en arrière-plan, et à l'ouverture de l'application si le dernier relevé a plus de six heures. À l'ouverture seulement, l'adresse IP et le navigateur de l'appareil sont transmis à Enable Banking, pour que la lecture ne compte pas dans le quota automatique de la banque.
 
 Un compte dans une autre devise est converti au [cours de référence de la Banque centrale européenne](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml), relu toutes les six heures au plus. Le dirham des Émirats, que la BCE ne publie pas, passe par sa parité fixe avec le dollar. Sans cours connu, le solde n'est pas mis à jour. Ces comptes entrent dans le total, mais ni dans la réserve ni dans l'argent qui dort.
 
 « Je change de banque », dans Comptes, suit le passage d'une banque à l'autre : MTM constate la connexion et le compte vidé, la personne coche le reste. Le suivi est un réglage synchronisé, sous la clé `changement`.
+
+### Mouvements
+
+Avec cet accord, le Worker lit jusqu'à un an de mouvements dès le retour de la banque (90 jours si elle refuse plus), puis les cinq derniers jours une fois par jour (`apps/worker/src/moves.ts`). Seuls les mouvements en euros et comptabilisés sont gardés, 400 jours au plus, dans la table `transactions`. Ils sont effacés quand l'accord est redonné sans eux ou la banque déconnectée. Une panne de cette lecture ne touche pas les soldes.
+
+Tout le reste est calculé par `packages/core/src/flows.ts` : virements entre ses propres comptes, épargne, échéances mensuelles, paie, totaux du mois. Une correction de la personne vaut pour toutes les opérations de la même contrepartie ; elle est gardée sous la clé `mouvements`.
 
 1. Créer une application Production chez Enable Banking, avec l'adresse de retour `https://mtm.abdennour.tech/api/bank/callback`, et y relier ses comptes.
 2. Ajouter deux secrets au Worker, depuis Cloudflare : `ENABLE_BANKING_APP_ID` et `ENABLE_BANKING_KEY` (contenu du fichier .pem). Ils ne passent jamais par ce dépôt.
@@ -53,10 +59,11 @@ Toutes les demi-heures, le Worker (`apps/worker/src/schedule.ts`) dépose des de
 | `reperes` | Chaque semaine | Sites publics |
 | `conseils` | Après `reperes`, ou quand la situation, l'étape ou le niveau change | Non |
 | `comparatifs` | Chaque mois | Sites des plateformes et des émetteurs |
+| `bilan` | Du 1er au 10, quand le mois précédent est entièrement lu | Non |
 
 Les consignes et le contrôle des réponses sont dans `apps/worker/src/writers.ts`. Une réponse hors format est rejetée, un fait sans page réellement lue sur un domaine autorisé est écarté, et les montants de la personne sont toujours insérés par le code. Les travaux qui cherchent sur Internet ne reçoivent rien de personnel. Sans conseil valide, les écrans affichent leurs textes calculés. L'accueil montre l'état de chaque travail et les jetons consommés.
 
-Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis par type de compte, revenus et dépenses, résultats du plan) et `describeActive` (niveau et journal fictif). Le texte exact est affiché dans l'application. Ni nom de banque ou de compte, ni revenu fiscal, ni journal réel. Rien de tout cela n'est écrit dans les journaux de Cloudflare.
+Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis par type de compte, revenus et dépenses, résultats du plan), `describeActive` (niveau et journal fictif) et `describeFlows` (entrées, sorties et épargne des trois derniers mois complets, arrondies). Le bilan du mois reçoit aussi le type des faits remarqués, sans nom, montant ni date. Le texte exact est affiché dans l'application. Ni nom de banque ou de compte, ni revenu fiscal, ni journal réel, ni libellé d'un mouvement. Rien de tout cela n'est écrit dans les journaux de Cloudflare.
 
 ## Veille et notifications
 

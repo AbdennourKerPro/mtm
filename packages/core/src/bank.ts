@@ -11,6 +11,10 @@ export interface BankConnection {
   accounts: string[];
   /** Comptes laissés de côté : code d'une devise sans cours connu, ou « carte » et « crédit ». */
   skipped: string[];
+  /** La personne a accepté que MTM lise aussi ses mouvements. */
+  moves: boolean;
+  /** Dernière lecture réussie des mouvements. */
+  movesAt: string | null;
 }
 export interface BankStatus {
   /** Faux tant que les deux secrets du Worker manquent. */

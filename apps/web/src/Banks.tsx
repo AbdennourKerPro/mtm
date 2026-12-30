@@ -1,7 +1,7 @@
-import { type BankChoice, type BankConnection, type BankStatus, canConvert } from "@mtm/core";
-import { useEffect, useState } from "react";
-import { fetchChoices, startConnection } from "./useBanks.ts";
-import { Dialog, Field } from "./Form.tsx";
+import { type BankConnection, type BankStatus, canConvert } from "@mtm/core";
+import { useState } from "react";
+import { ConnectDialog } from "./Connect.tsx";
+import { Dialog } from "./Form.tsx";
 import { currencyName, day } from "./format.ts";
 import { StartSwitch } from "./Switch.tsx";
 
@@ -18,14 +18,10 @@ const skippedLabel = (reason: string) =>
 const canAdd = (reason: string) => reason === "XXX" || canConvert(reason);
 
 export function Banks({ status, disconnect, switching }: { status: BankStatus | null; disconnect: (id: string) => Promise<void>; switching: boolean }) {
-  const [open, setOpen] = useState<"guide" | "choose" | "switch" | BankConnection | null>(null);
+  const [open, setOpen] = useState<"guide" | "choose" | "switch" | { renew: BankConnection } | { leave: BankConnection } | null>(null);
   const [error, setError] = useState("");
   const outcome = new URLSearchParams(location.search).get("banque");
   if (!status) return null;
-  const connect = (bank: string) => {
-    setError("");
-    startConnection(bank).catch((e: Error) => setError(e.message));
-  };
 
   return (
     <section className="banks">
@@ -49,13 +45,14 @@ export function Banks({ status, disconnect, switching }: { status: BankStatus | 
                     Non suivi : {c.skipped.map(skippedLabel).join(", ")}.{c.skipped.some(canAdd) && " Renouvelle l’accord pour ajouter ce que MTM sait maintenant lire."}
                   </span>
                 )}
+                {!c.moves && !c.error && <span className="hint">MTM ne lit que tes soldes. Renouvelle l’accord si tu veux qu’il lise aussi tes mouvements.</span>}
                 {c.error && <span className="issue">{ERRORS[c.error]}</span>}
               </div>
               <div className="actions">
-                <button type="button" className={c.error === "expiré" ? undefined : "link"} onClick={() => connect(c.bank)} aria-label={`Renouveler l’accord avec ${c.bank}`}>
+                <button type="button" className={c.error === "expiré" ? undefined : "link"} onClick={() => setOpen({ renew: c })} aria-label={`Renouveler l’accord avec ${c.bank}`}>
                   Renouveler l’accord
                 </button>
-                <button type="button" className="link" onClick={() => setOpen(c)} aria-label={`Déconnecter ${c.bank}`}>
+                <button type="button" className="link" onClick={() => setOpen({ leave: c })} aria-label={`Déconnecter ${c.bank}`}>
                   Déconnecter
                 </button>
               </div>
@@ -64,7 +61,7 @@ export function Banks({ status, disconnect, switching }: { status: BankStatus | 
         </ul>
       )}
       {status.connections.length === 0 && (
-        <p>MTM peut lire tes soldes directement à ta banque. Il ne voit ni tes identifiants ni le détail de tes opérations, et ne peut faire aucun paiement.</p>
+        <p>MTM peut lire tes soldes directement à ta banque. Il ne voit jamais tes identifiants, ne lit tes mouvements que si tu l’acceptes, et ne peut faire aucun paiement.</p>
       )}
       <div className="actions">
         <button type="button" className={status.connections.length > 0 ? "quiet" : undefined} onClick={() => setOpen(status.configured ? "choose" : "guide")}>
@@ -77,15 +74,18 @@ export function Banks({ status, disconnect, switching }: { status: BankStatus | 
         )}
       </div>
       {open === "guide" && <Guide callback={status.callback} onClose={() => setOpen(null)} />}
-      {open === "choose" && <Choose connect={connect} onClose={() => setOpen(null)} />}
+      {open === "choose" && <ConnectDialog moves={false} onClose={() => setOpen(null)} />}
       {open === "switch" && <StartSwitch connections={status.connections} onClose={() => setOpen(null)} />}
-      {open && typeof open === "object" && (
-        <Dialog title={`Déconnecter ${open.bank} ?`} onClose={() => setOpen(null)}>
-          <p>MTM ne lira plus tes soldes. Tes comptes et leur historique restent, et tu pourras mettre les soldes à jour à la main.</p>
+      {open && typeof open === "object" && "renew" in open && <ConnectDialog bank={open.renew.bank} moves={open.renew.moves} onClose={() => setOpen(null)} />}
+      {open && typeof open === "object" && "leave" in open && (
+        <Dialog title={`Déconnecter ${open.leave.bank} ?`} onClose={() => setOpen(null)}>
+          <p>
+            MTM ne lira plus tes soldes{open.leave.moves ? " et effacera les mouvements lus dans cette banque" : ""}. Tes comptes et l’historique de leurs soldes restent, et tu pourras les mettre à jour à la main.
+          </p>
           <button
             type="button"
             onClick={() => {
-              disconnect(open.id).catch((e: Error) => setError(e.message));
+              disconnect(open.leave.id).catch((e: Error) => setError(e.message));
               setOpen(null);
             }}
           >
@@ -94,41 +94,6 @@ export function Banks({ status, disconnect, switching }: { status: BankStatus | 
         </Dialog>
       )}
     </section>
-  );
-}
-
-function Choose({ connect, onClose }: { connect: (bank: string) => void; onClose: () => void }) {
-  const [banks, setBanks] = useState<BankChoice[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    fetchChoices().then(setBanks, (e: Error) => setError(e.message));
-  }, []);
-  return (
-    <Dialog title="Connecter une banque" onClose={onClose}>
-      {error && <p role="alert">{error}</p>}
-      {!banks && !error && <p>Chargement des banques</p>}
-      {banks && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            connect(String(new FormData(e.currentTarget).get("bank")));
-            onClose();
-          }}
-        >
-          <Field label="Banque" hint="Tu donneras ton accord sur le site de la banque, pour six mois au plus.">
-            <select name="bank" defaultValue={banks.find((b) => b.name === "LCL")?.name}>
-              {banks.map((b) => (
-                <option key={b.name} value={b.name}>
-                  {b.name}
-                  {b.beta ? " (en test)" : ""}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <button type="submit">Aller à la banque</button>
-        </form>
-      )}
-    </Dialog>
   );
 }
 

@@ -5,7 +5,7 @@ import { insertEvents } from "./sync.ts";
 
 /**
  * Connexion bancaire en lecture seule par Enable Banking (accès DSP2, usage personnel).
- * On ne demande que les soldes : ni le détail des opérations, ni le droit de payer.
+ * On demande les soldes, et les mouvements seulement si la personne l'accepte. Jamais le droit de payer.
  */
 const API = "https://api.enablebanking.com";
 const COUNTRY = "FR";
@@ -90,6 +90,8 @@ interface Row {
   attempted_at: string | null;
   fetched_at: string | null;
   error: BankConnection["error"];
+  moves: number;
+  moves_at: string | null;
 }
 
 const banks = async (call: Call) =>
@@ -109,11 +111,13 @@ export async function listConnections(db: D1Database): Promise<BankConnection[]>
     error: r.error,
     accounts: (JSON.parse(r.accounts) as Linked[]).map((l) => l.accountId),
     skipped: JSON.parse(r.skipped),
+    moves: r.moves === 1,
+    movesAt: r.moves_at,
   }));
 }
 
 /** Prépare la demande d'accord et renvoie la page de la banque où la donner. */
-export async function connect(db: D1Database, call: Call, bank: string, callback: string, now: Date) {
+export async function connect(db: D1Database, call: Call, bank: string, moves: boolean, callback: string, now: Date) {
   const found = (await banks(call)).find((b) => b.name === bank);
   if (!found) throw new BankError("Banque inconnue");
   const seconds = Math.min(found.maximum_consent_validity ?? MAX_CONSENT_S, MAX_CONSENT_S) - 3600;
@@ -121,11 +125,11 @@ export async function connect(db: D1Database, call: Call, bank: string, callback
   await db.batch([
     db.prepare("DELETE FROM bank_requests WHERE created_at < ?1").bind(new Date(now.getTime() - REQUEST_TTL_MS).toISOString()),
     db
-      .prepare("INSERT INTO bank_requests (state, bank, psu_headers, created_at) VALUES (?1, ?2, ?3, ?4)")
-      .bind(state, bank, JSON.stringify(found.required_psu_headers ?? []), now.toISOString()),
+      .prepare("INSERT INTO bank_requests (state, bank, psu_headers, created_at, moves) VALUES (?1, ?2, ?3, ?4, ?5)")
+      .bind(state, bank, JSON.stringify(found.required_psu_headers ?? []), now.toISOString(), moves ? 1 : 0),
   ]);
   const { url } = await call<{ url: string }>("POST", "/auth", {
-    access: { valid_until: new Date(now.getTime() + seconds * 1000).toISOString(), balances: true, transactions: false },
+    access: { valid_until: new Date(now.getTime() + seconds * 1000).toISOString(), balances: true, transactions: moves },
     aspsp: { name: bank, country: COUNTRY },
     psu_type: "personal",
     language: "fr",
@@ -184,7 +188,7 @@ export function nameAccounts(bank: string, accounts: SessionAccount[]) {
 
 /** Une carte ou un crédit n'est pas de l'argent disponible : leur solde fausserait le total. */
 const NOT_CASH: Record<string, string> = { CARD: "carte", LOAN: "crédit" };
-interface Linked {
+export interface Linked {
   uid: string;
   accountId: string;
   /** La banque n'a pas annoncé d'euros : ne pas en trouver n'est pas une panne. */
@@ -196,9 +200,9 @@ interface Linked {
 /** Retour de la banque : échange le code contre une session, puis crée les comptes qui manquent. */
 export async function complete(db: D1Database, call: Call, state: string, code: string, now: Date) {
   const request = await db
-    .prepare("DELETE FROM bank_requests WHERE state = ?1 AND created_at >= ?2 RETURNING bank, psu_headers")
+    .prepare("DELETE FROM bank_requests WHERE state = ?1 AND created_at >= ?2 RETURNING bank, psu_headers, moves")
     .bind(state, new Date(now.getTime() - REQUEST_TTL_MS).toISOString())
-    .first<{ bank: string; psu_headers: string }>();
+    .first<{ bank: string; psu_headers: string; moves: number }>();
   if (!request) throw new BankError("Demande inconnue ou trop ancienne");
   const session = await call<{ session_id: string; accounts: SessionAccount[]; access: { valid_until: string } }>("POST", "/sessions", { code });
 
@@ -224,8 +228,10 @@ export async function complete(db: D1Database, call: Call, state: string, code: 
   await db.batch([
     db.prepare("DELETE FROM bank_connections WHERE bank = ?1").bind(request.bank),
     db
-      .prepare("INSERT INTO bank_connections (id, bank, valid_until, accounts, skipped, psu_headers) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
-      .bind(session.session_id, request.bank, session.access.valid_until, JSON.stringify(linked), JSON.stringify(skipped), request.psu_headers),
+      .prepare("INSERT INTO bank_connections (id, bank, valid_until, accounts, skipped, psu_headers, moves) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
+      .bind(session.session_id, request.bank, session.access.valid_until, JSON.stringify(linked), JSON.stringify(skipped), request.psu_headers, request.moves),
+    // Accord redonné sans les mouvements : ceux déjà lus n'ont plus à être là.
+    ...(request.moves ? [] : [forgetMoves(db, [...linked, ...old.flatMap((o) => JSON.parse(o.accounts) as Linked[])])]),
     // Un compte déjà connu garde le nom et l'enveloppe choisis dans l'application.
     db
       .prepare(
@@ -248,7 +254,7 @@ export async function complete(db: D1Database, call: Call, state: string, code: 
 }
 
 export async function disconnect(db: D1Database, call: Call, id: string) {
-  const row = await db.prepare("SELECT id FROM bank_connections WHERE id = ?1").bind(id).first();
+  const row = await db.prepare("SELECT accounts FROM bank_connections WHERE id = ?1").bind(id).first<{ accounts: string }>();
   if (!row) return;
   try {
     await call("DELETE", `/sessions/${encodeURIComponent(id)}`);
@@ -256,8 +262,10 @@ export async function disconnect(db: D1Database, call: Call, id: string) {
     // Un accord déjà clos ou expiré n'est plus à fermer. Toute autre panne doit se voir.
     if (!(error instanceof BankError) || ![401, 403, 404, 422].includes(error.status)) throw error;
   }
-  await db.batch([db.prepare("DELETE FROM bank_connections WHERE id = ?1").bind(id)]);
+  await db.batch([db.prepare("DELETE FROM bank_connections WHERE id = ?1").bind(id), forgetMoves(db, JSON.parse(row.accounts) as Linked[])]);
 }
+const forgetMoves = (db: D1Database, accounts: Linked[]) =>
+  db.prepare("DELETE FROM transactions WHERE account IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(accounts.map((l) => l.accountId)));
 
 /** Le solde comptable d'abord : un solde « disponible » peut inclure le découvert autorisé. */
 const PREFERENCE = ["ITBD", "CLBD", "XPCD", "OPBD", "ITAV", "CLAV"];
@@ -281,7 +289,7 @@ const PSU: Record<string, string> = {
  * Annonce que la personne est présente : la lecture ne compte pas dans le quota des lectures automatiques.
  * Règle d'Enable Banking : tous les en-têtes exigés par la banque, ou aucun.
  */
-function psuHeaders(required: string[], incoming: Headers) {
+export function psuHeaders(required: string[], incoming: Headers) {
   const out = Object.fromEntries(Object.entries(PSU).flatMap(([name, from]) => (incoming.get(from) ? [[name, incoming.get(from)!]] : [])));
   const sent = new Set(Object.keys(out).map((n) => n.toLowerCase()));
   return required.every((n) => sent.has(n.toLowerCase())) ? out : {};

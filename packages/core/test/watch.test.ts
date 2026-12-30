@@ -7,13 +7,13 @@ const account = (id: string, envelope: Account["envelope"]): Account => ({ id, n
 let n = 0;
 const balance = (accountId: string, amount: string, date = today, deviceId = "banque"): LedgerEvent =>
   parseEvent({ id: `e${n++}`, type: "balance", date, recordedAt: `${date}T08:00:00.000Z`, deviceId, payload: { accountId, currency: "EUR", rate: "1", amount } });
-const bank = (more: Partial<BankConnection> = {}): BankConnection => ({ id: "s", bank: "LCL", validUntil: "2027-06-24T10:00:00Z", fetchedAt: `${today}T06:00:00Z`, error: null, accounts: ["c"], skipped: [], ...more });
+const bank = (more: Partial<BankConnection> = {}): BankConnection => ({ id: "s", bank: "LCL", validUntil: "2027-06-24T10:00:00Z", fetchedAt: `${today}T06:00:00Z`, error: null, accounts: ["c"], skipped: [], moves: false, movesAt: null, ...more });
 const state = (more: Partial<Watched> = {}): Watched => {
   const accounts = more.accounts ?? [account("c", "Compte courant"), account("a", "Livret A")];
   const events = more.events ?? [balance("c", "1000"), balance("a", "1000")];
   const p = more.profile === undefined ? profile : more.profile;
   const plan = p && buildPlan(p, reservesOf(accounts, computePortfolio(events)), RULES);
-  return { today, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, rules: RULES, ...more, accounts, events, profile: p, plan };
+  return { today, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, flows: null, review: null, rules: RULES, ...more, accounts, events, profile: p, plan };
 };
 const keys = (s: Watched, known?: Set<string>) => watch(s, known).map((x) => x.key);
 

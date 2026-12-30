@@ -1,4 +1,5 @@
 import type { BankConnection } from "./bank.ts";
+import type { FlowView, Regular } from "./flows.ts";
 import { type Account, isSavings, type Portfolio } from "./portfolio.ts";
 
 /** Ce que MTM ne peut pas constater : la personne le coche. */
@@ -41,4 +42,12 @@ export function switchSteps(s: BankSwitch, connections: BankConnection[], accoun
     { id: "vider", done: empty },
     { id: "arreter", done: false },
   ];
+}
+
+/** Ce que les mouvements disent du passage : ce qui se paie encore dans l'ancienne banque, et si la paie arrive dans la nouvelle. */
+export function switchMoves(s: BankSwitch, connections: BankConnection[], flows: FlowView): { left: Regular[]; payArrived: boolean } {
+  const old = new Set(s.accounts);
+  const next = new Set(connections.find((c) => c.bank === s.to)?.accounts ?? []);
+  const moved = new Set(flows.moves.filter((m) => next.has(m.account)).map((m) => m.key));
+  return { left: flows.regulars.filter((r) => old.has(r.account) && !moved.has(r.key)), payArrived: flows.pay !== null && next.has(flows.pay.account) };
 }

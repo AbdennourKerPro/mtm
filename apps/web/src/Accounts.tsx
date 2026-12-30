@@ -6,6 +6,7 @@ import { Banks } from "./Banks.tsx";
 import { amountIn, day, gain, money, POCKETS, quantity } from "./format.ts";
 import { knownAssets } from "./History.tsx";
 import { Term } from "./Lexicon.tsx";
+import { Month } from "./Month.tsx";
 import { OperationForm } from "./OperationForm.tsx";
 import { follow } from "./router.ts";
 import { SwitchSteps } from "./Switch.tsx";
@@ -118,6 +119,7 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
         )}
 
         <div className="rest">
+          <Month store={store} reading={banks.status?.connections.some((c) => c.moves) ?? false} />
           {store.change && banks.status && <SwitchSteps current={store.change} store={store} connections={banks.status.connections} disconnect={banks.disconnect} />}
           <Banks {...banks} switching={store.change !== null} />
           {hasHistory && (

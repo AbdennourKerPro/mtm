@@ -4,6 +4,7 @@ import type { JWTVerifyGetKey } from "jose";
 import { authenticate, type Identity } from "./access.ts";
 import { answer, InvalidQuestion, parseConversation } from "./assistant.ts";
 import { bankClient, BankError, type BankSecrets, complete, connect, disconnect, listBanks, listConnections, refresh } from "./bank.ts";
+import { readMoves } from "./moves.ts";
 import { lookUp, PriceError } from "./prices.ts";
 import { assistantContext, readBundle, refreshAdvice, RefreshRefused, tick } from "./schedule.ts";
 import { InvalidSubscription, parseSubscription, vapid } from "./push.ts";
@@ -93,8 +94,8 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
     try {
       const call = bankClient(c.env, request);
       if (!call) return c.json({ error: "Connexion bancaire non configurée" }, 409);
-      const { bank } = await c.req.json<{ bank?: unknown }>();
-      return c.json({ url: await connect(c.env.DB, call, String(bank), callback(c.req.url), new Date()) });
+      const { bank, moves } = await c.req.json<{ bank?: unknown; moves?: unknown }>();
+      return c.json({ url: await connect(c.env.DB, call, String(bank), moves === true, callback(c.req.url), new Date()) });
     } catch (error) {
       return c.json({ error: bankFailure(error) }, 502);
     }
@@ -117,7 +118,10 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
   app.post("/api/bank/refresh", async (c) => {
     try {
       const call = bankClient(c.env, request);
-      if (call) await refresh(c.env.DB, call, c.req.raw.headers, new Date(), request);
+      if (call) {
+        await refresh(c.env.DB, call, c.req.raw.headers, new Date(), request);
+        await readMoves(c.env.DB, call, c.req.raw.headers, new Date());
+      }
       return c.json(await status(c.env, c.req.url));
     } catch (error) {
       return c.json({ error: bankFailure(error) }, 502);

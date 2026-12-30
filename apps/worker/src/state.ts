@@ -3,6 +3,7 @@ import {
   buildPlan,
   computePortfolio,
   describeSituation,
+  type FlowView,
   type Journey,
   journeyOf,
   type LedgerEvent,
@@ -16,6 +17,7 @@ import {
   tradesOf,
 } from "@mtm/core";
 import { parisDay } from "./contents.ts";
+import { readFlows } from "./moves.ts";
 import { readMarket } from "./prices.ts";
 import { sync } from "./sync.ts";
 
@@ -32,6 +34,7 @@ export interface State {
   trades: Trade[];
   /** Avancement du parcours court terme. */
   journey: Journey;
+  flows: FlowView | null;
 }
 
 export async function readState(db: D1Database, now: Date, rules: Rules): Promise<State> {
@@ -47,8 +50,8 @@ export async function readState(db: D1Database, now: Date, rules: Rules): Promis
     const plan = profile && buildPlan(profile, reservesOf(accounts, computePortfolio(events)), rules);
     const today = parisDay(now);
     const { progress, trades } = tradesOf(documents);
-    const { closes } = await readMarket(db);
-    return { today, events, documents, accounts, profile, rules, plan, progress, trades, journey: journeyOf({ accounts, events, progress, trades, closes, plan, today }) };
+    const [{ closes }, flows] = await Promise.all([readMarket(db), readFlows(db, now)]);
+    return { flows, today, events, documents, accounts, profile, rules, plan, progress, trades, journey: journeyOf({ accounts, events, progress, trades, closes, plan, today }) };
   }
 }
 

@@ -18,6 +18,7 @@ import {
   type PlatformId,
   type WorldFund,
   type Landmarks,
+  type MonthReview,
   type News,
   OFFICIAL_FACTS,
   type Review,
@@ -228,4 +229,21 @@ Omets une plateforme si sa page officielle ne donne pas le tarif.
   },
 };
 
-export const WRITERS: Record<AdviceKind, Writer> = { reperes, conseils, comparatifs };
+const bilan: Writer = {
+  effort: "medium",
+  system: `${COMMON}
+
+Ta tâche : écrire le bilan du mois écoulé, à partir de totaux arrondis et des faits que MTM a constatés. MTM a déjà tout calculé : tu n'ajoutes aucun chiffre et tu ne supposes rien sur la nature des dépenses, que tu ne connais pas.
+
+- « what » : ce qui s'est passé, comparé aux mois précédents s'ils sont fournis et à ce qui était déclaré.
+- « good » : ce qui est bien fait. Si rien ne l'est clairement, dis ce qui est resté stable, sans flatter.
+- « adjust » : un seul ajustement, faisable le mois prochain, cohérent avec l'étape en cours. Si l'épargne prévue est faite, l'ajustement peut être de ne rien changer.
+Deux phrases au plus chacun, 260 caractères au plus. Tu peux citer les totaux fournis, tels quels. Aucun reproche, aucune morale.`,
+  schema: object({ what: string, good: string, adjust: string }),
+  parse(answer): Omit<MonthReview, "month"> {
+    const a = record(answer);
+    return { what: text(a.what, 400), good: text(a.good, 400), adjust: text(a.adjust, 400) };
+  },
+};
+
+export const WRITERS: Record<AdviceKind, Writer> = { reperes, conseils, comparatifs, bilan };
