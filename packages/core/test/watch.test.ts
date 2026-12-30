@@ -13,7 +13,7 @@ const state = (more: Partial<Watched> = {}): Watched => {
   const events = more.events ?? [balance("c", "1000"), balance("a", "1000")];
   const p = more.profile === undefined ? profile : more.profile;
   const plan = p && buildPlan(p, reservesOf(accounts, computePortfolio(events)), RULES);
-  return { today, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, flows: null, review: null, rules: RULES, ...more, accounts, events, profile: p, plan };
+  return { today, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, flows: null, review: null, news: [], rules: RULES, ...more, accounts, events, profile: p, plan };
 };
 const keys = (s: Watched, known?: Set<string>) => watch(s, known).map((x) => x.key);
 
@@ -42,7 +42,7 @@ describe("signaux", () => {
     // Une devise étrangère n'est pas une réserve à déplacer.
     expect(keys(state({ ...rich, accounts: [{ ...account("c", "Compte courant"), currency: "TRY" }, account("a", "Livret A")] })).filter((k) => k.startsWith("dort"))).toEqual([]);
     expect(keys(state({ ...rich, profile: { ...profile, costlyDebt: true } }))).toEqual([]);
-    expect(keys(state({ events: [balance("c", "2700"), balance("a", "22950")] }))).toEqual(["etape:reserve"]);
+    expect(keys(state({ events: [balance("c", "2700"), balance("a", "22950")] }))).toEqual(["etape:reserve", "plafond:a:22950:100"]);
   });
 
   it("prévient avant la fin d'un accord, puis le jour venu", () => {
@@ -77,7 +77,7 @@ describe("signaux", () => {
       ...watch(state({ events: [balance("c", "2700"), balance("a", "1200", "2027-01-05", "x")], banks: [bank({ validUntil: "2027-03-12T10:00:00Z", fetchedAt: "2027-03-01T10:00:00Z" })], advisedOn: "2027-03-08", progressOn: "2027-03-01", progress: { startedOn: "2027-01-01", lessons: {} } })),
       ...watch(state({ events: [balance("a", "9000")], accounts: [account("a", "LEP")] })),
     ];
-    expect(new Set(all.map((s) => s.kind))).toEqual(new Set(["reserve", "dort", "conseils", "accord", "muette", "pointage", "lecon", "etape"]));
+    expect(new Set(all.map((s) => s.kind))).toEqual(new Set(["reserve", "dort", "conseils", "accord", "muette", "pointage", "lecon", "etape", "plafond"]));
     for (const s of all) {
       const shown = renderSignal(s, { amounts: false });
       expect(`${shown.title} ${shown.text}`).not.toMatch(/€|undefined|NaN|Invalid/);

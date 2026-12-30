@@ -5,6 +5,7 @@ import { GuideBlock } from "./Advice.tsx";
 import { day, percent, round } from "./format.ts";
 import { Lexicon, Term } from "./Lexicon.tsx";
 import { Funds, Platforms } from "./Platforms.tsx";
+import { Future, Split } from "./Projection.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import type { Snapshot } from "./store.ts";
 import { type PlanView, usePlan } from "./usePlan.ts";
@@ -168,6 +169,8 @@ export function Plan({ store, askAbout }: { store: Snapshot; askAbout: (question
                 </li>
               ))}
             </ol>
+            <Split view={view} />
+            <Future store={store} />
             <p className="hint">
               MTM applique des règles générales à tes chiffres, ce n’est pas un conseil personnalisé d’un professionnel agréé. Taux relevés le{" "}
               {day(store.rules.checkedOn)}.{stale && " Ils ont pu changer depuis : vérifie-les."}

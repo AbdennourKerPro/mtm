@@ -43,6 +43,8 @@ export interface MonthFlow {
   out: number;
   /** Vers l'épargne et les placements, retraits déduits. */
   saved: number;
+  /** Dont ce qui va vers les placements à long terme. Absent d'une copie gardée avant cette version. */
+  invested?: number;
 }
 export interface Regular {
   key: string;
@@ -212,9 +214,10 @@ export function flowsOf(moves: Move[], accounts: Account[], rules: MoveRules, to
   for (const m of current) counts.set(m.account, { n: (counts.get(m.account)?.n ?? 0) + 1, first: counts.get(m.account)?.first ?? m.day });
   const since = [...counts.values()].toSorted((a, b) => b.n - a.n)[0]!.first;
 
-  const totals = new Map<string, { in: number; out: number; saved: number }>();
+  const long = new Set(accounts.filter((a) => a.pocket === "long").map((a) => a.id));
+  const totals = new Map<string, { in: number; out: number; saved: number; invested: number }>();
   const fees: Record<string, number> = {};
-  for (let m = today.slice(0, 7); m >= since.slice(0, 7); m = previousMonth(m)) totals.set(m, { in: 0, out: 0, saved: 0 });
+  for (let m = today.slice(0, 7); m >= since.slice(0, 7); m = previousMonth(m)) totals.set(m, { in: 0, out: 0, saved: 0, invested: 0 });
   for (const m of current) {
     const month = m.day.slice(0, 7);
     const t = totals.get(month);
@@ -222,9 +225,10 @@ export function flowsOf(moves: Move[], accounts: Account[], rules: MoveRules, to
     if (m.nature === "entrée") t.in += cents(m.amount);
     if (m.nature === "sortie") t.out -= cents(m.amount);
     if (m.nature === "épargne") t.saved -= cents(m.amount);
+    if (m.nature === "épargne" && m.target && long.has(m.target)) t.invested -= cents(m.amount);
     if (m.nature === "sortie" && FEES.test(plain(m.label))) fees[month] = euros(cents(fees[month] ?? 0) - cents(m.amount));
   }
-  const months = [...totals].map(([month, t]) => ({ month, in: euros(t.in), out: euros(t.out), saved: euros(t.saved) })).reverse();
+  const months = [...totals].map(([month, t]) => ({ month, in: euros(t.in), out: euros(t.out), saved: euros(t.saved), invested: euros(t.invested) })).reverse();
   // Les premiers jours d'un mois peuvent être sans mouvement.
   const complete = months.filter(({ month }) => month < today.slice(0, 7) && since <= `${month}-05` && readOn > `${month}-31`).map((m) => m.month);
   const last = months.filter((m) => complete.includes(m.month)).slice(-3);
@@ -261,6 +265,14 @@ export const cycleStart = (flows: FlowView, today: string) => (flows.pay && days
 export function savedSince(flows: FlowView, from: string) {
   const list = flows.moves.filter((m) => m.nature === "épargne" && m.day >= from);
   return { amount: euros(-list.reduce((sum, m) => sum + cents(m.amount), 0)), last: list.find((m) => m.amount < 0)?.day ?? null };
+}
+
+/** Mois d'affilée avec un versement vers les placements. Le mois en cours ne casse pas la série tant qu'il n'est pas fini. */
+export function investedStreak(flows: FlowView): number {
+  const paid = flows.months.map((m) => (m.invested ?? 0) > 0);
+  if (!paid.at(-1)) paid.pop();
+  const gap = paid.lastIndexOf(false);
+  return paid.length - 1 - gap;
 }
 
 /** Virements vers un livret que la banque ne transmet pas, depuis son dernier solde noté. */

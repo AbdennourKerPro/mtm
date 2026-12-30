@@ -7,6 +7,7 @@ import { accountName, day, gain, money, percent, POCKETS, round } from "./format
 import { useInstall } from "./install.ts";
 import { entriesOf, LogSection, Today, todaySignal } from "./Log.tsx";
 import { months, stepTitle } from "./Plan.tsx";
+import { Ahead } from "./Projection.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import { follow } from "./router.ts";
 import { type Snapshot, toggleDone } from "./store.ts";
@@ -73,6 +74,7 @@ export function Home({ store }: { store: Snapshot }) {
                 noSavings={!store.accounts.some((a) => isSavings(a.envelope))}
               />
             )}
+            <Ahead store={store} />
           </div>
         </div>
       )}

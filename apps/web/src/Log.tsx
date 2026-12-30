@@ -56,13 +56,13 @@ function SignalAction({ signal, store, className }: { signal: StoredSignal; stor
         {open && <ConnectDialog bank={String(signal.data.bank)} moves={Boolean(store.advice?.flows)} onClose={() => setOpen(false)} />}
       </>
     );
-  if (signal.kind === "profil" && store.profile)
+  if ((signal.kind === "profil" || signal.kind === "lep") && store.profile)
     return (
       <>
         <button type="button" className={className} onClick={() => setOpen(true)}>
           {label}
         </button>
-        {open && <ProfileForm profile={{ ...store.profile, expenses: Number(signal.data.expenses) }} onClose={() => setOpen(false)} />}
+        {open && <ProfileForm profile={signal.kind === "profil" ? { ...store.profile, expenses: Number(signal.data.expenses) } : store.profile} onClose={() => setOpen(false)} />}
       </>
     );
   if (account)

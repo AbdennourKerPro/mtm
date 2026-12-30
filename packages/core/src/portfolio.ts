@@ -20,6 +20,8 @@ export interface Account {
   hidden?: boolean;
   /** Absent pour l'euro. */
   currency?: string;
+  /** Jour du premier versement sur un PEA, AAAA-MM-JJ : son compteur de cinq ans part de là. */
+  openedOn?: string;
 }
 /** Un compte en devise compte dans le total, mais ni dans la réserve ni dans l'argent qui dort : sa valeur en euros bouge. */
 export const inEuros = (a: Account) => a.currency === undefined;

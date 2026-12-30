@@ -9,7 +9,7 @@ const RIGHT = 12;
 const time = (date: string) => Date.parse(date);
 
 /** Des graduations rondes, zéro compris : une petite variation ne doit pas ressembler à un krach. */
-function scale(values: number[]) {
+export function scale(values: number[]) {
   const low = Math.min(0, ...values);
   const high = Math.max(0, ...values);
   const rough = (high - low || 1) / 3;
