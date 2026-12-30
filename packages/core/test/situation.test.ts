@@ -35,6 +35,14 @@ describe("ce qui part chez Claude", () => {
   it("ne contient ni nom, ni identifiant, ni titre, ni revenu fiscal", () => {
     for (const word of ["LCL", "Revolut", "Mon livret", "Machin", "secret", "Amundi", "LU1681043599", "23457", "23 457", "23\u202f457", "fiscal"]) expect(text).not.toContain(word);
   });
+  it("range les devises à part, sans les compter dans la sécurité", () => {
+    const abroad: Account = { id: "secret-5", name: "Istanbul", envelope: "Compte courant", pocket: "reserve", currency: "TRY" };
+    const more = describeSituation([...accounts, abroad], [...events, ev("balance", "2026-12-01", "secret-5", { currency: "TRY", rate: "0.02", amount: "50000" })], profile, "2026-12-26");
+    expect(more).toMatch(/- Comptes en devises, convertis en euros : 1.000 €/);
+    expect(more).not.toMatch(/TRY|Istanbul/);
+    const covered = (s: string) => s.split("\n").filter((l) => /couvertes|dort/.test(l));
+    expect(covered(more)).toEqual(covered(text));
+  });
   it("reprend le plan calculé par MTM", () => {
     expect(text).toContain("Horizon des placements : plus de 8 ans.");
     expect(text).toContain("Étapes du plan");

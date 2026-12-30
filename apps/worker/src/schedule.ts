@@ -44,7 +44,7 @@ async function attempt(name: string, step: () => Promise<unknown>) {
 export async function tick(env: Env, now: Date, request: typeof fetch = (...args) => fetch(...args)) {
   await attempt("taux", () => readRates(env.DB, request, now));
   const bank = bankClient(env, request);
-  if (bank) await attempt("banques", () => refresh(env.DB, bank, null, now));
+  if (bank) await attempt("banques", () => refresh(env.DB, bank, null, now, request));
   const key = env.EODHD_API_KEY;
   if (key) await attempt("cours", () => runSimulation(env.DB, key, request, now));
   if (env.ANTHROPIC_API_KEY) {

@@ -1,5 +1,6 @@
-import { type Account, BANK_DEVICE, BANK_INTERVAL_MS, type BankChoice, type BankConnection, type LedgerEvent, parseEvent } from "@mtm/core";
+import { type Account, BANK_DEVICE, BANK_INTERVAL_MS, type BankChoice, type BankConnection, canConvert, euroRate, type Exchange, type LedgerEvent, parseEvent } from "@mtm/core";
 import { importPKCS8, SignJWT } from "jose";
+import { readExchange } from "./exchange.ts";
 import { insertEvents } from "./sync.ts";
 
 /**
@@ -106,7 +107,7 @@ export async function listConnections(db: D1Database): Promise<BankConnection[]>
     validUntil: r.valid_until,
     fetchedAt: r.fetched_at,
     error: r.error,
-    accounts: JSON.parse(r.accounts).length,
+    accounts: (JSON.parse(r.accounts) as Linked[]).map((l) => l.accountId),
     skipped: JSON.parse(r.skipped),
   }));
 }
@@ -135,14 +136,20 @@ export async function connect(db: D1Database, call: Call, bank: string, callback
   return url;
 }
 
+/** Devise non précisée, ou compte en plusieurs devises : seule la lecture des soldes dira s'il contient des euros. */
+const UNKNOWN_CURRENCY = "XXX";
+const foreign = (a: SessionAccount) => a.currency !== undefined && a.currency !== "EUR" && a.currency !== UNKNOWN_CURRENCY;
+
 /** Le même compte garde le même identifiant MTM quand l'accord est renouvelé. */
 async function accountIdOf(a: SessionAccount) {
-  const source = a.identification_hash ?? a.account_id?.iban ?? a.uid ?? "";
+  const number = a.identification_hash ?? a.account_id?.iban ?? a.uid ?? "";
+  // Un même IBAN peut porter un compte par devise.
+  const source = foreign(a) ? `${number}:${a.currency}` : number;
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source)));
   return `bank-${[...hash.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export function describeAccount(bank: string, a: SessionAccount): Pick<Account, "name" | "envelope" | "pocket"> {
+export function describeAccount(bank: string, a: SessionAccount): Pick<Account, "name" | "envelope" | "pocket" | "currency"> {
   const words = [a.product, a.details, a.name].filter(Boolean).join(" ");
   const envelope: Account["envelope"] = /livret\s*a\b/i.test(words)
     ? "Livret A"
@@ -150,10 +157,11 @@ export function describeAccount(bank: string, a: SessionAccount): Pick<Account, 
       ? "LEP"
       : /\bldds?\b|d[ée]veloppement durable/i.test(words)
         ? "LDDS"
-        : a.cash_account_type === "SVGS"
+        : a.cash_account_type === "SVGS" || /\blivret\b/i.test(words)
           ? "Autre livret"
           : "Compte courant";
-  return { name: `${envelope} ${bank}`, envelope, pocket: "reserve" };
+  const base = { envelope, pocket: "reserve" } as const;
+  return foreign(a) ? { ...base, name: `${envelope} ${bank} (${a.currency})`, currency: a.currency! } : { ...base, name: `${envelope} ${bank}` };
 }
 
 /** Deux comptes de même type dans la même banque : on ajoute ce qui les distingue. */
@@ -176,14 +184,13 @@ export function nameAccounts(bank: string, accounts: SessionAccount[]) {
 
 /** Une carte ou un crédit n'est pas de l'argent disponible : leur solde fausserait le total. */
 const NOT_CASH: Record<string, string> = { CARD: "carte", LOAN: "crédit" };
-/** Devise non précisée, ou compte en plusieurs devises : seule la lecture des soldes dira s'il contient des euros. */
-const UNKNOWN_CURRENCY = "XXX";
-
 interface Linked {
   uid: string;
   accountId: string;
   /** La banque n'a pas annoncé d'euros : ne pas en trouver n'est pas une panne. */
   unsure?: boolean;
+  /** Absent pour l'euro. */
+  currency?: string;
 }
 
 /** Retour de la banque : échange le code contre une session, puis crée les comptes qui manquent. */
@@ -201,7 +208,7 @@ export async function complete(db: D1Database, call: Call, state: string, code: 
     if (!a.uid) continue;
     const notCash = NOT_CASH[a.cash_account_type ?? ""];
     if (notCash) skipped.push(notCash);
-    else if (a.currency && a.currency !== "EUR" && a.currency !== UNKNOWN_CURRENCY) skipped.push(a.currency);
+    else if (foreign(a) && !canConvert(a.currency!)) skipped.push(a.currency!);
     else kept.push(a);
   }
   const linked: Linked[] = [];
@@ -210,7 +217,7 @@ export async function complete(db: D1Database, call: Call, state: string, code: 
   for (const [i, a] of kept.entries()) {
     const id = await accountIdOf(a);
     const described = describeAccount(request.bank, a);
-    linked.push({ uid: a.uid!, accountId: id, ...(a.currency === "EUR" ? {} : { unsure: true }) });
+    linked.push({ uid: a.uid!, accountId: id, ...(foreign(a) ? { currency: a.currency! } : a.currency === "EUR" ? {} : { unsure: true }) });
     documents.push({ key: `account:${id}`, generic: described.name, body: { id, ...described, name: names[i]! } });
   }
   const old = (await db.batch<Row>([db.prepare("SELECT * FROM bank_connections WHERE bank = ?1").bind(request.bank)]))[0]!.results;
@@ -254,10 +261,10 @@ export async function disconnect(db: D1Database, call: Call, id: string) {
 
 /** Le solde comptable d'abord : un solde « disponible » peut inclure le découvert autorisé. */
 const PREFERENCE = ["ITBD", "CLBD", "XPCD", "OPBD", "ITAV", "CLAV"];
-export function pickBalance(list: Balance[]) {
-  const euros = list.filter((b) => b.balance_amount.currency === "EUR");
-  const best = PREFERENCE.flatMap((type) => euros.find((b) => b.balance_type === type) ?? [])[0];
-  return (best ?? euros[0])?.balance_amount.amount;
+export function pickBalance(list: Balance[], currency = "EUR") {
+  const own = list.filter((b) => b.balance_amount.currency === currency);
+  const best = PREFERENCE.flatMap((type) => own.find((b) => b.balance_type === type) ?? [])[0];
+  return (best ?? own[0])?.balance_amount.amount;
 }
 
 /** Ce que la banque peut savoir de la personne devant l'écran. L'adresse vient de Cloudflare. */
@@ -288,7 +295,7 @@ const BACKGROUND_RETRY_MS = 4 * 3600 * 1000;
  * Relève les soldes des connexions dont la dernière lecture est assez ancienne.
  * `incoming` : les en-têtes de l'appareil ouvert, ou null pour une lecture en arrière-plan.
  */
-export async function refresh(db: D1Database, call: Call, incoming: Headers | null, now: Date) {
+export async function refresh(db: D1Database, call: Call, incoming: Headers | null, now: Date, request: typeof fetch = (...args) => fetch(...args)) {
   const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
   // La tentative est notée avant l'appel : deux appareils ouverts ensemble ne consomment qu'une lecture.
   const [due] = await db.batch<Row>([
@@ -301,6 +308,7 @@ export async function refresh(db: D1Database, call: Call, incoming: Headers | nu
       .bind(now.toISOString(), before(incoming ? BANK_INTERVAL_MS : BACKGROUND_MS), before(incoming ? RETRY_MS : BACKGROUND_RETRY_MS), incoming ? 1 : 0),
   ]);
   const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(now);
+  let exchange: Promise<Exchange | null> | undefined;
   for (const row of due!.results) {
     let error: BankConnection["error"] = null;
     const events: LedgerEvent[] = [];
@@ -308,19 +316,26 @@ export async function refresh(db: D1Database, call: Call, incoming: Headers | nu
     else
       try {
         const headers = incoming ? psuHeaders(JSON.parse(row.psu_headers), incoming) : {};
-        for (const { uid, accountId, unsure } of JSON.parse(row.accounts) as Linked[]) {
+        for (const { uid, accountId, unsure, currency = "EUR" } of JSON.parse(row.accounts) as Linked[]) {
           const { balances } = await call<{ balances: Balance[] }>("GET", `/accounts/${encodeURIComponent(uid)}/balances`, undefined, headers);
-          const amount = pickBalance(balances);
+          const amount = pickBalance(balances, currency);
           if (amount === undefined && unsure) continue;
-          if (amount === undefined) throw new BankError("Aucun solde en euros");
+          if (amount === undefined) throw new BankError(`Aucun solde en ${currency}`);
+          const rates = currency === "EUR" ? null : await (exchange ??= readExchange(db, request, now));
+          const rate = currency === "EUR" ? "1" : rates && euroRate(rates, currency);
+          if (!rate) {
+            // La banque a répondu : l'ancien solde reste, et les autres comptes sont relevés.
+            console.error(`Cours inconnu (${currency})`);
+            continue;
+          }
           const last = await db
             .prepare(
-              `SELECT occurred_on AS date, payload ->> 'amount' AS amount FROM events
+              `SELECT occurred_on AS date, payload ->> 'amount' AS amount, payload ->> 'rate' AS rate FROM events
                WHERE type = 'balance' AND payload ->> 'accountId' = ?1 ORDER BY seq DESC LIMIT 1`,
             )
             .bind(accountId)
-            .first<{ date: string; amount: string }>();
-          if (last?.date === date && last.amount === amount) continue;
+            .first<{ date: string; amount: string; rate: string }>();
+          if (last?.date === date && last.amount === amount && last.rate === rate) continue;
           events.push(
             parseEvent({
               id: `bank:${accountId}:${now.toISOString()}`,
@@ -328,7 +343,7 @@ export async function refresh(db: D1Database, call: Call, incoming: Headers | nu
               date,
               recordedAt: now.toISOString(),
               deviceId: BANK_DEVICE,
-              payload: { accountId, currency: "EUR", rate: "1", amount },
+              payload: { accountId, currency, rate, amount },
             }),
           );
         }

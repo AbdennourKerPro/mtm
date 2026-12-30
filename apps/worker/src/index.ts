@@ -117,7 +117,7 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
   app.post("/api/bank/refresh", async (c) => {
     try {
       const call = bankClient(c.env, request);
-      if (call) await refresh(c.env.DB, call, c.req.raw.headers, new Date());
+      if (call) await refresh(c.env.DB, call, c.req.raw.headers, new Date(), request);
       return c.json(await status(c.env, c.req.url));
     } catch (error) {
       return c.json({ error: bankFailure(error) }, 502);

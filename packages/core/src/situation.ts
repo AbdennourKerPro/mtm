@@ -3,14 +3,14 @@ import type { LedgerEvent } from "./events.ts";
 import { idleCash, wealthChange, wealthHistory } from "./indicators.ts";
 import { buildPlan, type Plan, type Profile, type Reserves, type StepId } from "./plan.ts";
 import type { Rules } from "./rules.ts";
-import { type Account, computePortfolio, isSavings, type Portfolio, sumTotals } from "./portfolio.ts";
+import { type Account, computePortfolio, inEuros, isSavings, type Portfolio, sumTotals } from "./portfolio.ts";
 
 const totalsOf = (accounts: Account[], portfolio: Portfolio, keep: (a: Account) => boolean) =>
   sumTotals(accounts.filter(keep).flatMap((a) => portfolio.accounts.get(a.id) ?? []));
 
 /** Ce que les comptes suivis disent de l'avancement du plan. */
 export const reservesOf = (accounts: Account[], portfolio: Portfolio): Reserves => ({
-  savings: totalsOf(accounts, portfolio, (a) => isSavings(a.envelope)).cash.toNumber(),
+  savings: totalsOf(accounts, portfolio, (a) => isSavings(a.envelope) && inEuros(a)).cash.toNumber(),
   hasLep: accounts.some((a) => a.envelope === "LEP"),
   hasPea: accounts.some((a) => a.envelope === "PEA"),
   invested: totalsOf(accounts, portfolio, (a) => a.pocket === "long").cost.toNumber(),
@@ -42,7 +42,8 @@ export function describeSituation(accounts: Account[], events: LedgerEvent[], pr
   const byEnvelope = new Map<string, Decimal>();
   for (const a of accounts) {
     const t = portfolio.accounts.get(a.id);
-    if (t) byEnvelope.set(a.envelope, (byEnvelope.get(a.envelope) ?? new Decimal(0)).plus(t.cash).plus(t.cost));
+    const group = inEuros(a) ? a.envelope : "Comptes en devises, convertis en euros";
+    if (t) byEnvelope.set(group, (byEnvelope.get(group) ?? new Decimal(0)).plus(t.cash).plus(t.cost));
   }
   if (byEnvelope.size === 0) lines.push("Aucun compte suivi pour l'instant.");
   else {
@@ -69,7 +70,7 @@ export function describeSituation(accounts: Account[], events: LedgerEvent[], pr
     );
     if (profile.expenses > 0 && byEnvelope.size > 0) {
       const cash = (keep: (a: Account) => boolean) => totalsOf(accounts, portfolio, keep).cash;
-      const current = cash((a) => a.envelope === "Compte courant");
+      const current = cash((a) => a.envelope === "Compte courant" && inEuros(a));
       const { idle, yearlyInterest } = idleCash(current, cash((a) => a.envelope === "Livret A"), profile.expenses, rules);
       const months = Decimal.max(0, current.plus(reserves.savings)).div(profile.expenses).toDecimalPlaces(1, Decimal.ROUND_DOWN);
       lines.push(

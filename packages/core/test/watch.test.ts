@@ -7,7 +7,7 @@ const account = (id: string, envelope: Account["envelope"]): Account => ({ id, n
 let n = 0;
 const balance = (accountId: string, amount: string, date = today, deviceId = "banque"): LedgerEvent =>
   parseEvent({ id: `e${n++}`, type: "balance", date, recordedAt: `${date}T08:00:00.000Z`, deviceId, payload: { accountId, currency: "EUR", rate: "1", amount } });
-const bank = (more: Partial<BankConnection> = {}): BankConnection => ({ id: "s", bank: "LCL", validUntil: "2027-06-24T10:00:00Z", fetchedAt: `${today}T06:00:00Z`, error: null, accounts: 1, skipped: [], ...more });
+const bank = (more: Partial<BankConnection> = {}): BankConnection => ({ id: "s", bank: "LCL", validUntil: "2027-06-24T10:00:00Z", fetchedAt: `${today}T06:00:00Z`, error: null, accounts: ["c"], skipped: [], ...more });
 const state = (more: Partial<Watched> = {}): Watched => {
   const accounts = more.accounts ?? [account("c", "Compte courant"), account("a", "Livret A")];
   const events = more.events ?? [balance("c", "1000"), balance("a", "1000")];
@@ -39,6 +39,8 @@ describe("signaux", () => {
     expect(s).toMatchObject({ key: "dort:2027-03", urgency: "action", data: { amount: 1200, interest: 20 } });
     expect(keys(state({ events: [balance("c", "1999"), balance("a", "100")] }))).toEqual([]);
     expect(keys(state({ ...rich, accounts: [account("c", "Compte courant")] }))).toEqual([]);
+    // Une devise étrangère n'est pas une réserve à déplacer.
+    expect(keys(state({ ...rich, accounts: [{ ...account("c", "Compte courant"), currency: "TRY" }, account("a", "Livret A")] })).filter((k) => k.startsWith("dort"))).toEqual([]);
     expect(keys(state({ ...rich, profile: { ...profile, costlyDebt: true } }))).toEqual([]);
     expect(keys(state({ events: [balance("c", "2700"), balance("a", "22950")] }))).toEqual(["etape:reserve"]);
   });

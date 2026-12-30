@@ -35,6 +35,10 @@ Le journal est en ajout seul : la base refuse toute modification ou suppression 
 
 Facultatives. Le Worker lit les soldes par [Enable Banking](https://enablebanking.com/docs/api/linked-accounts/), en mode restreint à ses propres comptes. L'accord demandé couvre les soldes seulement : ni le détail des opérations, ni les paiements. Une banque est relue trois fois par jour en arrière-plan, et à l'ouverture de l'application si le dernier relevé a plus de six heures. À l'ouverture seulement, l'adresse IP et le navigateur de l'appareil sont transmis à Enable Banking, pour que la lecture ne compte pas dans le quota automatique de la banque.
 
+Un compte dans une autre devise est converti au [cours de référence de la Banque centrale européenne](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml), relu toutes les six heures au plus. Le dirham des Émirats, que la BCE ne publie pas, passe par sa parité fixe avec le dollar. Sans cours connu, le solde n'est pas mis à jour. Ces comptes entrent dans le total, mais ni dans la réserve ni dans l'argent qui dort.
+
+« Je change de banque », dans Comptes, suit le passage d'une banque à l'autre : MTM constate la connexion et le compte vidé, la personne coche le reste. Le suivi est un réglage synchronisé, sous la clé `changement`.
+
 1. Créer une application Production chez Enable Banking, avec l'adresse de retour `https://mtm.abdennour.tech/api/bank/callback`, et y relier ses comptes.
 2. Ajouter deux secrets au Worker, depuis Cloudflare : `ENABLE_BANKING_APP_ID` et `ENABLE_BANKING_KEY` (contenu du fichier .pem). Ils ne passent jamais par ce dépôt.
 

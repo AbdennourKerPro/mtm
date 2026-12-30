@@ -1,5 +1,5 @@
 import { Decimal } from "decimal.js";
-import { activeOperations, type Asset, type LedgerEvent } from "./events.ts";
+import { activeOperations, type Asset, type BalancePayload, type LedgerEvent } from "./events.ts";
 
 export type Pocket = "reserve" | "long" | "court";
 export const SAVINGS = ["Livret A", "LEP", "LDDS", "Autre livret"] as const;
@@ -18,7 +18,11 @@ export interface Account {
   pocket: Pocket;
   /** Compte fermé ou en double : il sort des totaux, son historique reste. */
   hidden?: boolean;
+  /** Absent pour l'euro. */
+  currency?: string;
 }
+/** Un compte en devise compte dans le total, mais ni dans la réserve ni dans l'argent qui dort : sa valeur en euros bouge. */
+export const inEuros = (a: Account) => a.currency === undefined;
 
 export interface Position {
   accountId: string;
@@ -45,8 +49,8 @@ export interface Totals {
 export interface Portfolio {
   positions: Position[];
   accounts: Map<string, Totals>;
-  /** Date du dernier solde constaté, par compte. */
-  balanceDates: Map<string, string>;
+  /** Dernier solde constaté, par compte, dans la devise du compte. */
+  balances: Map<string, { date: string } & Pick<BalancePayload, "amount" | "currency" | "rate">>;
   /** Opérations impossibles à appliquer, par exemple une vente supérieure à la position. */
   issues: { eventId: string; message: string }[];
 }
@@ -76,7 +80,7 @@ export function sumTotals(list: Iterable<Totals>): Totals {
 export function computePortfolio(events: Iterable<LedgerEvent>, onDay?: (date: string, values: Map<string, Decimal>) => void): Portfolio {
   const positions = new Map<string, Position>();
   const accounts = new Map<string, Totals>();
-  const balanceDates = new Map<string, string>();
+  const balances: Portfolio["balances"] = new Map();
   const issues: Portfolio["issues"] = [];
 
   let today = "";
@@ -133,7 +137,7 @@ export function computePortfolio(events: Iterable<LedgerEvent>, onDay?: (date: s
     const amount = new Decimal(e.payload.amount).times(e.payload.rate);
     if (e.type === "balance") {
       t.cash = amount;
-      balanceDates.set(accountId, e.date);
+      balances.set(accountId, { date: e.date, amount: e.payload.amount, currency: e.payload.currency, rate: e.payload.rate });
     } else if (e.type === "deposit") {
       t.cash = t.cash.plus(amount);
       t.contributed = t.contributed.plus(amount);
@@ -157,5 +161,5 @@ export function computePortfolio(events: Iterable<LedgerEvent>, onDay?: (date: s
     const t = accounts.get(p.accountId)!;
     t.cost = t.cost.plus(p.cost);
   }
-  return { positions: open.sort((a, b) => b.cost.comparedTo(a.cost)), accounts, balanceDates, issues };
+  return { positions: open.sort((a, b) => b.cost.comparedTo(a.cost)), accounts, balances, issues };
 }

@@ -7,8 +7,9 @@ export interface BankConnection {
   /** Dernière lecture réussie des soldes. */
   fetchedAt: string | null;
   error: "expiré" | "limite" | "échec" | null;
-  accounts: number;
-  /** Comptes laissés de côté : code de leur devise, ou « carte » et « crédit ». */
+  /** Identifiants MTM des comptes lus. */
+  accounts: string[];
+  /** Comptes laissés de côté : code d'une devise sans cours connu, ou « carte » et « crédit ». */
   skipped: string[];
 }
 export interface BankStatus {

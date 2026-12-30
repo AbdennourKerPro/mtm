@@ -1,4 +1,4 @@
-import { type Account, computePortfolio, idleCash, isSavings, LEVELS, type Pocket, rulesAreStale, type StepId, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
+import { type Account, computePortfolio, idleCash, inEuros, isSavings, LEVELS, type Pocket, rulesAreStale, type StepId, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
 import { activeStep, levelTrail, useJourney } from "./journey.ts";
@@ -67,7 +67,7 @@ export function Home({ store }: { store: Snapshot }) {
             {view && view.profile.expenses > 0 && (
               <Safety
                 view={view}
-                current={totalsOf((a) => a.envelope === "Compte courant").cash}
+                current={totalsOf((a) => a.envelope === "Compte courant" && inEuros(a)).cash}
                 savings={totalsOf((a) => isSavings(a.envelope)).cash}
                 livretA={totalsOf((a) => a.envelope === "Livret A").cash}
                 noSavings={!store.accounts.some((a) => isSavings(a.envelope))}

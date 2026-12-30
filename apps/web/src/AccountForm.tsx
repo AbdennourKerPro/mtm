@@ -1,7 +1,7 @@
 import { type Account, type Envelope, ENVELOPES, isReserve, parseAmount } from "@mtm/core";
 import { useState } from "react";
 import { Dialog, Field } from "./Form.tsx";
-import { POCKETS } from "./format.ts";
+import { currencyName, POCKETS } from "./format.ts";
 import { addBalance, saveAccount } from "./store.ts";
 
 export function AccountForm({ account, envelope: initial = "Livret A", onClose }: { account?: Account; envelope?: Envelope; onClose: () => void }) {
@@ -25,6 +25,7 @@ export function AccountForm({ account, envelope: initial = "Livret A", onClose }
             name,
             envelope,
             pocket: reserve ? "reserve" : (data.get("pocket") as Account["pocket"]),
+            ...(account?.currency ? { currency: account.currency } : {}),
             ...(data.get("hidden") ? { hidden: true } : {}),
           });
           if (balance !== null) await addBalance(id, balance);
@@ -80,7 +81,7 @@ export function BalanceForm({ account, onClose }: { account: Account; onClose: (
           onClose(true);
         }}
       >
-        <Field label="Solde affiché par ta banque aujourd’hui">
+        <Field label={`Solde affiché par ta banque aujourd’hui${account.currency ? `, en ${currencyName(account.currency)}` : ""}`}>
           <input name="balance" inputMode="decimal" required autoComplete="off" autoFocus />
         </Field>
         {error && <p role="alert">{error}</p>}
