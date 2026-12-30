@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long terme guidé, maquette MTM</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource-variable/archivo/wdth.css">
+<link rel="stylesheet" href="../../apps/web/src/style.css">
+<link rel="stylesheet" href="../conseils/maquette.css">
+<link rel="stylesheet" href="maquette.css">
+<style>:root{color-scheme:light}</style>
+</head>
+<body>
+<div class="shell">
+<nav aria-label="Écrans">
+<svg class="brand" viewBox="4 28 112 62" role="img" aria-label="MTM" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 85V55a7 7 0 0 1 14 0v30M23 55a7 7 0 0 1 14 0v30M83 85V55a7 7 0 0 1 14 0v30M97 55a7 7 0 0 1 14 0v30M59 33v42a10 10 0 0 0 10 10M48 46h22"/></svg>
+<a href="#"><svg viewBox="0 0 24 24"><path d="M4.5 11.6a2 2 0 0 1 .7-1.5l5.5-4.8a2 2 0 0 1 2.6 0l5.5 4.8a2 2 0 0 1 .7 1.5V17a2.5 2.5 0 0 1-2.5 2.5h-2v-3a2.5 2.5 0 0 0-5 0v3H7A2.5 2.5 0 0 1 4.5 17z"/></svg><span>Accueil</span></a>
+<a href="#" aria-current="page"><svg viewBox="0 0 24 24"><path d="M6 20V5.2c3.7-1.8 7 1.8 11.2.3.5-.2.8 0 .8.5v6.2c0 .5-.2.8-.7 1C13 14.6 9.7 11.2 6 13"/></svg><span>Long terme</span></a>
+<a href="#"><svg viewBox="0 0 24 24"><path d="M4 16.5l4.2-5.2a1 1 0 0 1 1.5-.1l2.4 2.3a1 1 0 0 0 1.5-.2L17 8M14 7.5h3.5V11"/></svg><span>Court terme</span></a>
+<a href="#"><svg viewBox="0 0 24 24"><path d="M16.5 5H7a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3H7.5M15.5 13.75h.5"/></svg><span>Comptes</span></a>
+</nav>
+<main>
+<h1>Long terme</h1>
+<div class="tabs" role="navigation" aria-label="Long terme"><a href="#" aria-current="page">Parcours</a><a href="#">Mes choix</a><a href="#">Projection</a></div>
+
+<section class="beacon today">
+  <p class="day">Étape 3 sur 4, geste 2 sur 5</p>
+  <h2>Choisis où ouvrir ton PEA</h2>
+  <p>On n’a droit qu’à un seul PEA. Réponds à deux questions : MTM trie les plateformes d’après tes réponses et leurs tarifs publics. C’est toi qui choisis.</p>
+  <ol class="trail" aria-label="Gestes de cette étape"><li class="done walked"><span>Qui choisit les fonds</span></li><li class="now"><span>Plateforme</span></li><li><span>Pièces</span></li><li><span>Ouverture</span></li><li><span>Ajout dans MTM</span></li></ol>
+</section>
+
+<section class="questions">
+  <h2>Tes réponses</h2>
+  <fieldset>
+    <legend>Ouvrir un compte dans une autre banque te convient ?</legend>
+    <div class="options"><label><input type="radio" name="banque" checked>Oui</label><label><input type="radio" name="banque">Non</label></div>
+  </fieldset>
+  <fieldset>
+    <legend>Tu veux que l’achat se fasse tout seul chaque mois ?</legend>
+    <div class="options"><label><input type="radio" name="auto" checked>Oui</label><label><input type="radio" name="auto">Peu importe</label></div>
+  </fieldset>
+  <p class="hint">Ton versement en actions : 420 € par mois, d’après ton plan. Tu as choisi de sélectionner toi-même ton fonds.</p>
+</section>
+
+<section class="ranked">
+  <h2>Ce que ça donne</h2>
+  <ol>
+    <li class="first">
+      <span class="rank">La moins chère avec tes réponses</span>
+      <h3>Trade Republic</h3>
+      <p class="cost">0 € de frais d’achat sur 10 ans</p>
+      <ul>
+        <li>Achat automatique : oui, sans frais.</li>
+        <li>Achat ponctuel : 1 €.</li>
+        <li>Compte bancaire à ouvrir : non.</li>
+      </ul>
+      <small>Lu le 27 décembre sur <a href="#">traderepublic.com</a></small>
+      <button type="button">Choisir Trade Republic</button>
+    </li>
+    <li>
+      <span class="rank">Ta future banque</span>
+      <h3>BoursoBank</h3>
+      <p class="cost">Environ 1 700 € de frais sur 10 ans</p>
+      <ul>
+        <li>Achat automatique : oui, dès 10 €, dans un fonds maison à 0,59 % par an.</li>
+        <li>Sans achat automatique : environ 240 € sur 10 ans.</li>
+        <li>Compte bancaire à ouvrir : oui, tu le prévois déjà.</li>
+      </ul>
+      <small>Lu le 30 décembre sur <a href="#">boursobank.com</a></small>
+      <button type="button" class="quiet">Choisir BoursoBank</button>
+    </li>
+  </ol>
+  <details>
+    <summary>4 plateformes écartées par tes réponses</summary>
+    <p>Fortuneo, Bourse Direct et LCL : pas d’achat automatique relevé dans leur PEA. Revolut : pas de PEA.</p>
+  </details>
+  <button type="button" class="quiet">Une question sur ce choix ?</button>
+  <p class="hint">Frais calculés avec ton versement et un rendement de 4 % par an. Ce tri porte sur les frais, pas sur la qualité du service. Ce n’est pas le conseil d’un professionnel agréé.</p>
+</section>
+
+<section class="rest">
+  <h2>Ton parcours</h2>
+  <ol class="steps">
+    <li class="done walked"><details><summary><div><h2>Ouvre un LEP</h2><span class="state">Fait</span></div></summary></details></li>
+    <li class="done walked"><details><summary><div><h2>Mets 5 400 € de côté</h2><span class="state">Fait le 12 décembre</span></div></summary></details></li>
+    <li class="now"><details><summary><div><h2>Ouvre ton PEA</h2><span class="state">Geste 2 sur 5</span></div></summary></details></li>
+    <li><details><summary><div><h2>Investis 420 € par mois</h2><span class="state">Ensuite</span></div></summary></details></li>
+  </ol>
+</section>
+</main>
+</div>
+</body>
+</html>
