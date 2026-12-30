@@ -6,6 +6,7 @@ import { FLOWS } from "./flows.ts";
 import { LEXICON, type Word } from "./lexicon.ts";
 import { GESTURE_NAMES, gesturePath, PATH, WAYS } from "./path.ts";
 import type { StepId } from "./plan.ts";
+import { type Procedure, procedures } from "./procedures.ts";
 import { BAD_YEAR, HYPOTHESES, YEARS } from "./projection.ts";
 import type { Fact } from "./rules.ts";
 import { STEPS } from "./situation.ts";
@@ -74,7 +75,7 @@ Notifications [[/reglages]]
 - « Activer les notifications » se fait sur chaque appareil. Une par jour au plus, sauf si un accord bancaire a pris fin. On y choisit les sujets, les heures calmes et l'affichage des montants.
 
 Assistant [[/assistant]]
-- C'est toi. On l'ouvre depuis tous les écrans avec « Poser une question ». La conversation disparaît quand l'application se ferme.
+- C'est toi. On l'ouvre depuis tous les écrans avec « Poser une question », ou sous un geste avec « Une question sur ce geste ? ». La conversation disparaît quand l'application se ferme.
 
 Comment MTM calcule
 - Reste chaque mois : revenus moins dépenses déclarés.
@@ -93,10 +94,21 @@ Ce que MTM ne sait pas faire
 
 const words = (Object.keys(LEXICON) as Word[]).map((w) => `- ${w} : ${LEXICON[w]}`);
 
+/** Les démarches relevées, une plateforme par ligne. */
+const steps = (p: Procedure): string =>
+  [
+    `- ${PLATFORM_NAMES[p.id]}, ouverture : ${p.open.join(" ")}`,
+    `Papiers : ${p.papers.length ? `${p.papers.join(" ; ")}.` : "liste non trouvée."}`,
+    `Achat programmé : ${p.schedule ?? "non trouvé."}`,
+    `Relevés : ${p.statement ?? "non trouvé."}`,
+    `Lu le ${p.readOn}.`,
+  ].join(" ");
+
 /** Les offres annexes d'une plateforme, pour l'assistant. */
 const offers = (p: PlatformRow): string =>
   [
     p.at100 !== undefined && p.at1000 !== undefined ? `Achat de 100 € : ${n(p.at100)} €. Achat de 1 000 € : ${n(p.at1000)} €.` : "",
+    p.custody ? `Droits de garde : ${n(p.custody)} % par an.` : "",
     p.account === undefined ? "" : p.account ? "Compte bancaire obligatoire." : "Compte bancaire non obligatoire.",
     p.auto === undefined ? "" : p.auto ? `Achat automatique d'un ETF : ${n(p.auto.perOrder)} € pour 500 €.` : "Aucun achat automatique d'ETF trouvé.",
     p.house ? `Fonds maison en automatique : ${n(p.house.yearly)} % par an, dès ${n(p.house.min)} € par mois.` : "",
@@ -107,7 +119,7 @@ const offers = (p: PlatformRow): string =>
     .join("");
 
 /** Tout le contenu public des écrans. Rien n'y dépend de la personne, à part ce que ses propres écrans affichent à tous. */
-export const describeSite = (facts: Fact[], comparison: Comparison | null): string =>
+export const describeSite = (facts: Fact[], comparison: Comparison | null, read: Procedure[] | null = null): string =>
   [
     "MODE D'EMPLOI DE MTM",
     MANUAL,
@@ -122,7 +134,10 @@ export const describeSite = (facts: Fact[], comparison: Comparison | null): stri
     ...platformRows(comparison).map((p) => `- ${PLATFORM_NAMES[p.id]} : ${p.monthly === null ? "" : `${n(yearlyFees({ perOrder: p.monthly, perMonth: 0 }))} € par an, hors droits de garde. `}${p.how}${offers(p)} Lu le ${p.readOn}.`),
     "",
     "COMPARATIF DES FONDS MONDE (triés par frais)",
-    ...fundRows(comparison).map((f) => `- ${f.name}, ${f.isin}, indice ${f.index}, ${n(f.fee)} % de frais par an${f.size === null ? "" : `, ${n(f.size)} millions d'euros`}. Lu le ${f.readOn}.`),
+    ...fundRows(comparison).map((f) => `- ${f.name}, ${f.isin}, indice ${f.index}, ${n(f.fee)} % de frais par an${f.size === null ? "" : `, ${n(f.size)} millions d'euros`}.${(f.deals ?? []).map((d) => ` Chez ${PLATFORM_NAMES[d.platform]}, ${n(d.perOrder)} € de frais pour un achat de 500 €, dès ${n(d.min)} €.`).join("")} Lu le ${f.readOn}.`),
+    "",
+    "DÉMARCHES CHEZ CHAQUE PLATEFORME",
+    ...procedures(read).map(steps),
     "",
     "LEÇONS DU COURT TERME",
     ...courseOf(facts).flatMap((l, i) => [`Leçon ${i + 1} : ${LESSONS[i]}`, l.intro, ...l.sections.flatMap((s) => [`${s.title} :`, s.text]), `Exemple : ${l.example}`, `À retenir : ${l.remember}`, ""]),

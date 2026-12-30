@@ -98,7 +98,6 @@ describe("parcours à long terme", () => {
     const { path, context } = at({}, full, { way: "libre", platform: "fortuneo", fund: "FR001400U5Q4" });
     const text = describePath(path, context, euros).join("\n");
     expect(text).toContain("Étape 2 sur 3, geste 3 sur 5, celui que MTM montre maintenant : « Prépare tes papiers » [[/long-terme/geste/pieces]]");
-    expect(text).toContain("Plateforme : choisie, nom non transmis");
     for (const name of ["Fortuneo", "fortuneo", "FR001400U5Q4"]) expect(text).not.toContain(name);
   });
 

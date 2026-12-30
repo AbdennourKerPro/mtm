@@ -1,4 +1,4 @@
-import { answerParts, type AssistantStatus, gestureOf, lessonNumber, QUESTION_LIMIT, QUESTIONS_PER_CHAT } from "@mtm/core";
+import { answerParts, type AssistantStatus, type GestureId, gestureOf, lessonNumber, QUESTION_LIMIT, QUESTIONS_PER_CHAT } from "@mtm/core";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { follow } from "./router.ts";
 import type { Snapshot } from "./store.ts";
@@ -16,7 +16,26 @@ const IDEAS: Record<string, string[]> = {
   "/carnet": ["Qu’est-ce qui compte le plus dans mes dernières nouvelles ?", "Un taux qui change, ça a quel effet pour moi ?", "Quels gestes m’attendent ?"],
   "/reglages": ["Quelles notifications me conseilles-tu de garder ?", "Quand MTM peut-il me prévenir ?"],
 };
-const GESTURE_IDEAS = ["Explique-moi ce geste plus simplement.", "Pourquoi maintenant, et pas plus tard ?", "Quel est le piège à éviter ?"];
+/** Ce qu'on se demande devant chaque geste. */
+const GESTURE_IDEAS: Record<GestureId, string[]> = {
+  liste: ["Où trouver le taux de mes crédits ?", "Quels crédits comptent comme chers ?"],
+  rembourser: ["Pourquoi rembourser avant d’épargner ?", "Dois-je garder un peu d’épargne pendant ce temps ?"],
+  droit: ["Où trouver mon revenu fiscal de référence ?", "C’est quoi, un LEP ?"],
+  demander: ["Comment demander un LEP à ma banque ?", "Que devient l’argent de mon Livret A ?"],
+  lep: ["Pourquoi ajouter mon LEP à la main ?", "Combien mettre sur mon LEP ?"],
+  ranger: ["Pourquoi ce livret en premier ?", "LEP, Livret A, LDDS : quelle différence ?", "Pourquoi ne pas mettre ma réserve sur le PEA ?"],
+  virement: ["Comment programmer un virement automatique ?", "Et si je mettais 50 € de moins par mois ?"],
+  objectif: ["Pourquoi cette somme et pas une autre ?", "Quand ma réserve sera-t-elle complète ?", "Que préparer en attendant ?"],
+  facon: ["Qui choisit les fonds, moi ou la plateforme ?", "Compare les frais des trois façons sur 20 ans.", "Que se passe-t-il si je change d’avis ?"],
+  plateforme: ["Explique-moi le tri par frais.", "Compare les frais des deux premières plateformes sur 20 ans.", "Et si je change de plateforme plus tard ?"],
+  pieces: ["Quels papiers préparer pour ma plateforme ?", "Où trouver mon numéro fiscal ?"],
+  ouvrir: ["Comment ouvrir mon PEA, étape par étape ?", "Combien verser la première fois ?", "Pourquoi le compteur de cinq ans est-il important ?"],
+  pea: ["Pourquoi MTM ne lit pas mon PEA tout seul ?", "Que dois-je recopier de mon PEA ?"],
+  fonds: ["C’est quoi, un fonds monde ?", "Comment comparer ces fonds ?", "Qu’est-ce que je peux perdre ?"],
+  versement: ["Quel jour choisir ?", "Comment programmer l’achat chez ma plateforme ?"],
+  achat: ["Comment passer mon premier achat ?", "Où trouver ces chiffres sur l’avis d’opéré ?", "C’est quoi, un ordre à cours limité ?"],
+  cap: ["Que faire si la Bourse baisse ?", "Où en est mon versement du mois ?", "Et si je versais 50 € de plus chaque mois ?"],
+};
 const LESSON_IDEAS = ["Explique-moi cette leçon plus simplement.", "Donne-moi un autre exemple chiffré.", "Quel lien avec ma situation ?"];
 
 /** Relu après chaque synchronisation : le résumé montré est celui que le serveur enverrait maintenant. */
@@ -46,7 +65,8 @@ export function Assistant({ store, chat }: { store: Snapshot; chat: Chat }) {
   const { status, failed } = useStatus(store.sync);
   const { messages, draft, partial, error } = chat;
   const busy = partial !== null;
-  const ideas = lessonNumber(chat.from) > 0 ? LESSON_IDEAS : gestureOf(chat.from) ? GESTURE_IDEAS : (IDEAS[chat.from] ?? IDEAS["/"]!);
+  const gesture = gestureOf(chat.from);
+  const ideas = lessonNumber(chat.from) > 0 ? LESSON_IDEAS : gesture ? ["Explique-moi ce geste plus simplement.", ...GESTURE_IDEAS[gesture]] : (IDEAS[chat.from] ?? IDEAS["/"]!);
   const full = messages.length >= QUESTIONS_PER_CHAT * 2;
   const last = useRef<HTMLLIElement>(null);
   // La question posée remonte en haut de l'écran, la réponse s'écrit dessous sans faire défiler la page.
@@ -94,7 +114,7 @@ export function Assistant({ store, chat }: { store: Snapshot; chat: Chat }) {
         {messages.length === 0 ? (
           <section className="empty">
             <h2>Pose ta question, même la plus simple</h2>
-            <p>Claude connaît tes chiffres arrondis, tes écrans et tes leçons. Il peut aussi calculer un « et si ». Il ne choisit pas de placement à ta place et ne change rien dans MTM.</p>
+            <p>Claude connaît tes chiffres arrondis, tes écrans et tes leçons. Il peut aussi calculer un « et si » ou comparer des frais. Il ne choisit pas de placement à ta place et ne change rien dans MTM.</p>
             <div className="ideas">
               {ideas.map((idea) => (
                 <button key={idea} type="button" className="quiet" onClick={() => void chat.ask(idea)}>
@@ -222,17 +242,21 @@ function Sent({ situation }: { situation: string }) {
       <p>Ta question part telle que tu l’écris : n’y mets ni nom, ni numéro de compte. MTM y joint :</p>
       <ul>
         <li>la conversation en cours et l’écran d’où tu viens ;</li>
-        <li>les textes de l’application, les mêmes pour tous : mode d’emploi, lexique, leçons, comparatifs ;</li>
+        <li>les textes de l’application, les mêmes pour tous : mode d’emploi, lexique, leçons, comparatifs, démarches des plateformes ;</li>
         <li>le résultat arrondi des calculs que Claude demande, à ouvrir sous sa réponse ;</li>
         <li>le résumé ci-dessous.</li>
       </ul>
       <p>
         Dans ce résumé, ton argent réel est arrondi, et tes placements et tes mouvements ne sont que des totaux. Ta simulation y figure en entier. Les nouvelles de ton
-        carnet y sont sans montant ni nom de banque. Le geste où tu en es, ce que tu as coché et ta façon d’investir y sont aussi, sans le nom de ta plateforme ni de ton fonds.
+        carnet y sont sans montant ni nom de banque.
+      </p>
+      <p>
+        Pour t’aider dans ton parcours à long terme, il contient aussi le geste où tu en es, tes réponses, ta façon d’investir, <strong>le nom de la plateforme et du fonds que tu as choisis</strong>, ton jour de versement et où il en est ce mois-ci. Ces choix
+        ne partent que lorsque tu poses une question.
       </p>
       <pre tabIndex={0}>{situation}</pre>
       <p>
-        MTM n’ajoute jamais ton nom, ton e-mail, le nom de tes banques et de tes comptes, ton revenu fiscal ni le détail de tes opérations réelles. Anthropic conserve
+        MTM n’ajoute jamais ton nom, ton e-mail, le nom de tes banques connectées et de tes comptes, ton revenu fiscal, ta phrase pour les jours de baisse ni le détail de tes opérations réelles. Anthropic conserve
         les échanges 30 jours aux États-Unis, plus longtemps en cas d’abus ou d’obligation légale, et ne s’en sert pas pour entraîner ses modèles. MTM
         n’enregistre pas la conversation : elle disparaît quand tu fermes l’application.
       </p>

@@ -11,6 +11,7 @@ import {
   PLATFORM_NAMES,
   rankFunds,
   rankPlatforms,
+  SAMPLE,
   type Way,
   wayCost,
   WAYS,
@@ -39,8 +40,6 @@ function Option({ title, notes = [], chosen, choose, label, children }: { title:
   );
 }
 
-/** Sans versement prévu au plan, les frais sont calculés sur un petit montant, et l'écran le dit. */
-const SAMPLE = 100;
 const paid = (plan: Plan) => plan.monthlyEquity || SAMPLE;
 const basis = (plan: Plan) =>
   `${plan.monthlyEquity ? `les ${round(plan.monthlyEquity)} par mois prévus en actions dans ton plan` : `un exemple de ${round(SAMPLE)} par mois`}, si les placements rapportent ${percent(HYPOTHESES.mid)} par an. C’est une hypothèse, pas une prévision`;

@@ -40,7 +40,7 @@ export const about = (v: Decimal.Value) => `${(new Decimal(v).div(10).round().ti
 const daysBefore = (date: string, days: number) => new Date(Date.parse(date) - days * 86_400_000).toISOString().slice(0, 10);
 
 /**
- * Tout ce que l'assistant reçoit sur les finances, et rien d'autre : ce texte part chez un service extérieur.
+ * Les finances, telles que Claude les reçoit pour les conseils et l'assistant : ce texte part chez un service extérieur.
  * Il ne contient jamais le nom des comptes, des banques ou des titres, les notes, le détail du journal,
  * les identifiants ou le revenu fiscal. Toute donnée ajoutée ici doit d'abord être annoncée à l'écran.
  */

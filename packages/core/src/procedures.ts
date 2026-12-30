@@ -1,6 +1,6 @@
 import type { PlatformId } from "./comparison.ts";
 
-/** Ce qu'il faut faire chez une plateforme. Relevé pour toutes : le choix de la personne n'est jamais transmis. */
+/** Ce qu'il faut faire chez une plateforme. Relevé pour toutes à la fois : ce relevé ne dit rien du choix de la personne. */
 export interface Procedure {
   id: PlatformId;
   /** Pièces demandées pour ouvrir un PEA. Vide : liste non trouvée. */
