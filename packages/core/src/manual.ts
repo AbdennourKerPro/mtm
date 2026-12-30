@@ -32,6 +32,7 @@ Long terme [[/long-terme]]
 - « Ton parcours », dessous sur téléphone ou à droite sur ordinateur : toutes les étapes. Toucher une étape montre ses gestes, et toucher un geste l'ouvre, même en avance. Pendant que la réserve se remplit, « En attendant, prépare la suite » propose les choix du PEA.
 - Les gestes, étape par étape :
 ${(Object.keys(PATH) as StepId[]).map((s) => `  - ${STEPS[s]} : ${PATH[s].map((g) => `${GESTURE_NAMES[g]} [[${gesturePath(g)}]]`).join(", ")}`).join("\n")}
+- Ordre des livrets, dans le geste « Range ta réserve sur des livrets » et dans Comptes, sous « Quel livret remplir en premier » : le livret garanti au taux le plus haut d'abord, jusqu'à son plafond. Le LEP n'y figure que si la personne y a droit ou en a un. À taux égal, le Livret A passe avant le LDDS. MTM dit aussi quelle somme déplacer vers un livret déjà ouvert et mieux payé.
 - Quatre choix se fixent dans ces gestes : qui choisit les placements, la plateforme, le fonds et le jour du versement. MTM compare et trie par frais, la personne choisit. Il n'ouvre aucun compte.
 - « J’ai un LEP » et « J’ai un PEA » ajoutent ce compte et font avancer le parcours. « Noter un achat » enregistre un achat passé chez la plateforme.
 - Mes choix [[/long-terme/choix]] : la situation, avec « Modifier ma situation », et les quatre choix, chacun avec « Changer ». Modifier la situation recalcule tout le plan. Le revenu fiscal et le nombre de parts, facultatifs, disent si la personne a droit au LEP.

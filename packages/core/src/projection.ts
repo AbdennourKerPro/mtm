@@ -84,6 +84,7 @@ export function project(s: { accounts: Account[]; portfolio: Portfolio; plan: Pl
     };
     if (hasLep) lep += pour(rules.lep.ceiling - lep);
     livretA += pour(rules.livretA.ceiling - livretA);
+    ldds += pour(rules.ldds.ceiling - ldds);
     if (left > 0) capped = true;
     idle += left;
   };

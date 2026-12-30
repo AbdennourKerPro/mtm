@@ -1,4 +1,4 @@
-import { type Account, activeOperations, BANK_DEVICE, computePortfolio, emptyTotals, inEuros, type Pocket, type Portfolio, type Position, sumTotals } from "@mtm/core";
+import { type Account, activeOperations, BANK_DEVICE, computePortfolio, emptyTotals, inEuros, type Pocket, type Portfolio, type Position, savingsLadder, sumTotals } from "@mtm/core";
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
 import { AccountForm, BalanceForm } from "./AccountForm.tsx";
@@ -10,9 +10,11 @@ import { Term } from "./Lexicon.tsx";
 import { Month } from "./Month.tsx";
 import { OperationForm } from "./OperationForm.tsx";
 import { follow } from "./router.ts";
+import { LadderList } from "./Savings.tsx";
 import { SwitchSteps } from "./Switch.tsx";
 import type { Snapshot } from "./store.ts";
 import type { useBanks } from "./useBanks.ts";
+import { usePlan } from "./usePlan.ts";
 
 type BankState = ReturnType<typeof useBanks>;
 
@@ -36,6 +38,8 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
   const [trading, setTrading] = useState(false);
   const portfolio = useMemo(() => computePortfolio(store.events, store.quotes), [store.events, store.quotes]);
   const fed = useMemo(() => fedByBank(store, banks.status), [store.events, banks.status]);
+
+  const view = usePlan(store);
 
   const totalsOf = (accounts: Account[]) => sumTotals(accounts.flatMap((a) => portfolio.accounts.get(a.id) ?? []));
   const all = totalsOf(store.accounts);
@@ -97,6 +101,12 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
                     );
                   })}
                 </ul>
+                {view && (
+                  <details>
+                    <summary>Quel livret remplir en premier</summary>
+                    <LadderList ladder={savingsLadder(view.plan, view.reserves, view.rules)} />
+                  </details>
+                )}
                 {reserve.some((a) => !inEuros(a)) && (
                   <p className="hint">Devises converties au dernier cours de la Banque centrale européenne. Leur valeur en euros bouge : MTM ne les compte pas dans ta sécurité.</p>
                 )}

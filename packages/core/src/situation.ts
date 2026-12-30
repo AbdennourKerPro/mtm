@@ -4,7 +4,7 @@ import type { LedgerEvent } from "./events.ts";
 import { idleCash, wealthChange, wealthHistory } from "./indicators.ts";
 import { buildPlan, type Plan, type Profile, type Reserves, type StepId } from "./plan.ts";
 import type { Rules } from "./rules.ts";
-import { type Account, computePortfolio, inEuros, isSavings, type Portfolio, sumTotals } from "./portfolio.ts";
+import { type Account, computePortfolio, inEuros, isSavings, type Portfolio, SAVINGS, sumTotals } from "./portfolio.ts";
 import { renderSignal, type StoredSignal } from "./watch.ts";
 
 const totalsOf = (accounts: Account[], portfolio: Portfolio, keep: (a: Account) => boolean) =>
@@ -13,6 +13,12 @@ const totalsOf = (accounts: Account[], portfolio: Portfolio, keep: (a: Account) 
 /** Ce que les comptes suivis disent de l'avancement du plan. */
 export const reservesOf = (accounts: Account[], portfolio: Portfolio): Reserves => ({
   savings: totalsOf(accounts, portfolio, (a) => isSavings(a.envelope) && inEuros(a)).cash.toNumber(),
+  books: Object.fromEntries(
+    SAVINGS.flatMap((envelope) => {
+      const keep = (a: Account) => a.envelope === envelope && inEuros(a);
+      return accounts.some(keep) ? [[envelope, totalsOf(accounts, portfolio, keep).cash.toNumber()]] : [];
+    }),
+  ),
   hasLep: accounts.some((a) => a.envelope === "LEP"),
   hasPea: accounts.some((a) => a.envelope === "PEA"),
   invested: totalsOf(accounts, portfolio, (a) => a.pocket === "long").cost.toNumber(),
@@ -122,4 +128,4 @@ export function describeSignals(signals: StoredSignal[], accounts: Account[]): s
 
 /** Règles publiques utilisées par les calculs, pour que l'assistant cite les mêmes chiffres que les écrans. */
 export const describeRules = (rules: Rules) =>
-  `Livret A : ${rules.livretA.rate.toLocaleString("fr-FR")} % par an, plafond ${rules.livretA.ceiling.toLocaleString("fr-FR")} €. LEP : ${rules.lep.rate.toLocaleString("fr-FR")} % par an, plafond ${rules.lep.ceiling.toLocaleString("fr-FR")} €, sous condition de revenu. Relevé le ${rules.checkedOn}. La poche court terme est limitée à ${rules.shortTermShare * 100} % de ce qui est placé à long terme.`;
+  `Livret A : ${rules.livretA.rate.toLocaleString("fr-FR")} % par an, plafond ${rules.livretA.ceiling.toLocaleString("fr-FR")} €. LDDS : même taux, plafond ${rules.ldds.ceiling.toLocaleString("fr-FR")} €. LEP : ${rules.lep.rate.toLocaleString("fr-FR")} % par an, plafond ${rules.lep.ceiling.toLocaleString("fr-FR")} €, sous condition de revenu. Relevé le ${rules.checkedOn}. La poche court terme est limitée à ${rules.shortTermShare * 100} % de ce qui est placé à long terme.`;

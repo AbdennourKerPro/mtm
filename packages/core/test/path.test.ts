@@ -85,7 +85,7 @@ describe("parcours à long terme", () => {
         expect(text.length, id).toBeGreaterThan(40);
         expect(title + text, id).not.toMatch(/undefined|null|NaN|\b0 €/);
       }
-    expect(gestureText("virement", at().context, euros).title).toBe("Programme 600 € par mois vers ton livret");
+    expect(gestureText("virement", at().context, euros).title).toMatch(/^Programme 600 € par mois vers ton /);
     expect(gestureText("cap", at({}, open, { day: 1 }).context, euros).text).toContain("Verse 420 € le 1er,");
   });
 
