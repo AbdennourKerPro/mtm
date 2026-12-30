@@ -56,7 +56,7 @@ describe("nature des mouvements", () => {
 describe("mois et échéances", () => {
   it("additionne au centime, sans les virements internes ni l'épargne", () => {
     const v = view([...life(), move("2027-01-29", -600, "VIR LIVRET A"), move("2027-01-29", -100, "VIR"), move("2027-01-29", 100, "VIR", { account: "r" }), move("2027-01-29", -0.1, "CB X"), move("2027-01-29", -0.2, "CB Y")]);
-    expect(v.months.at(-1)).toEqual({ month: "2027-01", in: 2000, out: 1045.8, saved: 600 });
+    expect(v.months.at(-1)).toEqual({ month: "2027-01", in: 2000, out: 1045.8, saved: 600, invested: 0 });
     expect(v.complete).toEqual(["2026-10", "2026-11", "2026-12"]);
     expect(v.observed).toEqual({ income: 2000, expenses: 1045.5, months: 3 });
   });
@@ -109,7 +109,7 @@ const balance = (accountId: string, amount: string, date = TODAY, deviceId = "ba
 function state(flows: FlowView | null, more: Partial<Watched> = {}): Watched {
   const events = more.events ?? [balance("c", "1000"), balance("a", "1000", "2027-01-15", "tel")];
   const p = more.profile ?? profile;
-  return { today: TODAY, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, rules: RULES, review: null, accounts, ...more, flows, events, profile: p, plan: buildPlan(p, reservesOf(accounts, computePortfolio(events)), RULES) };
+  return { today: TODAY, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, rules: RULES, review: null, news: [], accounts, ...more, flows, events, profile: p, plan: buildPlan(p, reservesOf(accounts, computePortfolio(events)), RULES) };
 }
 const of = (kind: string, s: Watched) => watch(s).filter((x) => x.kind === kind);
 

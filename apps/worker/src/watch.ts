@@ -1,4 +1,4 @@
-import { type Advice, choosePush, currentRules, type Fact, type MonthReview, notificationSettings, renderSignal, type Signal, type StoredSignal, watch, type WeekLog, weekOf } from "@mtm/core";
+import { type Advice, choosePush, currentRules, type Fact, type MonthReview, type News, notificationSettings, renderSignal, type Signal, type StoredSignal, watch, type WeekLog, weekOf } from "@mtm/core";
 import { listConnections } from "./bank.ts";
 import { parisDay, readContent, writeContent } from "./contents.ts";
 import { push, type PushMessage, type Subscription, vapid } from "./push.ts";
@@ -47,10 +47,10 @@ interface Log {
   lastPush: string | null;
 }
 /** Vrai depuis longtemps sans doute, mais MTM ne sait pas depuis quand : le carnet ne l'invente pas. */
-const UNDATED: readonly Signal["kind"][] = ["etape", "reserve", "lecon"];
+const UNDATED: readonly Signal["kind"][] = ["etape", "reserve", "lecon", "plafond", "ecart"];
 
 /** Constate, enregistre, puis prévient si besoin. Un passage manqué ne perd rien, un passage répété ne répète rien. */
-export async function runWatch(db: D1Database, facts: Fact[], request: typeof fetch, now: Date) {
+export async function runWatch(db: D1Database, facts: Fact[], news: News[], request: typeof fetch, now: Date) {
   const [state, banks, advice, review, log, stored] = await Promise.all([
     readState(db, now, currentRules(facts)),
     listConnections(db),
@@ -70,6 +70,7 @@ export async function runWatch(db: D1Database, facts: Fact[], request: typeof fe
       plan: state.plan,
       rules: state.rules,
       facts,
+      news,
       advisedOn: advice && parisDay(new Date(advice.writtenAt)),
       banks,
       progress: state.progress,
@@ -96,7 +97,7 @@ export async function runWatch(db: D1Database, facts: Fact[], request: typeof fe
         .bind(JSON.stringify(fresh), at, first ? at : null),
     ]);
   if (settled.length > 0) await markRead(db, settled, now);
-  if (fresh.some((s) => s.kind === "geste")) await tickWeek(db, state, advice?.body ?? null, now);
+  if (fresh.some((s) => s.kind === "geste" || s.kind === "versement")) await tickWeek(db, state, advice?.body ?? null, now);
   // Au premier passage, tout est nouveau : MTM ne réveille personne pour ça.
   if (first) return void (await writeContent(db, "veille", { lastPush: null } satisfies Log, now).run());
 

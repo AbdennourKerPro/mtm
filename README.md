@@ -65,6 +65,12 @@ Les consignes et le contrôle des réponses sont dans `apps/worker/src/writers.t
 
 Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis par type de compte, revenus et dépenses, résultats du plan), `describeActive` (niveau et journal fictif) et `describeFlows` (entrées, sorties et épargne des trois derniers mois complets, arrondies). Le bilan du mois reçoit aussi le type des faits remarqués, sans nom, montant ni date. Le texte exact est affiché dans l'application. Ni nom de banque ou de compte, ni revenu fiscal, ni journal réel, ni libellé d'un mouvement. Rien de tout cela n'est écrit dans les journaux de Cloudflare.
 
+## Projection
+
+`packages/core/src/projection.ts` répète le même versement chaque mois pendant dix ans : la réserve d'abord, puis la répartition du plan. Le versement est la médiane de ce qui a été mis de côté les trois derniers mois complets, sinon celui du plan. Les livrets suivent leur taux du jour dans la limite de leur plafond, les placements trois hypothèses nommées (`HYPOTHESES`). Ni impôts, ni frais, ni inflation, et rien n'est envoyé à Claude.
+
+Le même calcul donne la part visée et la part réelle des placements. MTM signale aussi un écart de plus de dix points, un livret presque plein, les cinq ans d'un PEA (`openedOn`), le droit au LEP en janvier, un versement mensuel fait ou oublié, et les dates publiques trois jours avant.
+
 ## Veille et notifications
 
 À la fin de chaque passage planifié, `watch` (`packages/core/src/watch.ts`) relit l'état du moment et en tire des signaux : étape franchie, taux qui change, argent qui dort, accord bancaire qui se termine. Tout est calculé et rédigé par le code, sans Claude. Chaque signal a une clé stable, donc n'est enregistré qu'une fois (table `signals`). Ils forment le carnet de route de l'application.

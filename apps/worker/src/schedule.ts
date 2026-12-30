@@ -59,7 +59,7 @@ export async function tick(env: Env, now: Date, request: typeof fetch = (...args
     await attempt("dépôt", () => submit(env.DB, client, now));
   }
   // En dernier : elle constate ce que les étapes précédentes ont changé.
-  await attempt("veille", async () => runWatch(env.DB, await readFacts(env.DB), request, now));
+  await attempt("veille", async () => runWatch(env.DB, await readFacts(env.DB), (await readContent<Landmarks>(env.DB, "reperes"))?.body.news ?? [], request, now));
 }
 
 export async function readFacts(db: D1Database): Promise<Fact[]> {
@@ -188,6 +188,10 @@ const REVIEWED: Partial<Record<SignalKind, string>> = {
   reserve: "la réserve a passé un palier",
   dort: "de l'argent dormait sur les comptes courants",
   geste: "le virement d'épargne prévu a été fait",
+  versement: "le versement vers les placements a été fait",
+  oubli: "aucun versement vers les placements depuis plus d'un mois",
+  ecart: "la répartition s'est éloignée de celle du plan",
+  plafond: "un livret approche de son plafond",
   retard: "la paie est arrivée en retard",
   profil: "les dépenses ont dépassé celles déclarées",
   regulier: "un nouveau prélèvement régulier est apparu",

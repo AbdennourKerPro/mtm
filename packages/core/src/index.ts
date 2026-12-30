@@ -1,6 +1,7 @@
 export * from "./csv.ts";
 export * from "./events.ts";
 export * from "./portfolio.ts";
+export * from "./projection.ts";
 export * from "./sync.ts";
 export * from "./rules.ts";
 export * from "./plan.ts";

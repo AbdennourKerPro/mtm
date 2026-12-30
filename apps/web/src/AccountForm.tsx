@@ -8,6 +8,7 @@ export function AccountForm({ account, envelope: initial = "Livret A", onClose }
   const [envelope, setEnvelope] = useState<Envelope>(account?.envelope ?? initial);
   const [error, setError] = useState("");
   const reserve = isReserve(envelope);
+  const pea = envelope === "PEA" || envelope === "PEA-PME";
   return (
     <Dialog title={account ? "Modifier le compte" : "Ajouter un compte"} onClose={onClose}>
       <form
@@ -26,6 +27,7 @@ export function AccountForm({ account, envelope: initial = "Livret A", onClose }
             envelope,
             pocket: reserve ? "reserve" : (data.get("pocket") as Account["pocket"]),
             ...(account?.currency ? { currency: account.currency } : {}),
+            ...(pea && data.get("openedOn") ? { openedOn: String(data.get("openedOn")) } : {}),
             ...(data.get("hidden") ? { hidden: true } : {}),
           });
           if (balance !== null) await addBalance(id, balance);
@@ -53,6 +55,11 @@ export function AccountForm({ account, envelope: initial = "Livret A", onClose }
               <option value="long">{POCKETS.long}</option>
               <option value="court">{POCKETS.court}</option>
             </select>
+          </Field>
+        )}
+        {pea && (
+          <Field label="Premier versement, si tu connais la date" hint="Le compteur de cinq ans du PEA part de ce jour. MTM te préviendra.">
+            <input name="openedOn" type="date" defaultValue={account?.openedOn} max={new Date().toLocaleDateString("sv-SE")} />
           </Field>
         )}
         {account && (

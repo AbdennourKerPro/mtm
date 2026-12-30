@@ -341,6 +341,59 @@ ul {
   text-underline-offset: 0.25em;
   overflow-wrap: anywhere;
 }
+/* Projection et répartition */
+.ahead,
+.future,
+.split {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.future,
+.split {
+  margin-top: 1.5rem;
+}
+.ahead dl {
+  display: grid;
+}
+.ahead dl > div {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, auto) 1fr;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--trait);
+}
+.ahead dl > div:last-child {
+  border-bottom: 1px solid var(--trait);
+}
+.ahead dt,
+.ahead dd {
+  padding: 0;
+}
+.ahead dd {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.split dl {
+  display: grid;
+  gap: 0.75rem;
+}
+.split dl > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+}
+.split dt,
+.split dd {
+  padding: 0;
+}
+.split dd {
+  font-weight: 650;
+}
+.split progress {
+  grid-column: 1 / -1;
+}
 /* Mouvements du mois */
 .month {
   display: grid;
