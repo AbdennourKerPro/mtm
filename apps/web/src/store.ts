@@ -1,6 +1,9 @@
 import {
   type Account,
   type AdviceBundle,
+  type BankSwitch,
+  bankSwitch,
+  computePortfolio,
   currentRules,
   DEFAULT_NOTIFICATIONS,
   type LedgerEvent,
@@ -55,13 +58,15 @@ export interface Snapshot {
   /** Actions cochées cette semaine. */
   week: WeekLog;
   notifications: NotificationSettings;
+  /** Changement de banque en cours. */
+  change: BankSwitch | null;
   pending: number;
   sync: SyncStatus;
   /** Dernière synchronisation réussie, en millisecondes. */
   syncedAt: number | null;
 }
 
-let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, rules: RULES, progress: null, trades: [], week: { done: [] }, notifications: DEFAULT_NOTIFICATIONS, pending: 0, sync: "en cours", syncedAt: null };
+let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, rules: RULES, progress: null, trades: [], week: { done: [] }, notifications: DEFAULT_NOTIFICATIONS, change: null, pending: 0, sync: "en cours", syncedAt: null };
 const listeners = new Set<() => void>();
 const publish = (change: Partial<Snapshot>) => {
   snapshot = { ...snapshot, ...change };
@@ -114,6 +119,7 @@ async function reload() {
     ...tradesOf(documents),
     week: (documents.find((d) => d.key === weekKey())?.body as WeekLog | undefined) ?? { done: [] },
     notifications: notificationSettings(documents.find((d) => d.key === "notifications")?.body),
+    change: bankSwitch(documents.find((d) => d.key === "changement")?.body),
     pending: events.filter((e) => e.seq === undefined).length + documents.filter((d) => d.pending).length,
     syncedAt: typeof syncedAt === "number" ? syncedAt : null,
   });
@@ -158,6 +164,7 @@ export const saveProfile = (profile: Profile) => saveDocument("profile", profile
 export const saveProgress = (progress: Progress) => saveDocument("active", progress);
 export const saveOrder = (order: Order) => saveDocument(`order:${order.id}`, order);
 
+export const saveSwitch = (change: BankSwitch | null) => saveDocument("changement", change);
 export const saveNotifications = (settings: NotificationSettings) => saveDocument("notifications", settings);
 
 export function toggleDone(lane: WeekLog["done"][number]) {
@@ -165,9 +172,10 @@ export function toggleDone(lane: WeekLog["done"][number]) {
   return saveDocument(weekKey(), { done: done.includes(lane) ? done.filter((d) => d !== lane) : [...done, lane] } satisfies WeekLog);
 }
 
-/** Le solde constaté remplace le précédent. */
+/** Le solde constaté remplace le précédent. Un compte en devise garde le dernier cours connu. */
 export async function addBalance(accountId: string, amount: string) {
   const now = new Date();
+  const { currency, rate } = computePortfolio(snapshot.events).balances.get(accountId) ?? { currency: "EUR", rate: "1" };
   await addEvents([
     parseEvent({
       id: crypto.randomUUID(),
@@ -175,7 +183,7 @@ export async function addBalance(accountId: string, amount: string) {
       date: now.toLocaleDateString("sv-SE"),
       recordedAt: now.toISOString(),
       deviceId: await deviceId(),
-      payload: { accountId, currency: "EUR", rate: "1", amount },
+      payload: { accountId, currency, rate, amount },
     }),
   ]);
 }

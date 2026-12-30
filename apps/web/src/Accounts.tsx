@@ -1,12 +1,14 @@
-import { type Account, activeOperations, BANK_DEVICE, computePortfolio, emptyTotals, type Pocket, type Portfolio, sumTotals } from "@mtm/core";
+import { type Account, activeOperations, BANK_DEVICE, computePortfolio, emptyTotals, inEuros, type Pocket, type Portfolio, sumTotals } from "@mtm/core";
+import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
 import { AccountForm, BalanceForm } from "./AccountForm.tsx";
 import { Banks } from "./Banks.tsx";
-import { day, gain, money, POCKETS, quantity } from "./format.ts";
+import { amountIn, day, gain, money, POCKETS, quantity } from "./format.ts";
 import { knownAssets } from "./History.tsx";
 import { Term } from "./Lexicon.tsx";
 import { OperationForm } from "./OperationForm.tsx";
 import { follow } from "./router.ts";
+import { SwitchSteps } from "./Switch.tsx";
 import type { Snapshot } from "./store.ts";
 import type { useBanks } from "./useBanks.ts";
 
@@ -74,15 +76,16 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
               <Group pocket="reserve" total={money(totalsOf(reserve).cash)}>
                 <ul>
                   {reserve.map((a) => {
-                    const date = portfolio.balanceDates.get(a.id);
+                    const last = portfolio.balances.get(a.id);
                     return (
                       <li key={a.id}>
                         <AccountName account={a} onEdit={setEditing} />
                         <div className="amount">
-                          {date && <strong>{money(portfolio.accounts.get(a.id)!.cash)}</strong>}
-                          <span className="hint">{date ? `le ${day(date)}` : "Solde à renseigner"}</span>
+                          {last && <strong>{money(portfolio.accounts.get(a.id)!.cash)}</strong>}
+                          {last && !inEuros(a) && <span className="hint">{amountIn(new Decimal(last.amount), last.currency)}</span>}
+                          <span className="hint">{last ? `le ${day(last.date)}` : "Solde à renseigner"}</span>
                         </div>
-                        {!fed.has(a.id) && (
+                        {!fed.has(a.id) && (inEuros(a) || last) && (
                           <button type="button" className="link" onClick={() => setBalancing(a)} aria-label={`Mettre à jour le solde de ${a.name}`}>
                             Mettre à jour le solde
                           </button>
@@ -91,6 +94,9 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
                     );
                   })}
                 </ul>
+                {reserve.some((a) => !inEuros(a)) && (
+                  <p className="hint">Devises converties au dernier cours de la Banque centrale européenne. Leur valeur en euros bouge : MTM ne les compte pas dans ta sécurité.</p>
+                )}
               </Group>
             )}
             {(["long", "court"] as Pocket[]).map((pocket) => {
@@ -112,7 +118,8 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
         )}
 
         <div className="rest">
-          <Banks {...banks} />
+          {store.change && banks.status && <SwitchSteps current={store.change} store={store} connections={banks.status.connections} disconnect={banks.disconnect} />}
+          <Banks {...banks} switching={store.change !== null} />
           {hasHistory && (
             <p>
               <a href="/historique" onClick={follow}>

@@ -1,8 +1,9 @@
-import type { BankChoice, BankConnection, BankStatus } from "@mtm/core";
+import { type BankChoice, type BankConnection, type BankStatus, canConvert } from "@mtm/core";
 import { useEffect, useState } from "react";
 import { fetchChoices, startConnection } from "./useBanks.ts";
 import { Dialog, Field } from "./Form.tsx";
-import { day } from "./format.ts";
+import { currencyName, day } from "./format.ts";
+import { StartSwitch } from "./Switch.tsx";
 
 const when = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const ERRORS: Record<NonNullable<BankConnection["error"]>, string> = {
@@ -12,10 +13,12 @@ const ERRORS: Record<NonNullable<BankConnection["error"]>, string> = {
 };
 
 const skippedLabel = (reason: string) =>
-  reason === "XXX" ? "un compte sans devise précisée (reconnecte la banque pour l’ajouter)" : /^[A-Z]{3}$/.test(reason) ? `compte en ${reason}` : reason;
+  reason === "XXX" ? "compte sans devise précisée" : /^[A-Z]{3}$/.test(reason) ? `compte en ${currencyName(reason)}` : reason;
+/** Écartés par une ancienne version : un nouvel accord les ajoute. */
+const canAdd = (reason: string) => reason === "XXX" || canConvert(reason);
 
-export function Banks({ status, disconnect }: { status: BankStatus | null; disconnect: (id: string) => Promise<void> }) {
-  const [open, setOpen] = useState<"guide" | "choose" | BankConnection | null>(null);
+export function Banks({ status, disconnect, switching }: { status: BankStatus | null; disconnect: (id: string) => Promise<void>; switching: boolean }) {
+  const [open, setOpen] = useState<"guide" | "choose" | "switch" | BankConnection | null>(null);
   const [error, setError] = useState("");
   const outcome = new URLSearchParams(location.search).get("banque");
   if (!status) return null;
@@ -40,8 +43,12 @@ export function Banks({ status, disconnect }: { status: BankStatus | null; disco
                   {c.fetchedAt ? `Solde lu le ${when.format(new Date(c.fetchedAt))}` : "Pas encore de solde"}. Accord valable jusqu’au{" "}
                   {day(c.validUntil.slice(0, 10))}.
                 </span>
-                {c.accounts === 0 && <span className="issue">La banque n’a donné accès à aucun compte en euros.</span>}
-                {c.skipped.length > 0 && <span className="hint">Non suivi : {c.skipped.map(skippedLabel).join(", ")}.</span>}
+                {c.accounts.length === 0 && <span className="issue">La banque n’a donné accès à aucun compte que MTM sait lire.</span>}
+                {c.skipped.length > 0 && (
+                  <span className="hint">
+                    Non suivi : {c.skipped.map(skippedLabel).join(", ")}.{c.skipped.some(canAdd) && " Renouvelle l’accord pour ajouter ce que MTM sait maintenant lire."}
+                  </span>
+                )}
                 {c.error && <span className="issue">{ERRORS[c.error]}</span>}
               </div>
               <div className="actions">
@@ -63,9 +70,15 @@ export function Banks({ status, disconnect }: { status: BankStatus | null; disco
         <button type="button" className={status.connections.length > 0 ? "quiet" : undefined} onClick={() => setOpen(status.configured ? "choose" : "guide")}>
           Connecter une banque
         </button>
+        {status.connections.length > 0 && !switching && (
+          <button type="button" className="link" onClick={() => setOpen("switch")}>
+            Je change de banque
+          </button>
+        )}
       </div>
       {open === "guide" && <Guide callback={status.callback} onClose={() => setOpen(null)} />}
       {open === "choose" && <Choose connect={connect} onClose={() => setOpen(null)} />}
+      {open === "switch" && <StartSwitch connections={status.connections} onClose={() => setOpen(null)} />}
       {open && typeof open === "object" && (
         <Dialog title={`Déconnecter ${open.bank} ?`} onClose={() => setOpen(null)}>
           <p>MTM ne lira plus tes soldes. Tes comptes et leur historique restent, et tu pourras mettre les soldes à jour à la main.</p>

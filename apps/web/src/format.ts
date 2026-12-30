@@ -23,6 +23,9 @@ export const percent = (v: number) => `${v.toLocaleString("fr-FR")} %`;
 export const quantity = (v: Decimal) => units.format(v.toNumber());
 export const amountIn = (v: Decimal, currency: string) =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(v.toDecimalPlaces(2).toNumber());
+const currencies = new Intl.DisplayNames("fr-FR", { type: "currency" });
+/** « livre turque » plutôt que « TRY ». */
+export const currencyName = (code: string) => currencies.of(code) ?? code;
 export const day = (date: string) => longDay.format(new Date(date)).replace(/^1 /, "1er ");
 const short = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" });
 export const shortDay = (date: string) => short.format(new Date(date));

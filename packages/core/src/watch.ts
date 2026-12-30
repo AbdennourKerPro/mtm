@@ -5,7 +5,7 @@ import { BANK_DEVICE, type BankConnection } from "./bank.ts";
 import { activeOperations, type LedgerEvent } from "./events.ts";
 import { idleCash } from "./indicators.ts";
 import type { Plan, Profile, StepId } from "./plan.ts";
-import { type Account, computePortfolio, isReserve, isSavings, sumTotals } from "./portfolio.ts";
+import { type Account, computePortfolio, inEuros, isReserve, isSavings, sumTotals } from "./portfolio.ts";
 import { daysBetween, type Fact, FACTS, type FactId, type Rules } from "./rules.ts";
 
 /**
@@ -84,7 +84,7 @@ export function watch(s: Watched, known: ReadonlySet<string> = new Set()): Signa
     add("taux", `${f.id}:${f.changedOn}`, "info", { fact: f.id, value: f.value, previous: f.previous, source: f.source, readOn: f.readOn }, { day: f.changedOn });
 
   if (s.profile && s.profile.expenses > 0 && !s.profile.costlyDebt) {
-    const { idle, yearlyInterest } = idleCash(cash((a) => a.envelope === "Compte courant"), cash((a) => a.envelope === "Livret A"), s.profile.expenses, s.rules);
+    const { idle, yearlyInterest } = idleCash(cash((a) => a.envelope === "Compte courant" && inEuros(a)), cash((a) => a.envelope === "Livret A"), s.profile.expenses, s.rules);
     const hasSavings = s.accounts.some((a) => isSavings(a.envelope));
     if (hasSavings && idle.gte(WATCH.idle) && yearlyInterest.gt(0))
       add("dort", month, "action", { amount: idle.toDecimalPlaces(0, Decimal.ROUND_DOWN).toNumber(), interest: yearlyInterest.toDecimalPlaces(0).toNumber() }, { verified: true });

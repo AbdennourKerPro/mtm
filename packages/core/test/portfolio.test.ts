@@ -126,13 +126,13 @@ describe("contrôle des événements", () => {
 
 describe("solde constaté", () => {
   it("remplace les liquidités sans compter comme un versement", () => {
-    const { totals, balanceDates } = only([
+    const { totals, balances } = only([
       ev("balance", "2026-01-01", { amount: "500" }),
       ev("deposit", "2026-01-15", { amount: "50" }),
       ev("balance", "2026-02-01", { amount: "-12.34" }),
     ]);
     expect(totals.cash.toFixed()).toBe("-12.34");
     expect(totals.contributed.toFixed()).toBe("50");
-    expect(balanceDates.get("pea")).toBe("2026-02-01");
+    expect(balances.get("pea")).toMatchObject({ date: "2026-02-01", currency: "EUR" });
   });
 });

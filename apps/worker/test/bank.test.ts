@@ -17,16 +17,24 @@ beforeAll(async () => {
 let base: ReturnType<typeof testDatabase>;
 let calls: { method: string; path: string; body: any; headers: Record<string, string> }[];
 let balance: string;
+let ecbReads: number;
 let failure: { status: number; body: string } | null;
 let sessions: number;
 let extra: object[];
 let required: string[];
+/** Fichier quotidien de la BCE, ou null si elle ne répond pas. */
+let ecb: Record<string, string> | null;
 /** Ce que la banque répond pour un compte précis, sinon le solde habituel. */
 let balancesOf: Record<string, { currency: string; amount: string }>;
 
 /** Imite Enable Banking d'après sa documentation. */
 const enableBanking = (async (url: string, init: RequestInit) => {
-  const { pathname } = new URL(url);
+  const { pathname, hostname } = new URL(url);
+  if (hostname === "www.ecb.europa.eu") {
+    ecbReads++;
+    if (!ecb) return new Response("", { status: 503 });
+    return new Response(`<Cube><Cube time='2026-12-24'>${Object.entries(ecb).map(([c, r]) => `<Cube currency='${c}' rate='${r}'/>`).join("")}</Cube></Cube>`);
+  }
   const body = init.body ? JSON.parse(String(init.body)) : undefined;
   calls.push({ method: init.method!, path: pathname, body, headers: init.headers as Record<string, string> });
   const json = (v: unknown) => new Response(JSON.stringify(v));
@@ -44,7 +52,7 @@ const enableBanking = (async (url: string, init: RequestInit) => {
       access: { valid_until: "2027-06-01T00:00:00Z" },
       accounts: [
         { uid: `u${sessions}`, identification_hash: "stable", name: "M. X", cash_account_type: "CACC", currency: "EUR" },
-        { uid: "usd", identification_hash: "autre", cash_account_type: "CACC", currency: "USD" },
+        { uid: "mad", identification_hash: "autre", cash_account_type: "CACC", currency: "MAD" },
         ...extra,
       ],
     });
@@ -89,6 +97,8 @@ beforeEach(() => {
   extra = [];
   required = ["Psu-Ip-Address", "Psu-User-Agent"];
   balancesOf = {};
+  ecb = { USD: "1.25", TRY: "50" };
+  ecbReads = 0;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -104,10 +114,10 @@ describe("connexion bancaire", () => {
     await jwtVerify(token, await importSPKI(publicKey, "RS256"), { issuer: "enablebanking.com", audience: "api.enablebanking.com" });
   });
 
-  it("crée le compte, relève le solde comptable et laisse les autres devises de côté", async () => {
+  it("crée le compte, relève le solde comptable et laisse de côté une devise sans cours connu", async () => {
     expect((await link()).headers.get("location")).toBe("/comptes?banque=ok");
     const status = (await (await send("/bank/refresh", {})).json()) as any;
-    expect(status.connections[0]).toMatchObject({ bank: "LCL", accounts: 1, skipped: ["USD"], error: null });
+    expect(status.connections[0]).toMatchObject({ bank: "LCL", accounts: [expect.any(String)], skipped: ["MAD"], error: null });
     const { documents, events } = await pull();
     const [account] = documents;
     expect(account.body).toMatchObject({ name: "Compte courant LCL", pocket: "reserve" });
@@ -189,11 +199,60 @@ describe("connexion bancaire", () => {
     balancesOf = { livret: { currency: "EUR", amount: "300.00" }, multi: { currency: "GBP", amount: "5.00" } };
     await link();
     const status = (await (await send("/bank/refresh", {})).json()) as any;
-    expect(status.connections[0]).toMatchObject({ accounts: 3, skipped: ["USD"], error: null });
+    expect(status.connections[0]).toMatchObject({ accounts: Array(3).fill(expect.any(String)), skipped: ["MAD"], error: null });
     const { documents, events } = await pull();
     const savings = documents.find((d: any) => d.body.envelope === "Livret A").body;
     expect(events.map((e: any) => e.payload.amount).sort()).toEqual(["1250.40", "300.00"]);
     expect(computePortfolio(events as LedgerEvent[]).accounts.get(savings.id)!.cash.toFixed()).toBe("300");
+  });
+
+  it("suit un compte en devise au cours de la BCE, et le dirham par sa parité avec le dollar", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    // Le même IBAN pour toutes les devises, comme chez certaines banques.
+    extra = [
+      { uid: "try", identification_hash: "stable", cash_account_type: "CACC", currency: "TRY" },
+      { uid: "aed", identification_hash: "stable", cash_account_type: "CACC", currency: "AED" },
+    ];
+    balancesOf = { try: { currency: "TRY", amount: "1000.00" }, aed: { currency: "AED", amount: "459.0625" } };
+    await link("Revolut");
+    await send("/bank/refresh", {});
+    const read = async () => {
+      const { documents, events } = await pull();
+      const { accounts, balances } = computePortfolio(events as LedgerEvent[]);
+      return Object.fromEntries(
+        documents.map(({ body }: any) => [body.name, [body.currency, balances.get(body.id)?.amount, accounts.get(body.id)?.cash.toDecimalPlaces(2).toFixed()]]),
+      );
+    };
+    expect(await read()).toEqual({
+      "Compte courant Revolut": [undefined, "1250.40", "1250.4"],
+      "Compte courant Revolut (TRY)": ["TRY", "1000.00", "20"],
+      "Compte courant Revolut (AED)": ["AED", "459.0625", "100"],
+    });
+    expect(ecbReads).toBe(1);
+    // Seul le cours a bougé : la valeur en euros suit. Le compte en euros n'est pas réécrit.
+    const before = (await pull()).events.length;
+    ecb = { USD: "1.25", TRY: "40" };
+    vi.setSystemTime(new Date("2026-12-26T16:30:00Z"));
+    await send("/bank/refresh", {});
+    expect((await read())["Compte courant Revolut (TRY)"]![2]).toBe("25");
+    expect((await pull()).events).toHaveLength(before + 1);
+    // La BCE ne répond plus : le dernier cours connu sert encore.
+    ecb = null;
+    balancesOf.try = { currency: "TRY", amount: "2000.00" };
+    vi.setSystemTime(new Date("2026-12-27T10:00:00Z"));
+    await send("/bank/refresh", {});
+    expect((await read())["Compte courant Revolut (TRY)"]![2]).toBe("50");
+  });
+
+  it("relève les euros même si aucun cours n'est connu", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    extra = [{ uid: "try", identification_hash: "t", cash_account_type: "CACC", currency: "TRY" }];
+    balancesOf = { try: { currency: "TRY", amount: "1000.00" } };
+    ecb = null;
+    await link("Revolut");
+    const status = (await (await send("/bank/refresh", {})).json()) as any;
+    expect(status.connections[0].error).toBeNull();
+    expect((await pull()).events.map((e: any) => e.payload.amount)).toEqual(["1250.40"]);
   });
 
   it("ne compte ni les cartes ni les crédits", async () => {
@@ -203,7 +262,7 @@ describe("connexion bancaire", () => {
     ];
     await link();
     const status = (await (await send("/bank/refresh", {})).json()) as any;
-    expect(status.connections[0]).toMatchObject({ accounts: 1, skipped: ["USD", "carte", "crédit"], error: null });
+    expect(status.connections[0]).toMatchObject({ accounts: [expect.any(String)], skipped: ["MAD", "carte", "crédit"], error: null });
     expect((await pull()).documents).toHaveLength(1);
   });
 
@@ -291,6 +350,7 @@ describe("connexion bancaire", () => {
   it("reconnaît les livrets et préfère le solde comptable", () => {
     expect(describeAccount("LCL", { product: "LIVRET A", cash_account_type: "SVGS" }).envelope).toBe("Livret A");
     expect(describeAccount("LCL", { cash_account_type: "SVGS" }).envelope).toBe("Autre livret");
+    expect(describeAccount("Boursorama Banque", { product: "LIVRET BOURSO+", cash_account_type: "CACC" }).envelope).toBe("Autre livret");
     expect(describeAccount("LCL", { name: "M. Leparc" }).envelope).toBe("Compte courant");
     expect(pickBalance([{ balance_type: "XXXX", balance_amount: { currency: "EUR", amount: "3" } }])).toBe("3");
     expect(pickBalance([{ balance_type: "CLBD", balance_amount: { currency: "USD", amount: "3" } }])).toBeUndefined();
