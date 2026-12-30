@@ -1,6 +1,6 @@
-import { fundRows, type GestureId, gesturePath, PLATFORM_NAMES, WAYS } from "@mtm/core";
+import { fiveYears, fundRows, type GestureId, gesturePath, PLATFORM_NAMES, WAYS } from "@mtm/core";
 import { useState } from "react";
-import { round } from "./format.ts";
+import { day, round } from "./format.ts";
 import { ProfileForm } from "./ProfileForm.tsx";
 import { follow } from "./router.ts";
 import type { Snapshot } from "./store.ts";
@@ -20,6 +20,7 @@ export function MyChoices({ view, store }: { view: PlanView; store: Snapshot }) 
     { id: "fonds", name: "Fonds", value: fund },
     { id: "versement", name: "Jour du versement", value: choices.day === null ? null : choices.day === 1 ? "Le 1er du mois" : `Le ${choices.day} du mois` },
   ];
+  const five = fiveYears(store.accounts.find((a) => a.envelope === "PEA") ?? null, choices);
   return (
     <div className="choices">
       <section className="situation">
@@ -64,6 +65,7 @@ export function MyChoices({ view, store }: { view: PlanView; store: Snapshot }) 
         ) : (
           <p>Avec un besoin d’argent dans moins de cinq ans, ton plan reste sur des livrets : il n’y a rien à choisir ici.</p>
         )}
+        {invests && five && <p>Ton PEA {five > new Date().toLocaleDateString("sv-SE") ? "aura" : "a eu"} 5 ans le {day(five)}.</p>}
         {invests && choices.platform && (
           <p className="hint">Changer de plateforme après l’ouverture passe par un transfert : il garde la date de ton PEA, et ses frais sont plafonnés à 150 €. Fermer un PEA pour en rouvrir un autre remet les cinq ans à zéro.</p>
         )}

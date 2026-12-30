@@ -429,6 +429,14 @@ ul {
   display: grid;
   gap: 0.75rem;
 }
+/* Une question de MTM sur un mouvement : on y répond une fois. */
+.month .doubt {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--feuille);
+  border-radius: var(--rond);
+}
 .moves {
   display: grid;
   max-width: 100%;
@@ -570,6 +578,10 @@ form > button {
   align-items: end;
   gap: 1rem;
 }
+/* Des aides de longueurs différentes : les champs restent alignés par le haut. */
+.pair.top {
+  align-items: start;
+}
 .columns {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
@@ -670,6 +682,8 @@ main > .hint {
 .outlook,
 .journey,
 .ahead-of,
+.procedure,
+.pea-state,
 .ranked {
   display: grid;
   align-content: start;
@@ -681,21 +695,36 @@ main > .hint {
   gap: 2rem;
 }
 .journey,
-.ahead-of {
+.ahead-of,
+.procedure,
+.pea-state {
   gap: 0.5rem;
 }
-.situation dl {
+.procedure :is(ul, ol) {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.procedure ul {
+  list-style: disc;
+}
+.situation dl,
+.pea-state dl {
   display: grid;
   grid-template-columns: 1fr auto;
   border-bottom: 1px solid var(--trait);
 }
 .situation dt,
-.situation dd {
+.situation dd,
+.pea-state dt,
+.pea-state dd {
   padding: 0.625rem 0;
   border-top: 1px solid var(--trait);
   font-size: 1rem;
 }
-.situation dd {
+.situation dd,
+.pea-state dd {
   text-align: right;
 }
 .fixed ul,

@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { type ReactNode, useEffect, useRef } from "react";
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -5,7 +6,8 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   useEffect(() => {
     ref.current?.showModal();
   }, []);
-  return (
+  // Hors du bloc qui l'ouvre : une fenêtre n'hérite pas de ses couleurs.
+  return createPortal(
     <dialog ref={ref} onClose={onClose} aria-label={title}>
       <header>
         <h2>{title}</h2>
@@ -14,7 +16,8 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
         </button>
       </header>
       {children}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 

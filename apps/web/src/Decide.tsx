@@ -262,7 +262,7 @@ export function FundChoice({ choices, comparison, plan }: { choices: Choices; co
         <summary>J’ai choisi un autre fonds</summary>
         {form}
       </details>
-      <p className="hint">Triés par frais, puis par nom. MTM ne juge pas leur qualité. Vérifie que ta plateforme propose bien ce fonds avant d’ouvrir ton PEA.</p>
+      <p className="hint">Triés par frais, puis par nom. MTM ne juge pas leur qualité. Vérifie que ta plateforme propose bien ce fonds avant d’ouvrir ton PEA. Une fois ton choix fait, MTM demande chaque jour son cours à EODHD, avec son seul code.</p>
     </section>
   );
 }

@@ -1,13 +1,12 @@
-import { type Choices, type GestureId, gestureOf, gesturePath, gestureText, isTick, type Path, type PathStep, placeOf, rulesAreStale, savingsLadder, type StepId } from "@mtm/core";
+import { type Choices, type GestureId, gestureOf, gesturePath, gestureText, isTick, type Path, type PathStep, placeOf, PLATFORM_NAMES, rulesAreStale, savingsLadder, type StepId } from "@mtm/core";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { AccountForm } from "./AccountForm.tsx";
 import { GestureGuide } from "./Advice.tsx";
 import { MyChoices } from "./Choices.tsx";
 import { FundChoice, OpeningDate, PaymentDay, PlatformChoice, WayChoice } from "./Decide.tsx";
+import { BuyDialog, PeaState, PlatformHelp } from "./Follow.tsx";
 import { day, glued, round } from "./format.ts";
-import { knownAssets } from "./History.tsx";
 import { Lexicon, Term } from "./Lexicon.tsx";
-import { OperationForm } from "./OperationForm.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import { Future, Split } from "./Projection.tsx";
 import { follow } from "./router.ts";
@@ -213,16 +212,15 @@ function Actions({ id, done, seen, view, store }: { id: GestureId; done: boolean
     return (
       <div className="actions">
         {button(id === "lep" ? "J’ai un LEP" : "J’ai un PEA", () => setOpen(true))}
-        {open && <AccountForm envelope={id === "lep" ? "LEP" : "PEA"} openedOn={id === "pea" ? (choices.openedOn ?? undefined) : undefined} onClose={close} />}
+        {open && <AccountForm envelope={id === "lep" ? "LEP" : "PEA"} name={id === "pea" && choices.platform ? `PEA chez ${PLATFORM_NAMES[choices.platform]}` : undefined} openedOn={id === "pea" ? (choices.openedOn ?? undefined) : undefined} onClose={close} />}
       </div>
     );
   if (id === "achat" || id === "cap") {
-    const accounts = store.accounts.filter((a) => a.pocket === "long");
-    if (accounts.length === 0) return null;
+    if (!store.accounts.some((a) => a.pocket === "long")) return null;
     return (
       <div className="actions">
         {button("Noter un achat", () => setOpen(true), done ? "quiet" : undefined)}
-        {open && <OperationForm accounts={accounts} assets={knownAssets(store.events)} onClose={close} />}
+        {open && <BuyDialog view={view} store={store} onClose={close} />}
       </div>
     );
   }
@@ -268,9 +266,12 @@ function Detail({ id, view, store, banks, choices }: { id: GestureId; view: Plan
       return <WayChoice choices={choices} comparison={comparison} plan={view.plan} />;
     case "plateforme":
       return <PlatformChoice choices={choices} comparison={comparison} opened={view.reserves.hasPea || choices.openedOn !== null} plan={view.plan} banks={banks} nextBank={store.change?.to ?? null} />;
+    case "pieces":
+      return <PlatformHelp view={view} store={store} part="papers" />;
     case "ouvrir":
       return (
         <>
+          <PlatformHelp view={view} store={store} part="open" />
           <OpeningDate choices={choices} />
           <p className="hint">
             Un seul <Term word="PEA" /> par personne. Règles : {service("F2385")}.
@@ -280,9 +281,14 @@ function Detail({ id, view, store, banks, choices }: { id: GestureId; view: Plan
     case "fonds":
       return <FundChoice choices={choices} comparison={comparison} plan={view.plan} />;
     case "versement":
-      return <PaymentDay choices={choices} />;
+      return (
+        <>
+          <PaymentDay choices={choices} />
+          {choices.way !== "deleguee" && <PlatformHelp view={view} store={store} part="schedule" />}
+        </>
+      );
     case "achat":
-      return store.accounts.some((a) => a.pocket === "long") ? null : (
+      return store.accounts.some((a) => a.pocket === "long") ? <PeaState view={view} store={store} /> : (
         <p>
           MTM a besoin de ton PEA pour y noter l’achat.{" "}
           <a href={gesturePath("pea")} onClick={follow}>
@@ -292,11 +298,14 @@ function Detail({ id, view, store, banks, choices }: { id: GestureId; view: Plan
       );
     case "cap":
       return (
-        <p>
-          <a href="/long-terme/projection" onClick={follow}>
-            Voir où ça peut te mener
-          </a>
-        </p>
+        <>
+          <PeaState view={view} store={store} />
+          <p>
+            <a href="/long-terme/projection" onClick={follow}>
+              Voir où ça peut te mener
+            </a>
+          </p>
+        </>
       );
     default:
       return null;

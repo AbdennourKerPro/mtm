@@ -37,7 +37,10 @@ ${(Object.keys(PATH) as StepId[]).map((s) => `  - ${STEPS[s]} : ${PATH[s].map((g
 - Les frais y sont cumulés sur ${COST_YEARS} ans : frais d'achat, frais fixes, droits de garde et frais annuels, pour le versement en actions du plan, avec des placements à ${HYPOTHESES.mid} % par an. Sans versement prévu, le calcul prend 100 € par mois et le dit.
 - Plateforme : deux questions, « Ouvrir un compte dans une autre banque te convient ? » et « Tu veux que l’achat se fasse tout seul chaque mois ? ». Celles qui ne conviennent pas sont écartées, avec la raison. « La moins chère avec tes réponses » est un calcul de frais, pas un avis sur le service. À quelques euros près, elles sont à égalité.
 - Changer de plateforme après l'ouverture passe par un transfert, plafonné à 150 €, qui garde la date du PEA.
-- « J’ai un LEP » et « J’ai un PEA » ajoutent ce compte et font avancer le parcours. « Noter un achat » enregistre un achat passé chez la plateforme.
+- « J’ai un LEP » et « J’ai un PEA » ajoutent ce compte et font avancer le parcours. « Noter un achat » enregistre un achat passé chez la plateforme : MTM prépare la date, le nombre de parts au dernier cours connu, les frais et le versement, et la personne corrige d'après l'avis d'opéré. « Noter autre chose » ouvre le formulaire complet.
+- Papiers, ouverture et achat programmé : les démarches relevées sur le site de la plateforme choisie, avec leur source.
+- Un PEA ne se connecte pas à MTM : aucune connexion bancaire ne le transmet. MTM le suit par les virements vus sur le compte courant, les achats notés et les cours de Bourse.
+- Sous les gestes « Premier achat » et « Tenir le cap » : la date des cinq ans du PEA, le dernier achat noté, et « Vérifier avec mon relevé », une fois par trimestre. « Oui, c’est pareil » garde ce contrôle, « Comparer un fichier CSV » corrige les écarts. Un fonds sans cours public affiche « Mettre à jour la valeur ».
 - Mes choix [[/long-terme/choix]] : la situation, avec « Modifier ma situation », et les quatre choix, chacun avec « Changer ». Modifier la situation recalcule tout le plan. Le revenu fiscal et le nombre de parts, facultatifs, disent si la personne a droit au LEP.
 - Projection [[/long-terme/projection]] : « Où ça peut te mener », à ${YEARS.join(", ")} ans ; « Ta répartition », une fois les placements commencés, avec leur part réelle dans l'épargne au-delà de la réserve à côté de la part visée ; « Les mots à connaître », le lexique.
 
@@ -54,11 +57,11 @@ Court terme [[/court-terme]]
 Comptes [[/comptes]]
 - Les comptes regroupés par usage. Toucher le nom d'un compte change son nom ou son type, ou permet de ne plus le suivre. « Ajouter un compte » crée un compte tenu à la main, par exemple un livret que la banque ne transmet pas. « Mettre à jour le solde » change son montant.
 - « Tes placements » : ce qui a été investi, l'écart avec la valeur du jour, les gains encaissés et les frais. « Ajouter une opération » note un achat, une vente ou un dividende.
-- « Ce mois-ci » : ce qui est entré, sorti et mis de côté, et les paiements réguliers. Visible seulement si la lecture des mouvements a été acceptée. « Vérifier les mouvements » corrige un virement mal compris.
+- « Ce mois-ci » : ce qui est entré, sorti et mis de côté, et les paiements réguliers. Visible seulement si la lecture des mouvements a été acceptée. « Vérifier les mouvements » corrige un virement mal compris. Au premier virement vers la plateforme choisie, MTM demande si c'est pour le PEA, puis reconnaît les suivants.
 - « Banques connectées » : « Connecter une banque » ouvre l'accord sur le site de la banque, pour six mois au plus. La case « Lire aussi mes mouvements » est facultative. « Renouveler l’accord » le prolonge ou change ce choix. « Déconnecter » arrête la lecture et garde l'historique des soldes. MTM ne peut faire aucun paiement et ne voit jamais les identifiants.
 - « Non suivi » signale un compte que la banque transmet mais que MTM laisse de côté, par exemple une carte. Beaucoup de banques ne transmettent pas les livrets : il faut alors les ajouter à la main.
 - « Je change de banque » suit le passage en cinq étapes : connecter la nouvelle, faire suivre la paie et les prélèvements, décider pour les livrets, vider l'ancienne, arrêter de la suivre.
-- « Voir l’historique des opérations » ouvre l'historique [[/historique]] : achats, ventes et dividendes, « Importer un relevé » au format CSV, « Exporter l’historique ».
+- « Voir l’historique des opérations » ouvre l'historique [[/historique]] : achats, ventes et dividendes, « Importer un relevé » au format CSV, qui corrige aussi les opérations notées à la main, « Exporter l’historique ».
 
 Carnet de route [[/carnet]]
 - Ce que MTM a remarqué depuis deux mois : étape franchie, taux qui change, argent qui dort, accord bancaire qui se termine, date utile. Un point jaune signale un geste à faire.

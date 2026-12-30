@@ -94,6 +94,8 @@ export interface Choices {
   day: number | null;
   /** Premier versement sur le PEA, AAAA-MM-JJ. */
   openedOn: string | null;
+  /** Jour où le journal a été comparé à un relevé de la plateforme. */
+  statementOn: string | null;
 }
 export const FUND_LIMIT = 80;
 export const LAST_DAY = 28;
@@ -111,6 +113,7 @@ export function pathChoices(body: unknown): Choices {
     fund: typeof b.fund === "string" && b.fund.trim() ? b.fund.trim().slice(0, FUND_LIMIT) : null,
     day: Number.isInteger(b.day) && (b.day as number) >= 1 && (b.day as number) <= LAST_DAY ? (b.day as number) : null,
     openedOn: isDate(b.openedOn) ? b.openedOn : null,
+    statementOn: isDate(b.statementOn) ? b.statementOn : null,
   };
 }
 
@@ -231,7 +234,7 @@ export function gestureText(id: GestureId, { plan, reserves, rules, choices }: P
     case "ouvrir":
       return { title: "Ouvre ton PEA et verse une petite somme", text: "Le compteur de cinq ans démarre au premier versement, même tout petit. L’ouverture se fait sur le site de la plateforme : MTM n’ouvre aucun compte et ne te demandera jamais tes identifiants." };
     case "pea":
-      return { title: "Ajoute ton PEA dans MTM", text: "MTM ne peut pas lire un PEA tout seul. Ajoute-le ici, puis note tes achats : MTM suivra leur valeur à chaque clôture de la Bourse." };
+      return { title: "Ajoute ton PEA dans MTM", text: "MTM ne peut pas lire un PEA tout seul. Ajoute-le ici une fois : MTM préparera ensuite chaque achat à noter et suivra sa valeur." };
     case "fonds":
       return choices.way === "maison" || choices.way === "deleguee"
         ? { title: choices.way === "maison" ? "Note le fonds que tu as pris" : "Note le profil que tu as pris", text: "Écris son nom tel que la plateforme l’affiche. Tu le retrouveras dans « Mes choix »." }
@@ -242,7 +245,7 @@ export function gestureText(id: GestureId, { plan, reserves, rules, choices }: P
         text: plan.capacity > 0 ? `Ton plan prévoit ${format(plan.monthlyEquity)} par mois vers ton fonds${plan.monthlySafe > 0 ? ` et ${format(plan.monthlySafe)} vers un livret` : ""}. Choisis un jour juste après ta paie, toujours le même : tu n’as pas à deviner le bon moment.` : "Il ne te reste rien en fin de mois pour l’instant. Choisis quand même un jour juste après ta paie : il servira dès que tu pourras verser.",
       };
     case "achat":
-      return { title: "Note ton premier achat", text: "Une fois l’achat passé sur ta plateforme, recopie-le ici : le fonds, la quantité, le prix et les frais. Ils sont sur l’avis d’opéré que la plateforme t’envoie." };
+      return { title: "Note ton premier achat", text: "Une fois l’achat passé sur ta plateforme, note-le ici. MTM remplit ce qu’il sait déjà, tu corriges d’après l’avis d’opéré que la plateforme t’envoie." };
     case "cap":
       return { title: "Tiens le cap, chaque mois", text: `Verse ${plan.monthlyEquity > 0 ? `${format(plan.monthlyEquity)} ` : ""}${choices.day ? `le ${choices.day === 1 ? "1er" : choices.day}` : "à date fixe"}, puis note ton achat. Quand la Bourse baisse, continue : le plan a été bâti en comptant de mauvaises années.` };
   }

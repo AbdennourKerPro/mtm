@@ -127,7 +127,7 @@ export function History({ store }: { store: Snapshot }) {
       ))}
       {open === "account" && <AccountForm envelope="PEA" onClose={close} />}
       {open === "operation" && <OperationForm accounts={invested} assets={assets} onClose={close} />}
-      {open === "import" && <ImportForm accounts={invested} existing={new Set(store.events.map((e) => e.id))} onClose={close} />}
+      {open === "import" && <ImportForm accounts={invested} store={store} onClose={close} />}
       {voiding && <VoidDialog operation={voiding} onClose={() => setVoiding(null)} />}
     </>
   );

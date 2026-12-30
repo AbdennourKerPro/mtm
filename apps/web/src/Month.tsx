@@ -1,4 +1,4 @@
-import { type FlowView, NOT_SAVINGS, OTHER_SAVINGS, savingTargets, type SortedMove } from "@mtm/core";
+import { type FlowView, longAccount, NOT_SAVINGS, OTHER_SAVINGS, savingTargets, type SortedMove, unknownTransfer } from "@mtm/core";
 import { useState } from "react";
 import { Dialog, Field } from "./Form.tsx";
 import { accountName, day, monthOf, price, round } from "./format.ts";
@@ -22,10 +22,27 @@ export function Month({ store, reading }: { store: Snapshot; reading: boolean })
   const now = flows.months.at(-1)!;
   const before = flows.months.slice(0, -1).toReversed();
   const current = now.month === new Date().toLocaleDateString("sv-SE").slice(0, 7);
+  const unknown = unknownTransfer(flows, store.choices, store.accounts);
+  const pea = longAccount(store.accounts);
   const total = flows.regulars.reduce((sum, r) => sum + r.amount, 0);
   return (
     <section className="month">
       <h2>{current ? "Ce mois-ci" : `En ${monthOf(`${now.month}-01`)}`}</h2>
+      {unknown && pea && (
+        <div className="doubt">
+          <p>
+            Ton virement de {price(-unknown.amount)} vers {unknown.name}, le {day(unknown.day)}, c’est un versement sur {pea.name} ?
+          </p>
+          <div className="actions">
+            <button type="button" onClick={() => void saveMoveRule(unknown.key, pea.id)}>
+              Oui
+            </button>
+            <button type="button" className="quiet" onClick={() => void saveMoveRule(unknown.key, NOT_SAVINGS)}>
+              Non
+            </button>
+          </div>
+        </div>
+      )}
       <dl className="totals">
         <div>
           <dt>Entré</dt>

@@ -184,6 +184,18 @@ describe("titres réellement détenus", () => {
     expect(calls).toEqual([]);
     expect(await market()).toMatchObject({ held: {}, unpriced: [ISIN, "MON FONDS"] });
   });
+  it("lit le cours du fonds choisi avant le premier achat", async () => {
+    found[ISIN] = [{ Code: "EUNL", Exchange: "XETRA", ISIN, Currency: "EUR", isPrimary: true }];
+    bars["EUNL.XETRA"] = [flat("2027-01-04", 91), flat("2027-01-05", 92)];
+    await save("parcours", { way: "deleguee", fund: "Profil équilibré" });
+    await at("2027-01-05T20:00:00Z");
+    expect(searches).toEqual([]);
+    base.sqlite.exec("DELETE FROM documents WHERE key = 'parcours'");
+    await save("parcours", { way: "libre", fund: ISIN });
+    await at("2027-01-05T20:30:00Z");
+    expect(searches).toEqual([ISIN]);
+    expect((await market()).held![ISIN]!.at(-1)).toEqual(["2027-01-05", 92]);
+  });
   it("passe avant la simulation, dans la même limite, et ignore un compte non suivi", async () => {
     await save("active", { startedOn: "2027-01-01", lessons: {}, simulationOn: "2027-01-04" });
     await save("account:vieux", { id: "vieux", name: "CTO", envelope: "Compte-titres", pocket: "long", hidden: true });

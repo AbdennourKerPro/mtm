@@ -9,6 +9,7 @@ import {
   currentRules,
   DEFAULT_NOTIFICATIONS,
   type LedgerEvent,
+  manualValues,
   type NotificationSettings,
   moveRules,
   notificationSettings,
@@ -26,8 +27,10 @@ import {
   type SyncResponse,
   type Trade,
   tradesOf,
+  type Values,
   type WeekLog,
   weekOf,
+  withValues,
 } from "@mtm/core";
 import { type DBSchema, openDB } from "idb";
 import { useSyncExternalStore } from "react";
@@ -53,8 +56,10 @@ export interface Snapshot {
   profile: Profile | null;
   /** Ce que le serveur a préparé, gardé pour le mode hors connexion. */
   advice: AdviceBundle | null;
-  /** Clôtures des titres détenus. */
+  /** Clôtures des titres détenus, et valeurs saisies à la main. */
   quotes: Closes;
+  /** Valeurs saisies à la main, pour un placement sans cours public. */
+  values: Values;
   /** Taux et plafonds en vigueur, d'après les derniers relevés. */
   rules: Rules;
   /** Parcours court terme, null tant qu'il n'est pas commencé. */
@@ -74,7 +79,7 @@ export interface Snapshot {
   syncedAt: number | null;
 }
 
-let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, quotes: {}, rules: RULES, progress: null, trades: [], week: { done: [] }, notifications: DEFAULT_NOTIFICATIONS, change: null, choices: pathChoices(null), pending: 0, sync: "en cours", syncedAt: null };
+let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, quotes: {}, values: {}, rules: RULES, progress: null, trades: [], week: { done: [] }, notifications: DEFAULT_NOTIFICATIONS, change: null, choices: pathChoices(null), pending: 0, sync: "en cours", syncedAt: null };
 const listeners = new Set<() => void>();
 const publish = (change: Partial<Snapshot>) => {
   snapshot = { ...snapshot, ...change };
@@ -112,6 +117,7 @@ async function reload() {
     db.get("meta", "advice"),
   ]);
   const advice = typeof saved === "string" ? (JSON.parse(saved) as AdviceBundle) : null;
+  const values = manualValues(documents.find((d) => d.key === "valeurs")?.body);
   const allAccounts = documents
     .filter((d) => d.key.startsWith("account:"))
     .map((d) => d.body as Account)
@@ -123,7 +129,8 @@ async function reload() {
     allAccounts,
     profile: (documents.find((d) => d.key === "profile")?.body as Profile | undefined) ?? null,
     advice,
-    quotes: advice?.market?.held ?? {},
+    quotes: withValues(advice?.market?.held ?? {}, values),
+    values,
     rules: currentRules(advice?.facts ?? []),
     ...tradesOf(documents),
     week: (documents.find((d) => d.key === weekKey())?.body as WeekLog | undefined) ?? { done: [] },
@@ -175,6 +182,7 @@ export const saveProgress = (progress: Progress) => saveDocument("active", progr
 export const saveOrder = (order: Order) => saveDocument(`order:${order.id}`, order);
 
 export const saveSwitch = (change: BankSwitch | null) => saveDocument("changement", change);
+export const saveValues = (values: Values) => saveDocument("valeurs", values);
 export const saveChoices = (choices: Choices) => saveDocument("parcours", choices);
 export const saveNotifications = (settings: NotificationSettings) => saveDocument("notifications", settings);
 

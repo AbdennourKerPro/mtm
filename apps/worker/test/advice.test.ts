@@ -35,6 +35,9 @@ class Claude {
   /** Le relevé mensuel des tarifs suit son propre rythme : compté à part. */
   compared: Params[] = [];
   replyCompared: () => unknown = () => this.wrote("{");
+  /** Celui des démarches aussi. */
+  procedures: Params[] = [];
+  replyProcedures: () => unknown = () => this.wrote("{");
   deleted = 0;
   status = 200;
   pending = false;
@@ -60,13 +63,14 @@ class Claude {
       const { requests } = JSON.parse(String(init.body)) as { requests: { custom_id: string; params: Params }[] };
       const [r] = requests;
       const prices = r!.params.system.includes("tarifs publics en vigueur");
-      const list = prices ? this.compared : this.sent;
+      const how = r!.params.system.includes("relever les démarches");
+      const list = prices ? this.compared : how ? this.procedures : this.sent;
       list.push(r!.params);
-      const next = `b${prices ? 9 : 1}${list.length}`;
-      this.results.set(next, { custom_id: r!.custom_id, result: prices ? this.replyCompared() : this.reply(r!.params, this.sent.length) });
+      const next = `b${prices ? 9 : how ? 8 : 1}${list.length}`;
+      this.results.set(next, { custom_id: r!.custom_id, result: prices ? this.replyCompared() : how ? this.replyProcedures() : this.reply(r!.params, this.sent.length) });
       return Response.json({ id: next, type: "message_batch", processing_status: "in_progress" });
     }
-    if (init?.method?.toUpperCase() === "DELETE") return (this.deleted += id!.startsWith("b9") ? 0 : 1), Response.json({ id, type: "message_batch_deleted" });
+    if (init?.method?.toUpperCase() === "DELETE") return (this.deleted += /^b[89]/.test(id!) ? 0 : 1), Response.json({ id, type: "message_batch_deleted" });
     if (url.includes("/results")) return new Response(`${JSON.stringify(this.results.get(id!))}\n`);
     return Response.json({ id, type: "message_batch", processing_status: this.pending ? "in_progress" : "ended", results_url: `https://api.anthropic.com/v1/messages/batches/${id}/results` });
   }) as unknown as typeof fetch;
@@ -240,6 +244,29 @@ describe("bilan de la semaine", () => {
     expect(real).toContain("Aucun compte suivi");
     for (const fake of ["Air Liquide", "fictif"]) expect(real).not.toContain(fake);
     expect(claude.sent.filter((p) => p.tools).every((p) => !JSON.stringify(p).includes("Air Liquide"))).toBe(true);
+  });
+});
+
+describe("démarches", () => {
+  const PAGE = "https://www.lcl.fr/bourse/pea";
+  const lcl = { id: "lcl", papers: ["Une pièce d'identité"], open: ["Fais la demande en ligne."], schedule: null, statement: "Dans ton espace.", source: PAGE };
+  const found = (platforms: unknown) => claude.message([{ type: "web_search_tool_result", tool_use_id: "s", content: [PAGE, "https://blog.example.com/pea"].map((url) => ({ type: "web_search_result", url, title: "x" })) }, { type: "text", text: JSON.stringify({ platforms }) }]);
+  it("garde les pages officielles lues, une fois par mois, sans dire quelle plateforme est choisie", async () => {
+    await save("parcours", { platform: "fortuneo" });
+    claude.replyProcedures = () => found([lcl, { ...lcl, id: "fortuneo", source: "https://blog.example.com/pea" }, { ...lcl, id: "revolut", source: `${PAGE}/jamais-lue` }, { ...lcl, id: "boursobank", open: [] }]);
+    await run(0);
+    await run(1);
+    expect((await bundle()).procedures).toEqual([{ ...lcl, readOn: "2026-12-28" }]);
+    expect(claude.procedures[0]!.messages).toEqual([{ role: "user", content: "Nous sommes le 2026-12-28. Relève les démarches." }]);
+    await run(48 * 3);
+    expect(claude.procedures).toHaveLength(1);
+    await run(48 * 4);
+    expect(claude.procedures).toHaveLength(2);
+  });
+  it("rejette un lien glissé dans le texte", async () => {
+    claude.replyProcedures = () => found([{ ...lcl, statement: "Va sur www.exemple.fr" }]);
+    for (let n = 0; n < 3; n++) await run(n);
+    expect((await bundle()).procedures).toEqual([]);
   });
 });
 

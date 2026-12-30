@@ -79,6 +79,8 @@ export async function runWatch(db: D1Database, facts: Fact[], news: News[], requ
       journey: state.journey,
       market: state.market,
       flows: state.flows,
+      choices: state.choices,
+      values: state.values,
       review: review && { ...review.body, writtenOn: parisDay(new Date(review.writtenAt)) },
     },
     known,

@@ -1,5 +1,6 @@
 import {
   type Account,
+  type Choices,
   buildPlan,
   computePortfolio,
   describeSituation,
@@ -7,6 +8,7 @@ import {
   type Journey,
   journeyOf,
   type LedgerEvent,
+  manualValues,
   type Path,
   type PathContext,
   pathChoices,
@@ -19,6 +21,8 @@ import {
   type SettingsDocument,
   type Trade,
   tradesOf,
+  type Values,
+  withValues,
 } from "@mtm/core";
 import { parisDay } from "./contents.ts";
 import { readFlows } from "./moves.ts";
@@ -41,7 +45,10 @@ export interface State {
   /** Avancement du parcours court terme. */
   journey: Journey;
   flows: FlowView | null;
+  /** `held` comprend les valeurs saisies à la main. */
   market: Awaited<ReturnType<typeof readMarket>>;
+  choices: Choices;
+  values: Values;
 }
 
 export async function readState(db: D1Database, now: Date, rules: Rules): Promise<State> {
@@ -56,12 +63,14 @@ export async function readState(db: D1Database, now: Date, rules: Rules): Promis
     const profile = (documents.find((d) => d.key === "profile")?.body as Profile | undefined) ?? null;
     const today = parisDay(now);
     const { progress, trades } = tradesOf(documents);
-    const [market, flows] = await Promise.all([readMarket(db), readFlows(db, now)]);
+    const [quoted, flows] = await Promise.all([readMarket(db), readFlows(db, now)]);
+    const values = manualValues(documents.find((d) => d.key === "valeurs")?.body);
+    const market = { ...quoted, held: withValues(quoted.held, values) };
     const reserves = reservesOf(accounts, computePortfolio(events, market.held));
     const plan = profile && buildPlan(profile, reserves, rules);
     const choices = pathChoices(documents.find((d) => d.key === "parcours")?.body);
     const long = plan && { path: pathOf(plan, choices, reserves, flows), context: { plan, reserves, rules, choices } };
-    return { long, flows, market, today, events, documents, accounts, profile, rules, plan, progress, trades, journey: journeyOf({ accounts, events, progress, trades, closes: market.closes, plan, today }) };
+    return { choices, values, long, flows, market, today, events, documents, accounts, profile, rules, plan, progress, trades, journey: journeyOf({ accounts, events, progress, trades, closes: market.closes, plan, today }) };
   }
 }
 

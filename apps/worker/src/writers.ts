@@ -21,6 +21,7 @@ import {
   PLATFORM_NAMES,
   type PlatformFees,
   type PlatformId,
+  type Procedure,
   type WorldFund,
   type Landmarks,
   type MonthReview,
@@ -190,6 +191,8 @@ const FUND_SITES = ["amundietf.fr", "blackrock.com", "bnpparibas-am.com"];
 const platformIds = Object.keys(PLATFORM_NAMES) as PlatformId[];
 const within = (v: unknown, min: number, max: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 
+const onSites = (url: string, sites: string[]) => sites.some((d) => new URL(url).hostname === d || new URL(url).hostname.endsWith(`.${d}`));
+
 const managedSchema = object({ yearly: { type: "number" }, min: { type: "number" }, source: string });
 
 const comparatifs: Writer = {
@@ -220,7 +223,7 @@ Omets une plateforme si sa page officielle ne donne pas le tarif.
   }),
   parse(answer, sources, today): Comparison {
     const a = record(answer);
-    const read = (v: unknown, sites: string[]) => (typeof v === "string" && sources.has(normalUrl(v)) && sites.some((d) => new URL(v).hostname === d || new URL(v).hostname.endsWith(`.${d}`)) ? v : null);
+    const read = (v: unknown, sites: string[]) => (typeof v === "string" && sources.has(normalUrl(v)) && onSites(v, sites) ? v : null);
     const platforms = array(a.platforms, 12).flatMap((v): PlatformFees[] => {
       const p = record(v);
       const source = read(p.source, PLATFORM_SITES);
@@ -264,6 +267,41 @@ Omets une plateforme si sa page officielle ne donne pas le tarif.
   },
 };
 
+const steps = (v: unknown, max: number) => array(v, max).map((s) => text(s, 240));
+const demarches: Writer = {
+  effort: "medium",
+  domains: PLATFORM_SITES,
+  searches: 20,
+  system: `${COMMON}
+Exception pour cette tâche : tu relèves des faits sur les plateformes nommées ci-dessous, sans jamais dire laquelle préférer.
+
+Ta tâche : relever les démarches d'un PEA chez chacune de ces plateformes, sur leur site officiel. ${SEARCH}
+${platformIds.map((id) => `- ${id} : ${PLATFORM_NAMES[id]}`).join("\n")}
+
+- « papers » : les pièces demandées pour ouvrir un PEA, 6 au plus. Liste vide si la page ne les donne pas.
+- « open » : les étapes de l'ouverture dans l'ordre, 5 au plus, une phrase courte chacune. Signale un compte bancaire obligatoire ou un premier versement minimal.
+- « schedule » : où et comment programmer un achat chaque mois dans le PEA, en deux phrases au plus. Null si tu ne le trouves pas.
+- « statement » : où trouver les relevés et avis d'opéré du PEA, et sous quel format, en deux phrases au plus. Null si tu ne le trouves pas.
+- « source » : la page officielle qui décrit l'ouverture.
+Omets une plateforme sans PEA, ou dont tu ne trouves pas les étapes d'ouverture. Ne déduis rien d'une plateforme à partir d'une autre.`,
+  schema: object({
+    platforms: list(object({ id: { type: "string", enum: platformIds }, papers: list(string), open: list(string), schedule: optional(string), statement: optional(string), source: string })),
+  }),
+  parse(answer, sources, today): Procedure[] {
+    const read = array(record(answer).platforms, 12).flatMap((v): Procedure[] => {
+      const p = record(v);
+      const official = typeof p.source === "string" && sources.has(normalUrl(p.source)) && onSites(p.source, PLATFORM_SITES);
+      if (!official || !platformIds.includes(p.id as PlatformId)) return [];
+      const open = steps(p.open, 5);
+      if (open.length === 0) return [];
+      const maybe = (x: unknown) => (x === null ? null : text(x, 400));
+      return [{ id: p.id as PlatformId, papers: steps(p.papers, 6), open, schedule: maybe(p.schedule), statement: maybe(p.statement), source: p.source as string, readOn: today }];
+    });
+    if (read.length === 0) refuse("aucune démarche avec une source vérifiée");
+    return [...new Map(read.map((p) => [p.id, p])).values()];
+  },
+};
+
 const bilan: Writer = {
   effort: "medium",
   system: `${COMMON}
@@ -281,4 +319,4 @@ Deux phrases au plus chacun, 260 caractères au plus. Tu peux citer les totaux f
   },
 };
 
-export const WRITERS: Record<AdviceKind, Writer> = { reperes, conseils, comparatifs, bilan };
+export const WRITERS: Record<AdviceKind, Writer> = { reperes, conseils, comparatifs, demarches, bilan };
