@@ -245,6 +245,15 @@ export const wayCost = (comparison: Comparison | null, way: Way, monthly: number
   return best ? { cost: best.cost, at: best.row.id } : null;
 };
 
+/** Frais d'un achat de ce fonds chez cette plateforme : tarif normal, sélection à tarif réduit ou achat automatique, le plus bas. */
+export function purchaseFee(comparison: Comparison | null, platform: PlatformId | null, isin: string, amount: number): number {
+  const row = platformRows(comparison).find((p) => p.id === platform);
+  if (!row) return 0;
+  const deal = fundRows(comparison).find((f) => f.isin === isin)?.deals?.find((d) => d.platform === platform && d.min <= amount);
+  const auto = row.auto && row.auto.min <= amount ? row.auto.perOrder : Infinity;
+  return Math.round(100 * Math.min(orderFee(row, amount), deal ? scaled(deal.perOrder, amount) : Infinity, scaled(auto, amount))) / 100;
+}
+
 export interface RankedFund {
   fund: WorldFund;
   cost: number;
@@ -258,7 +267,7 @@ export function rankFunds(comparison: Comparison | null, platform: PlatformId | 
   const row = platformRows(comparison).find((p) => p.id === platform);
   const ranked = fundRows(comparison).map((fund): RankedFund => {
     const deal = fund.deals?.find((d) => d.platform === platform && d.min <= monthly);
-    const perOrder = row ? Math.min(orderFee(row, monthly), deal ? scaled(deal.perOrder, monthly) : Infinity, row.auto && row.auto.min <= monthly ? scaled(row.auto.perOrder, monthly) : Infinity) : 0;
+    const perOrder = purchaseFee(comparison, platform, fund.isin, monthly);
     return { fund, cost: costOver({ monthly, perOrder, perMonth: row?.perMonth, yearly: fund.fee + (row?.custody ?? 0) }), deal: deal !== undefined, cheapest: false, tied: false };
   });
   ranked.sort((a, b) => a.cost - b.cost || a.fund.name.localeCompare(b.fund.name, "fr"));

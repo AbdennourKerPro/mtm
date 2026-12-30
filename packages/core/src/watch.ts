@@ -7,17 +7,19 @@ import { cycleStart, type FlowView, investedStreak, monthlyGesture, type MonthRe
 import { idleCash } from "./indicators.ts";
 import type { Journey } from "./journey.ts";
 import { KEY_REFUSED, REFERENCE, securityName } from "./market.ts";
+import type { Choices } from "./path.ts";
 import type { Plan, Profile, StepId } from "./plan.ts";
 import { type Account, computePortfolio, inEuros, isReserve, isSavings, type Portfolio, sumTotals } from "./portfolio.ts";
 import { addMonths, splitOf } from "./projection.ts";
 import { daysBetween, type Fact, FACTS, type FactId, type Rules } from "./rules.ts";
 import { reservesOf } from "./situation.ts";
+import { fiveYears, isManual, statementDue, unknownTransfer, type Values, valueDue, waitingTransfer } from "./tracking.ts";
 
 /**
  * Ce que MTM remarque tout seul. Tout est calculé et rédigé ici, sans Claude :
  * un signal est un fait daté, avec une clé stable. Le même fait donne toujours la même clé.
  */
-export type SignalKind = "etape" | "reserve" | "taux" | "dort" | "conseils" | "accord" | "muette" | "pointage" | "lecon" | "paie" | "geste" | "retard" | "profil" | "regulier" | "frais" | "creux" | "virement" | "bilan" | "versement" | "oubli" | "ecart" | "pea" | "plafond" | "lep" | "date" | "ordre" | "cloture" | "caduc" | "niveau" | "cours";
+export type SignalKind = "etape" | "reserve" | "taux" | "dort" | "conseils" | "accord" | "muette" | "pointage" | "lecon" | "paie" | "geste" | "retard" | "profil" | "regulier" | "frais" | "creux" | "virement" | "bilan" | "versement" | "oubli" | "ecart" | "pea" | "plafond" | "lep" | "date" | "ordre" | "cloture" | "caduc" | "niveau" | "cours" | "achat" | "destination" | "releve" | "valeur";
 /** `action` : un geste est utile. `urgent` : MTM ne peut plus travailler sans ce geste. */
 export type Urgency = "info" | "action" | "urgent";
 export interface Signal {
@@ -60,7 +62,11 @@ export interface Watched {
   journey: Journey | null;
   /** Les cours de la simulation, et ce qui a empêché de les lire. */
   /** `held` : clôtures des titres réellement détenus, par titre du journal. */
-  market: { closes: Closes; error: string | null; held?: Closes };
+  market: { closes: Closes; error: string | null; held?: Closes; unpriced?: string[] };
+  /** Choix du parcours à long terme. */
+  choices: Choices | null;
+  /** Valeurs saisies à la main, déjà comprises dans `held`. */
+  values: Values;
   /** Ce que les mouvements disent, si la personne a accepté leur lecture. */
   flows: FlowView | null;
   review: (MonthReview & { writtenOn: string }) | null;
@@ -134,6 +140,7 @@ export function watch(s: Watched, known: ReadonlySet<string> = new Set()): Signa
   }
 
   watchDates(s, portfolio, add);
+  watchPea(s, portfolio, add);
 
   if (s.advisedOn) add("conseils", weekOf(s.advisedOn), "info", s.tradesReviewed ? { review: 1 } : {}, { day: s.advisedOn });
 
@@ -182,9 +189,9 @@ function watchDates(s: Watched, portfolio: Portfolio, add: Add) {
     if (ceiling && held >= WATCH.ceiling * ceiling)
       add("plafond", `${a.id}:${ceiling}:${held >= ceiling ? 100 : 90}`, "info", { account: a.name, ceiling, room: Math.max(0, Math.floor(ceiling - held)) }, { verified: true });
 
-    if ((a.envelope === "PEA" || a.envelope === "PEA-PME") && a.openedOn) {
-      const five = addMonths(a.openedOn, 60);
-      if (Math.abs(daysBetween(s.today, five)) <= WATCH.peaDays) add("pea", `${a.id}:${five}`, "info", { account: a.name, on: five });
+    if (a.envelope === "PEA" || a.envelope === "PEA-PME") {
+      const five = fiveYears(a, s.choices);
+      if (five && Math.abs(daysBetween(s.today, five)) <= WATCH.peaDays) add("pea", `${a.id}:${five}`, "info", { account: a.name, on: five });
     }
   }
 
@@ -201,6 +208,20 @@ function watchDates(s: Watched, portfolio: Portfolio, add: Add) {
     const quarter = `${s.today.slice(0, 4)}-T${Math.ceil(Number(s.today.slice(5, 7)) / 3)}`;
     add("ecart", `${split.actual > split.target ? "haut" : "bas"}:${quarter}`, "info", { ...split }, { verified: true });
   }
+}
+
+/** Le PEA que MTM ne peut pas lire : ce qu'il reste à noter ou à vérifier. */
+function watchPea(s: Watched, portfolio: Portfolio, add: Add) {
+  const seen = { verified: true };
+  const transfer = waitingTransfer(s.flows, s.accounts, s.events, s.today);
+  const held = portfolio.positions.filter((p) => s.accounts.some((a) => a.id === p.accountId && a.pocket === "long"));
+  if (transfer) add("achat", `${transfer.account}:${transfer.day}`, "action", { amount: Math.round(transfer.amount), first: held.length === 0 ? 1 : 0 }, { ...seen, day: transfer.day });
+  const unknown = unknownTransfer(s.flows, s.choices, s.accounts);
+  if (unknown) add("destination", unknown.key, "action", { name: unknown.name }, { ...seen, day: unknown.day });
+  const check = statementDue(s.accounts, s.events, s.choices, s.today);
+  if (check) add("releve", `${check.account.id}:${check.quarter}`, "action", { account: check.account.name });
+  const stale = valueDue(held, s.values, s.market.unpriced ?? [], s.events, s.today);
+  if (stale) add("valeur", `${stale.accountId}:${s.today.slice(0, 4)}-T${Math.ceil(Number(s.today.slice(5, 7)) / 3)}`, "action", { name: stale.asset.name });
 }
 
 /** La simulation : ce que la dernière séance a changé, et les paliers du parcours. Tout y est fictif, sauf les cours. */
@@ -237,7 +258,7 @@ function watchPrices(s: Watched, portfolio: Portfolio, add: Add) {
   const tracked = new Set(s.accounts.map((a) => a.id));
   const positions = portfolio.positions.filter((p) => tracked.has(p.accountId));
   // Un titre jamais trouvé reste à son prix d'achat : l'écran Comptes le dit, ce n'est pas une panne.
-  const priced = positions.flatMap((p) => (p.price ? [p.price.day] : []));
+  const priced = positions.flatMap((p) => (p.price && !isManual(s.values, p) ? [p.price.day] : []));
   const started = s.journey && s.progress?.simulationOn;
   const followed = started ? trackedAssets(s.trades, REFERENCE).map((a) => s.market.closes[a]?.at(-1)?.[0] ?? "") : [];
   if (!started && positions.length === 0) return;
@@ -518,6 +539,29 @@ export function renderSignal({ kind, data: d }: Pick<Signal, "kind" | "data">, {
         text: `${d.refused ? "EODHD refuse la clé. Vérifie le secret EODHD_API_KEY dans Cloudflare." : `${d.why}. MTM continue d’essayer.`} ${d.since ? `Derniers cours lus : ${day(d.since)}. ` : ""}En attendant, ${[...(d.held ? ["tes placements gardent leur dernière valeur connue"] : []), ...(d.real ? [] : ["tes ordres fictifs ne bougent pas"])].join(" et ")}.`,
         ...(d.real ? { link: "/comptes", label: "Voir mes comptes" } : SIMULATION),
       };
+    case "achat":
+      return {
+        title: amounts ? `Versement de ${euros(d.amount)} vu : note ton achat` : "Versement vu : note ton achat",
+        text: "L’argent est parti vers ton placement. Une fois l’achat passé, note-le ici : MTM l’a déjà préparé, tu n’as qu’à corriger.",
+        link: d.first ? "/long-terme/geste/achat" : "/long-terme/geste/cap",
+        label: "Noter mon achat",
+      };
+    case "destination":
+      return {
+        title: amounts ? `Ton virement vers ${d.name}, c’est pour ton PEA ?` : "Un virement est-il parti vers ton PEA ?",
+        text: "MTM n’en est pas sûr. Dis-le une fois, il reconnaîtra les suivants tout seul.",
+        link: "/comptes",
+        label: "Répondre",
+      };
+    case "releve":
+      return { title: "Vérifie tes achats avec ton relevé", text: "Un nouveau relevé trimestriel est en général disponible. En une minute, compare-le à ce que tu as noté dans MTM.", link: "/long-terme/geste/cap", label: "Comparer" };
+    case "valeur":
+      return {
+        title: amounts ? `Mets à jour la valeur de ${d.name}` : "Mets à jour la valeur de ton placement",
+        text: "Ce placement n’a pas de cours public. Recopie la valeur affichée par ta plateforme, une fois par trimestre suffit.",
+        link: "/long-terme/geste/cap",
+        label: "Mettre à jour",
+      };
     case "bilan":
       return { title: `Ton bilan ${ofMonth(d.month)} est prêt`, text: amounts ? String(d.what) : "Ce qui s’est passé, ce que tu as bien fait, et un ajustement.", link: "/carnet", label: "Lire le bilan" };
   }
@@ -525,7 +569,7 @@ export function renderSignal({ kind, data: d }: Pick<Signal, "kind" | "data">, {
 
 /** Ce que la personne peut couper séparément. */
 export const SIGNAL_GROUPS = {
-  gestes: { name: "Gestes utiles", hint: "Paie arrivée, versement oublié, argent qui dort, solde à mettre à jour", kinds: ["paie", "oubli", "dort", "virement", "pointage", "profil", "lep"] },
+  gestes: { name: "Gestes utiles", hint: "Paie arrivée, achat à noter, versement oublié, argent qui dort, solde ou relevé à vérifier", kinds: ["paie", "achat", "destination", "oubli", "dort", "virement", "pointage", "releve", "valeur", "profil", "lep"] },
   banques: { name: "Connexions bancaires", hint: "Accord qui se termine, banque qui ne répond plus", kinds: ["accord", "muette"] },
   mouvements: { name: "Vie de tes comptes", hint: "Paiement régulier nouveau, frais, solde trop bas, paie en retard", kinds: ["creux", "retard", "regulier", "frais"] },
   plan: { name: "Étapes franchies", hint: "Geste du mois fait, réserve qui avance, étape terminée, répartition", kinds: ["etape", "reserve", "geste", "versement", "ecart"] },

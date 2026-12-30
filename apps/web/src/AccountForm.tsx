@@ -4,7 +4,7 @@ import { Dialog, Field } from "./Form.tsx";
 import { currencyName, POCKETS } from "./format.ts";
 import { addBalance, saveAccount } from "./store.ts";
 
-export function AccountForm({ account, envelope: initial = "Livret A", openedOn, onClose }: { account?: Account; envelope?: Envelope; openedOn?: string; onClose: () => void }) {
+export function AccountForm({ account, envelope: initial = "Livret A", name, openedOn, onClose }: { account?: Account; envelope?: Envelope; name?: string; openedOn?: string; onClose: () => void }) {
   const [envelope, setEnvelope] = useState<Envelope>(account?.envelope ?? initial);
   const [error, setError] = useState("");
   const reserve = isReserve(envelope);
@@ -42,7 +42,7 @@ export function AccountForm({ account, envelope: initial = "Livret A", openedOn,
           </select>
         </Field>
         <Field label="Nom" hint={`Par exemple : ${envelope} chez ma banque`}>
-          <input name="name" defaultValue={account?.name} maxLength={80} required autoComplete="off" />
+          <input name="name" defaultValue={account?.name ?? name} maxLength={80} required autoComplete="off" />
         </Field>
         {!account && reserve && (
           <Field label="Solde actuel" hint="Tu pourras le mettre à jour quand tu veux.">

@@ -30,6 +30,8 @@ npm run dev:web   # http://localhost:5173, rechargement à chaud
 - **Montants masqués** (`apps/web/src/amounts.tsx`) : réglage propre à chaque appareil. Les montants sont repérés dans le texte affiché par `findAmounts` et recouverts par un surlignage CSS, sans modifier la page. Les textes généraux (leçons, lexique, comparatifs) restent lisibles. Un lecteur d'écran lit toujours les montants. Le bouton n'apparaît pas si le navigateur ne connaît pas `CSS.highlights`.
 - **Parcours à long terme** (`packages/core/src/path.ts`) : chaque étape du plan se découpe en gestes, et un seul est montré à la fois. `pathOf` en déduit l'avancement : ce que les comptes prouvent d'abord, puis ce que la personne a coché ou choisi (réglage « parcours »). Chaque geste a son adresse, `/long-terme/geste/<geste>`, et un texte écrit dans le code.
 - **Comparatifs du PEA** (`packages/core/src/comparison.ts`, `Decide.tsx`) : `rankPlatforms`, `rankFunds` et `wayCost` trient par frais cumulés sur dix ans, d'après deux réponses. Tarifs relevés à la main dans `BY_HAND`, puis chaque mois par Claude.
+- **Suivi du PEA** (`packages/core/src/tracking.ts`, `apps/web/src/Follow.tsx`) : aucune connexion bancaire ne lit un PEA. MTM reconnaît les virements vers lui, prépare l'achat à noter (`purchaseDraft`), compare un relevé au journal (`reconcile`) et garde les valeurs saisies à la main (réglage `valeurs`) pour un fonds sans cours public.
+- **Démarches** (`packages/core/src/procedures.ts`) : papiers, ouverture, achat programmé et relevés, par plateforme. Relevées à la main, puis chaque mois par Claude, pour toutes les plateformes : le choix de la personne n'est pas transmis.
 - **Ordre des livrets** (`packages/core/src/savings.ts`) : `savingsLadder` range la réserve du livret garanti le mieux payé au suivant, dans la limite des plafonds relevés.
 - **Sentier** (`Trail.tsx`) : l'appareil retient les étapes déjà vues comme franchies ; une nouvelle étape franchie remplit son point une seule fois, sauf si le système demande moins de mouvement.
 - **Raccourcis de l'icône** : déclarés dans le manifeste (`vite.config.ts`).
@@ -68,6 +70,7 @@ Toutes les demi-heures, le Worker (`apps/worker/src/schedule.ts`) dépose des de
 | `reperes` | Chaque semaine | Sites publics |
 | `conseils` | Après `reperes`, ou quand la situation, l'étape ou le niveau change. Détaille les gestes restants de l'étape | Non |
 | `comparatifs` | Chaque mois | Sites des plateformes et des émetteurs |
+| `demarches` | Chaque mois | Sites des plateformes |
 | `bilan` | Du 1er au 10, quand le mois précédent est entièrement lu | Non |
 
 Les consignes et le contrôle des réponses sont dans `apps/worker/src/writers.ts`. Une réponse hors format est rejetée, un fait sans page réellement lue sur un domaine autorisé est écarté, et les montants de la personne sont toujours insérés par le code. Les travaux qui cherchent sur Internet ne reçoivent rien de personnel. Sans conseil valide, les écrans affichent leurs textes calculés. L'accueil montre l'état de chaque travail et les jetons consommés.
@@ -103,7 +106,7 @@ Les huit leçons du court terme et leurs quiz sont écrits dans `packages/core/s
 
 ## Valeur du jour et import
 
-Les titres détenus sur les comptes suivis sont comptés à leur dernière clôture en euros (`computePortfolio`, `wealthHistory`), et à leur prix de revient sans cours connu. Le Worker lit ces cours avant ceux de la simulation, dans la même limite de 20 lectures par jour. Un titre du catalogue est reconnu directement ; les autres sont cherchés une fois par code ISIN, à Paris de préférence, et l'association est gardée dans la table `advice` (clé `titres`). Seul le code du titre part chez EODHD, jamais la quantité, et il n'apparaît pas dans les journaux de Cloudflare. Le plafond du court terme reste calculé sur le prix de revient.
+Les titres détenus sur les comptes suivis sont comptés à leur dernière clôture en euros (`computePortfolio`, `wealthHistory`), et à leur prix de revient sans cours connu. Le Worker lit ces cours avant ceux de la simulation, dans la même limite de 20 lectures par jour. Un titre du catalogue est reconnu directement ; les autres sont cherchés une fois par code ISIN, à Paris de préférence, et l'association est gardée dans la table `advice` (clé `titres`). Le cours du fonds choisi dans le parcours est lu aussi, avant le premier achat. Seul le code du titre part chez EODHD, jamais la quantité, et il n'apparaît pas dans les journaux de Cloudflare. Le plafond du court terme reste calculé sur le prix de revient.
 
 L'import (`packages/core/src/csv.ts`) saute les lignes au-dessus des colonnes, déduit les frais ou le prix absents du montant net, et refuse une ligne dont le montant contredit la quantité et le prix. Aucun vrai export de BoursoBank n'a encore été essayé.
 

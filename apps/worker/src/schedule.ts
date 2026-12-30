@@ -28,6 +28,7 @@ import {
   monthlyGesture,
   type News,
   nextGestures,
+  type Procedure,
   savingsLadder,
   type SignalKind,
   STEPS,
@@ -83,11 +84,12 @@ const readRules = async (db: D1Database) => currentRules(await readFacts(db));
 const OLD_ADVICE = { long: null, guides: [] };
 
 export async function readBundle(env: Env, now = new Date()): Promise<AdviceBundle> {
-  const [facts, landmarks, advice, comparison, jobs, market, signals, flows, review] = await Promise.all([
+  const [facts, landmarks, advice, comparison, procedures, jobs, market, signals, flows, review] = await Promise.all([
     readFacts(env.DB),
     readContent<Landmarks>(env.DB, "reperes"),
     readContent<Advice>(env.DB, "conseils"),
     readContent<Comparison>(env.DB, "comparatifs"),
+    readContent<Procedure[]>(env.DB, "demarches"),
     reports(env.DB),
     readMarket(env.DB),
     readSignals(env.DB, now),
@@ -101,6 +103,7 @@ export async function readBundle(env: Env, now = new Date()): Promise<AdviceBund
     advice: advice && { ...OLD_ADVICE, ...advice.body, writtenAt: advice.writtenAt },
     sent: advice?.input ?? null,
     comparison: comparison?.body ?? null,
+    procedures: procedures?.body ?? [],
     jobs,
     market: { configured: Boolean(env.EODHD_API_KEY), ...market },
     signals,
@@ -266,9 +269,11 @@ const isDue = (job: Job | null, today: string, days: number) => !isActive(job) &
 async function plan(db: D1Database, now: Date) {
   await planReview(db, now);
   const today = parisDay(now);
-  // Les tarifs changent peu : un relevé par mois, au premier passage du mois.
-  const compared = await latestJob(db, "comparatifs");
-  if (isDue(compared, today, 0) && (!compared || compared.state === "échec" || createdOn(compared).slice(0, 7) !== today.slice(0, 7))) await queue(db, "comparatifs", today.slice(0, 7), `Nous sommes le ${today}. Relève les tarifs.`, now);
+  // Les tarifs et les démarches changent peu : un relevé par mois, au premier passage du mois.
+  for (const [kind, what] of [["comparatifs", "les tarifs"], ["demarches", "les démarches"]] as const) {
+    const last = await latestJob(db, kind);
+    if (isDue(last, today, 0) && (!last || last.state === "échec" || createdOn(last).slice(0, 7) !== today.slice(0, 7))) await queue(db, kind, today.slice(0, 7), `Nous sommes le ${today}. Relève ${what}.`, now);
+  }
   let landmarks = await latestJob(db, "reperes");
   if (!isActive(landmarks) && (!landmarks || weekOf(createdOn(landmarks)) !== weekOf(today))) {
     await queue(db, "reperes", weekOf(today), askLandmarks(today), now);

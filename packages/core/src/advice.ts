@@ -1,5 +1,6 @@
 import type { Closes } from "./active.ts";
 import type { Comparison } from "./comparison.ts";
+import type { Procedure } from "./procedures.ts";
 import type { FlowView } from "./flows.ts";
 import type { GestureId } from "./path.ts";
 import type { Plan } from "./plan.ts";
@@ -64,7 +65,7 @@ export interface Advice {
   forLevel: number;
 }
 
-export const ADVICE_KINDS = ["reperes", "conseils", "comparatifs", "bilan"] as const;
+export const ADVICE_KINDS = ["reperes", "conseils", "comparatifs", "demarches", "bilan"] as const;
 export type AdviceKind = (typeof ADVICE_KINDS)[number];
 export interface JobReport {
   kind: AdviceKind;
@@ -84,6 +85,8 @@ export interface AdviceBundle {
   /** Le texte exact envoyé à Claude pour ces conseils. */
   sent: string | null;
   comparison: Comparison | null;
+  /** Démarches chez chaque plateforme. Absent d'une copie gardée avant ce relevé. */
+  procedures?: Procedure[];
   jobs: JobReport[];
   market: {
     configured: boolean;

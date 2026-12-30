@@ -1,4 +1,4 @@
-import { type Account, ACTIVE, activeOperations, type Bar, type Closes, computePortfolio, daysBetween, type Fill, isOpen, isWaiting, KEY_REFUSED, paperCash, parisClock, REFERENCE, SECURITIES, settle, trackedAssets, tradesOf } from "@mtm/core";
+import { type Account, ACTIVE, activeOperations, type Bar, type Closes, computePortfolio, daysBetween, type Fill, isIsin, isOpen, isWaiting, KEY_REFUSED, paperCash, parisClock, pathChoices, REFERENCE, SECURITIES, settle, trackedAssets, tradesOf } from "@mtm/core";
 import { readContent, writeContent } from "./contents.ts";
 import { type EventRow, toEvent } from "./sync.ts";
 
@@ -127,17 +127,22 @@ type Listings = Record<string, Listing>;
 const ASK_AGAIN = 30;
 const readListings = async (db: D1Database) => (await readContent<Listings>(db, "titres"))?.body ?? {};
 
-/** Les titres détenus sur les comptes suivis, avec le jour de leur premier achat. */
-async function readHeld(db: D1Database): Promise<Map<string, string>> {
-  const [events, accounts] = await db.batch([
+/** Les titres détenus sur les comptes suivis, avec le jour de leur premier achat, et le fonds choisi dans le parcours. */
+async function readHeld(db: D1Database, today: string): Promise<Map<string, string>> {
+  const [events, accounts, path] = await db.batch([
     db.prepare("SELECT * FROM events WHERE type IN ('buy', 'sell', 'split', 'void')"),
     db.prepare("SELECT body FROM documents WHERE key LIKE 'account:%'"),
+    db.prepare("SELECT body FROM documents WHERE key = 'parcours'"),
   ]);
   const followed = new Set((accounts!.results as { body: string }[]).map((r) => JSON.parse(r.body) as Account).filter((a) => !a.hidden).map((a) => a.id));
   const trades = activeOperations((events!.results as unknown as EventRow[]).map(toEvent)).filter((e) => followed.has(e.payload.accountId));
   const held = new Set(computePortfolio(trades).positions.map((p) => p.asset.id));
   const since = new Map<string, string>();
   for (const e of trades) if (e.payload.asset && held.has(e.payload.asset.id) && !since.has(e.payload.asset.id)) since.set(e.payload.asset.id, e.date);
+  // Le fonds choisi, pas encore acheté : son cours sert à préparer le premier achat.
+  const [row] = path!.results as { body: string }[];
+  const { fund } = pathChoices(row && JSON.parse(row.body));
+  if (isIsin(fund) && !since.has(fund)) since.set(fund, before(today, 30));
   return since;
 }
 
@@ -151,10 +156,10 @@ async function findListing(request: typeof fetch, key: string, isin: string): Pr
 
 /** Associe chaque titre détenu à son code chez le fournisseur. Une recherche compte pour une lecture. */
 async function updateListings(db: D1Database, key: string, request: typeof fetch, now: Date): Promise<string[]> {
-  const [held, listings] = await Promise.all([readHeld(db), readListings(db)]);
-  if (held.size === 0) return [];
-  const before = JSON.stringify(listings);
   const today = parisClock(now).day;
+  const [held, listings] = await Promise.all([readHeld(db, today), readListings(db)]);
+  if (held.size === 0) return [];
+  const initial = JSON.stringify(listings);
   const { slot } = lastSession(now);
   const log = await readLog(db, now);
   let asked = false;
@@ -181,7 +186,7 @@ async function updateListings(db: D1Database, key: string, request: typeof fetch
     }
   }
   if (asked) await saveLog(db, log, now);
-  if (JSON.stringify(listings) !== before) await writeContent(db, "titres", listings, now).run();
+  if (JSON.stringify(listings) !== initial) await writeContent(db, "titres", listings, now).run();
   return [...held.keys()].flatMap((id) => listings[id]?.code ?? []);
 }
 

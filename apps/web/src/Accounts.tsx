@@ -1,4 +1,5 @@
-import { type Account, activeOperations, BANK_DEVICE, computePortfolio, emptyTotals, inEuros, type Pocket, type Portfolio, type Position, savingsLadder, sumTotals } from "@mtm/core";
+import { type Account, activeOperations, BANK_DEVICE, byHand, computePortfolio, emptyTotals, inEuros, isManual, type Pocket, type Portfolio, type Position, savingsLadder, sumTotals } from "@mtm/core";
+import { UpdateValue } from "./Follow.tsx";
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
 import { AccountForm, BalanceForm } from "./AccountForm.tsx";
@@ -120,7 +121,7 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
                 <Group key={pocket} pocket={pocket} total={money(t.cash.plus(t.value))}>
                   <ul>
                     {accounts.map((a) => (
-                      <Invested key={a.id} account={a} portfolio={portfolio} onEdit={setEditing} />
+                      <Invested key={a.id} account={a} portfolio={portfolio} store={store} onEdit={setEditing} />
                     ))}
                   </ul>
                 </Group>
@@ -187,7 +188,7 @@ function AccountName({ account, onEdit }: { account: Account; onEdit: (a: Accoun
   );
 }
 
-function Invested({ account, portfolio, onEdit }: { account: Account; portfolio: Portfolio; onEdit: (a: Account) => void }) {
+function Invested({ account, portfolio, store, onEdit }: { account: Account; portfolio: Portfolio; store: Snapshot; onEdit: (a: Account) => void }) {
   const t = portfolio.accounts.get(account.id) ?? emptyTotals();
   const positions = portfolio.positions.filter((p) => p.accountId === account.id);
   return (
@@ -227,7 +228,7 @@ function Invested({ account, portfolio, onEdit }: { account: Account; portfolio:
                   {p.price ? (
                     <span>
                       {money(p.value)}
-                      <small>{price(p.price.close)} l’un</small>
+                      <small>{isManual(store.values, p) ? `saisie le ${day(p.price.day)}` : `${price(p.price.close)} l’un`}</small>
                     </span>
                   ) : (
                     "Pas de cours"
@@ -248,6 +249,9 @@ function Invested({ account, portfolio, onEdit }: { account: Account; portfolio:
           </tbody>
         </table>
       )}
+      {positions.map((p) => (
+        <UpdateValue key={p.asset.id} position={p} store={store} />
+      ))}
     </li>
   );
 }
@@ -255,11 +259,11 @@ function Invested({ account, portfolio, onEdit }: { account: Account; portfolio:
 /** D'où vient la valeur affichée, et pourquoi elle manque parfois. */
 function PriceNote({ positions, store }: { positions: Position[]; store: Snapshot }) {
   if (positions.length === 0) return null;
-  const days = positions.flatMap((p) => (p.price ? [p.price.day] : [])).sort();
+  const days = positions.flatMap((p) => (p.price && !isManual(store.values, p) ? [p.price.day] : [])).sort();
   const names = (list: Position[]) => [...new Set(list.map((p) => p.asset.name))].join(", ");
   const market = store.advice?.market;
-  const unknown = positions.filter((p) => !p.price && market?.unpriced?.includes(p.asset.id));
-  const coming = positions.filter((p) => !p.price && !unknown.includes(p));
+  const typed = positions.filter((p) => byHand(p, store.values, market?.unpriced ?? []));
+  const coming = positions.filter((p) => !p.price && !typed.includes(p));
   return (
     <>
       {days.length > 0 && (
@@ -267,8 +271,10 @@ function PriceNote({ positions, store }: { positions: Position[]; store: Snapsho
           Valeur au cours de clôture du {day(days[0]!)}. Elle bouge chaque jour de Bourse : l’écart n’est ni gagné ni perdu tant que tu ne vends pas.
         </p>
       )}
-      {unknown.length > 0 && (
-        <p className="hint">Aucun cours en euros trouvé pour {names(unknown)} : compté à son <Term word="Prix de revient">prix de revient</Term>. Vérifie que son code est bien un code ISIN.</p>
+      {typed.length > 0 && (
+        <p className="hint">
+          Pas de cours public en euros pour {names(typed)}. MTM garde la dernière valeur que tu as saisie, ou à défaut le <Term word="Prix de revient">prix de revient</Term>.
+        </p>
       )}
       {coming.length > 0 && (
         <p className="hint">
@@ -276,7 +282,7 @@ function PriceNote({ positions, store }: { positions: Position[]; store: Snapsho
           {market && !market.configured ? "tant que la clé des cours de Bourse n’est pas en place." : "en attendant son premier cours, le soir d’un jour de Bourse."}
         </p>
       )}
-      <p className="hint">MTM demande ces cours à EODHD avec le code de tes titres, jamais avec leur quantité.</p>
+      <p className="hint">MTM demande ces cours à EODHD avec le code de tes titres et du fonds que tu as choisi, jamais avec leur quantité.</p>
     </>
   );
 }

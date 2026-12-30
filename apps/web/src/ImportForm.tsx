@@ -1,8 +1,8 @@
-import { type Account, FIELDS, type Field as Column, guessMapping, headerIndex, importRows, type ImportRow, type Mapping, parseCsv } from "@mtm/core";
+import { type Account, FIELDS, type Field as Column, guessMapping, headerIndex, importRows, type ImportRow, type Mapping, type LedgerEvent, parseCsv, reconcile } from "@mtm/core";
 import { useEffect, useState } from "react";
 import { Dialog, Field } from "./Form.tsx";
 import { day, operationName } from "./format.ts";
-import { addEvents, deviceId } from "./store.ts";
+import { addEvents, deviceId, saveChoices, type Snapshot } from "./store.ts";
 
 const COLUMN_NAMES: Record<Column, string> = {
   date: "Date",
@@ -27,7 +27,10 @@ async function readText(file: File) {
   }
 }
 
-export function ImportForm({ accounts, existing, onClose }: { accounts: Account[]; existing: Set<string>; onClose: () => void }) {
+const comma = (v: string) => v.replace(".", ",");
+const brief = (e: LedgerEvent) => ("quantity" in e.payload ? `${comma(e.payload.quantity)} × ${comma(e.payload.price)} €, ${comma(e.payload.fees)} € de frais` : "amount" in e.payload ? `${comma(e.payload.amount)} €` : "");
+
+export function ImportForm({ accounts, store, onClose }: { accounts: Account[]; store: Snapshot; onClose: () => void }) {
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const [table, setTable] = useState<string[][]>([]);
   const [mapping, setMapping] = useState<Mapping>({});
@@ -50,7 +53,9 @@ export function ImportForm({ accounts, existing, onClose }: { accounts: Account[
   }, [table, mapping, accountId, skipped]);
 
   const valid = result.flatMap((r) => ("event" in r ? [r.event] : []));
-  const fresh = valid.filter((e) => !existing.has(e.id));
+  const { fresh, same, changed, missing } = reconcile(valid, store.events, new Set(store.events.map((e) => e.id)));
+  const count = fresh.length + changed.length;
+  const checks = accounts.find((a) => a.id === accountId)?.pocket === "long" && valid.length > 0;
   const refused = result.flatMap((r) => ("error" in r ? [r] : []));
 
   return (
@@ -58,7 +63,15 @@ export function ImportForm({ accounts, existing, onClose }: { accounts: Account[
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          await addEvents(fresh);
+          // Une opération corrigée est annulée, puis remplacée par celle du relevé : l'historique garde les deux.
+          const now = new Date();
+          const device = await deviceId();
+          await addEvents([
+            ...changed.map(({ noted }): LedgerEvent => ({ id: crypto.randomUUID(), type: "void", date: now.toLocaleDateString("sv-SE"), recordedAt: now.toISOString(), deviceId: device, payload: { targetId: noted.id } })),
+            ...changed.map((c) => c.read),
+            ...fresh,
+          ]);
+          if (checks) await saveChoices({ ...store.choices, statementOn: now.toLocaleDateString("sv-SE") });
           onClose();
         }}
       >
@@ -134,9 +147,9 @@ export function ImportForm({ accounts, existing, onClose }: { accounts: Account[
             </fieldset>
             <p>
               <strong>
-                {fresh.length} sur {rows.length} lignes à importer.
+                {fresh.length} sur {rows.length} lignes à ajouter.
               </strong>
-              {valid.length > fresh.length && ` ${valid.length - fresh.length} déjà dans l’historique.`}
+              {same.length > 0 && ` ${same.length} déjà dans l’historique.`}
               {refused.length > 0 && ` ${refused.length} ${refused.length > 1 ? "illisibles, laissées" : "illisible, laissée"} de côté :`}
             </p>
             {refused.length > 0 && (
@@ -149,6 +162,30 @@ export function ImportForm({ accounts, existing, onClose }: { accounts: Account[
                 {refused.length > 20 && <li>Et {refused.length - 20} autres.</li>}
               </ul>
             )}
+            {changed.length > 0 && (
+              <>
+                <p>{changed.length > 1 ? `${changed.length} opérations notées à la main seront corrigées` : "Une opération notée à la main sera corrigée"} d’après le relevé :</p>
+                <ul className="refused">
+                  {changed.map(({ noted, read }) => (
+                    <li key={read.id}>
+                      {operationName(read)} du {day(read.date)} : {brief(read)} au lieu de {brief(noted)}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {missing.length > 0 && (
+              <>
+                <p>{missing.length > 1 ? `${missing.length} achats ou ventes notés dans MTM ne sont pas` : "Un achat ou une vente noté dans MTM n’est pas"} sur ce relevé. MTM n’y touche pas, vérifie :</p>
+                <ul className="refused">
+                  {missing.map((e) => (
+                    <li key={e.id}>
+                      {operationName(e)} du {day(e.date)} : {brief(e)}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             {fresh[0] && (
               <p className="hint">
                 Première opération lue : {operationName(fresh[0]).toLowerCase()} du {day(fresh[0].date)}
@@ -157,8 +194,8 @@ export function ImportForm({ accounts, existing, onClose }: { accounts: Account[
                 {"amount" in fresh[0].payload && `, ${fresh[0].payload.amount.replace(".", ",")} ${fresh[0].payload.currency}`}.
               </p>
             )}
-            <button type="submit" disabled={fresh.length === 0}>
-              Importer {fresh.length} {fresh.length > 1 ? "opérations" : "opération"}
+            <button type="submit" disabled={count === 0 && !checks}>
+              {count === 0 && checks ? "Garder ce contrôle" : `Enregistrer ${count} ${count > 1 ? "opérations" : "opération"}`}
             </button>
           </>
         )}

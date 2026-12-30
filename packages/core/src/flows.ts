@@ -24,6 +24,8 @@ export interface SortedMove extends Move {
   key: string;
   /** Compte d'épargne concerné, quand MTM le reconnaît. */
   target?: string;
+  /** La personne a déjà dit ce que c'est. */
+  ruled?: true;
 }
 
 /** Corrections de la personne, par contrepartie : un compte d'épargne, « autre » ou « non ». Réglage synchronisé, sous la clé « mouvements ». */
@@ -132,6 +134,8 @@ const NAMED: [RegExp, Account["envelope"][]][] = [
   [/\bPEA\b/, ["PEA", "PEA-PME"]],
   [/\bLIVRET\b|\bEPARGNE\b|\bCSL\b/, ["Livret A", "LEP", "LDDS", "Autre livret"]],
 ];
+/** Ni des frais, ni un paiement par carte : l'argent peut être allé vers un autre compte de la personne. */
+export const couldBeTransfer = (m: Move) => !FEES.test(plain(m.label)) && !CASH_OR_CARD.test(plain(m.label));
 const isCurrent = (a: Account | undefined) => a?.envelope === "Compte courant";
 
 /** Donne une nature à chaque mouvement. Les corrections de la personne passent avant les mots du libellé. */
@@ -165,7 +169,7 @@ export function sortMoves(moves: Move[], accounts: Account[], rules: MoveRules =
     if (pair) return isCurrent(byId.get(pair.account)) ? { ...base, nature: "interne" } : { ...base, nature: "épargne", target: pair.account };
     const flow = { ...base, nature: m.amount > 0 ? "entrée" : "sortie" } as const;
     const rule = Object.hasOwn(rules, base.key) ? rules[base.key] : undefined;
-    if (rule === NOT_SAVINGS) return flow;
+    if (rule === NOT_SAVINGS) return { ...flow, ruled: true };
     if (rule === OTHER_SAVINGS) return { ...base, nature: "épargne" };
     if (rule !== undefined && byId.has(rule)) return { ...base, nature: "épargne", target: rule };
     if (FEES.test(text) || CASH_OR_CARD.test(text)) return flow;
