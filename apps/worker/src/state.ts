@@ -48,12 +48,12 @@ export async function readState(db: D1Database, now: Date, rules: Rules): Promis
     const { documents } = page;
     const accounts = documents.filter((d) => d.key.startsWith("account:")).map((d) => d.body as Account).filter((a) => !a.hidden);
     const profile = (documents.find((d) => d.key === "profile")?.body as Profile | undefined) ?? null;
-    const plan = profile && buildPlan(profile, reservesOf(accounts, computePortfolio(events)), rules);
     const today = parisDay(now);
     const { progress, trades } = tradesOf(documents);
     const [market, flows] = await Promise.all([readMarket(db), readFlows(db, now)]);
+    const plan = profile && buildPlan(profile, reservesOf(accounts, computePortfolio(events, market.held)), rules);
     return { flows, market, today, events, documents, accounts, profile, rules, plan, progress, trades, journey: journeyOf({ accounts, events, progress, trades, closes: market.closes, plan, today }) };
   }
 }
 
-export const situationOf = (s: State) => describeSituation(s.accounts, s.events, s.profile, s.today, s.rules);
+export const situationOf = (s: State) => describeSituation(s.accounts, s.events, s.profile, s.today, s.rules, s.market.held);

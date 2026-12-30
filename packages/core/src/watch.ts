@@ -59,7 +59,8 @@ export interface Watched {
   trades: Trade[];
   journey: Journey | null;
   /** Les cours de la simulation, et ce qui a empêché de les lire. */
-  market: { closes: Closes; error: string | null };
+  /** `held` : clôtures des titres réellement détenus, par titre du journal. */
+  market: { closes: Closes; error: string | null; held?: Closes };
   /** Ce que les mouvements disent, si la personne a accepté leur lecture. */
   flows: FlowView | null;
   review: (MonthReview & { writtenOn: string }) | null;
@@ -107,7 +108,7 @@ export function watch(s: Watched, known: ReadonlySet<string> = new Set()): Signa
   const add = (kind: SignalKind, id: string, urgency: Urgency, data: Signal["data"] = {}, more: Partial<Signal> = {}) =>
     out.push({ key: `${kind}:${id}`, kind, day: s.today, urgency, verified: false, data, ...more });
   const month = s.today.slice(0, 7);
-  const portfolio = computePortfolio(s.events);
+  const portfolio = computePortfolio(s.events, s.market.held);
   const cash = (keep: (a: Account) => boolean) => sumTotals(s.accounts.filter(keep).flatMap((a) => portfolio.accounts.get(a.id) ?? [])).cash;
 
   for (const step of s.plan?.steps ?? []) if (step.state === "fait") add("etape", step.id, "info", { step: step.id }, { verified: true });
@@ -164,6 +165,7 @@ export function watch(s: Watched, known: ReadonlySet<string> = new Set()): Signa
   }
 
   watchActive(s, known, add);
+  watchPrices(s, portfolio, add);
 
   if (s.review) {
     const { writtenOn, ...review } = s.review;
@@ -228,12 +230,29 @@ function watchActive(s: Watched, known: ReadonlySet<string>, add: Add) {
     if ((paper?.closed ?? 0) >= ACTIVE.closed) add("niveau", "ordres", "info", { step: "ordres" });
     if (daysBetween(progress.simulationOn, s.today) >= 7 * ACTIVE.weeks) add("niveau", "semaines", "info", { step: "semaines" });
   } else if (status.level > 3) add("niveau", String(status.level), "info", { step: String(status.level) });
+}
 
+/** Les cours n'arrivent plus : la simulation est figée, et les placements gardent une vieille valeur. */
+function watchPrices(s: Watched, portfolio: Portfolio, add: Add) {
+  const tracked = new Set(s.accounts.map((a) => a.id));
+  const positions = portfolio.positions.filter((p) => tracked.has(p.accountId));
+  // Un titre jamais trouvé reste à son prix d'achat : l'écran Comptes le dit, ce n'est pas une panne.
+  const priced = positions.flatMap((p) => (p.price ? [p.price.day] : []));
+  const started = s.journey && s.progress?.simulationOn;
+  const followed = started ? trackedAssets(s.trades, REFERENCE).map((a) => s.market.closes[a]?.at(-1)?.[0] ?? "") : [];
+  if (!started && positions.length === 0) return;
   const refused = s.market.error === KEY_REFUSED;
-  // Le titre le plus en retard décide : c'est son ordre qui attend.
-  const last = trackedAssets(s.trades, REFERENCE).map((a) => s.market.closes[a]?.at(-1)?.[0] ?? "").sort()[0]!;
-  const late = last ? daysBetween(last, s.today) > WATCH.priceDays : s.market.error !== null || daysBetween(progress.simulationOn, s.today) > WATCH.priceDays;
-  if (refused || late) add("cours", `${last || "aucun"}:${refused ? "clé" : "lecture"}`, refused ? "action" : "info", { refused: refused ? 1 : 0, why: s.market.error ?? "EODHD n’a renvoyé aucun cours", ...(last ? { since: last } : {}) });
+  // Le titre le plus en retard décide : c'est lui qui attend.
+  const last = [...followed, ...priced].sort()[0] ?? "";
+  const late = last ? daysBetween(last, s.today) > WATCH.priceDays : started ? s.market.error !== null || daysBetween(started, s.today) > WATCH.priceDays : false;
+  if (refused || late)
+    add("cours", `${last || "aucun"}:${refused ? "clé" : "lecture"}`, refused ? "action" : "info", {
+      refused: refused ? 1 : 0,
+      why: s.market.error ?? "EODHD n’a renvoyé aucun cours",
+      ...(last ? { since: last } : {}),
+      ...(positions.length > 0 ? { held: 1 } : {}),
+      ...(started ? {} : { real: 1 }),
+    });
 }
 
 type Add = (kind: SignalKind, id: string, urgency: Urgency, data?: Signal["data"], more?: Partial<Signal>) => void;
@@ -496,8 +515,8 @@ export function renderSignal({ kind, data: d }: Pick<Signal, "kind" | "data">, {
     case "cours":
       return {
         title: d.refused ? "MTM ne peut plus lire les cours de Bourse" : "Les cours de Bourse n’arrivent pas",
-        text: `${d.refused ? "EODHD refuse la clé. Vérifie le secret EODHD_API_KEY dans Cloudflare." : `${d.why}. MTM continue d’essayer.`} ${d.since ? `Derniers cours lus : ${day(d.since)}. ` : ""}En attendant, tes ordres fictifs ne bougent pas.`,
-        ...SIMULATION,
+        text: `${d.refused ? "EODHD refuse la clé. Vérifie le secret EODHD_API_KEY dans Cloudflare." : `${d.why}. MTM continue d’essayer.`} ${d.since ? `Derniers cours lus : ${day(d.since)}. ` : ""}En attendant, ${[...(d.held ? ["tes placements gardent leur dernière valeur connue"] : []), ...(d.real ? [] : ["tes ordres fictifs ne bougent pas"])].join(" et ")}.`,
+        ...(d.real ? { link: "/comptes", label: "Voir mes comptes" } : SIMULATION),
       };
     case "bilan":
       return { title: `Ton bilan ${ofMonth(d.month)} est prêt`, text: amounts ? String(d.what) : "Ce qui s’est passé, ce que tu as bien fait, et un ajustement.", link: "/carnet", label: "Lire le bilan" };

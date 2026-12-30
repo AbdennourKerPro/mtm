@@ -1,11 +1,25 @@
 import { Decimal } from "decimal.js";
 import { InvalidEvent, isDate, type LedgerEvent, type OperationType, parseEvent } from "./events.ts";
 
+const SEPARATORS = [";", "\t", ","] as const;
+/** Certaines banques écrivent un titre et le nom du compte au-dessus des colonnes. */
+const PREAMBLE = 15;
+/** Une ligne d'en-tête nomme une date et au moins un chiffre, sans contenir de date elle-même. */
+function isHeader(cells: string[]) {
+  const m = guessMapping(cells);
+  return m.date !== undefined && (m.amount ?? m.quantity ?? m.price) !== undefined && !cells.some((c) => parseDate(c));
+}
+/** Position de l'en-tête parmi les lignes lues. */
+export const headerIndex = (rows: string[][]) => Math.max(0, rows.slice(0, PREAMBLE).findIndex(isHeader));
+
 /** Lit un CSV (guillemets, séparateur « ; », « , » ou tabulation détecté sur l'en-tête). */
 export function parseCsv(source: string): string[][] {
   const text = source.replace(/^\uFEFF/, "");
-  const head = text.slice(0, text.search(/\r?\n|$/)).replace(/"[^"]*"/g, "");
-  const separator = [";", "\t", ","].reduce((a, b) => (head.split(b).length > head.split(a).length ? b : a));
+  const lines = text.split(/\r?\n/, PREAMBLE);
+  const head = lines[0]!.replace(/"[^"]*"/g, "");
+  const separator =
+    lines.flatMap((l) => SEPARATORS.filter((s) => isHeader(l.split(s).map((c) => c.replace(/"/g, "").trim()))))[0] ??
+    SEPARATORS.reduce((a, b) => (head.split(b).length > head.split(a).length ? b : a));
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -65,8 +79,8 @@ const TYPE_WORDS: [OperationType, RegExp][] = [
   ["dividend", /\b(dividendes?|dividends?|coupons?|distribution)\b/],
   ["tax", /\b(taxes?|tax|impots?|prelevements?|ttf)\b/],
   ["fee", /\b(frais|fees?|commissions?|droits de garde)\b/],
-  ["buy", /\b(achats?|buy|bought|souscription)\b/],
-  ["sell", /\b(ventes?|sell|sold|rachat)\b/],
+  ["buy", /\b(achats?|buy|bought|souscriptions?)\b/],
+  ["sell", /\b(ventes?|sell|sold|rachats?)\b/],
   ["withdrawal", /\b(retraits?|withdrawal|virement sortant|virement emis)\b/],
   ["deposit", /\b(versements?|depots?|deposit|virement|alimentation|apport)\b/],
 ];
@@ -119,7 +133,7 @@ async function digest(value: string) {
 export async function importRows(
   rows: string[][],
   mapping: Mapping,
-  context: { accountId: string; deviceId: string; recordedAt: string },
+  context: { accountId: string; deviceId: string; recordedAt: string; /** Lignes au-dessus de l'en-tête. */ skipped?: number },
 ): Promise<ImportRow[]> {
   const seen = new Map<string, number>();
   const start = Date.parse(context.recordedAt);
@@ -129,7 +143,7 @@ export async function importRows(
 
   return Promise.all(
     rows.map(async (row, index): Promise<ImportRow> => {
-      const line = index + 2;
+      const line = index + 2 + (context.skipped ?? 0);
       const cell = (f: Field) => (mapping[f] === undefined ? "" : (row[mapping[f]] ?? ""));
       const content = JSON.stringify([context.accountId, row]);
       const occurrence = (seen.get(content) ?? 0) + 1;
@@ -140,25 +154,45 @@ export async function importRows(
         if (n === null) throw new InvalidEvent(`${label} illisible${cell(f) ? ` : « ${cell(f)} »` : ""}`);
         return n.replace(/^-/, "");
       };
+      /** Le montant net d'un achat ou d'une vente contient les frais : il complète un prix ou des frais absents du relevé. */
+      const trade = (type: "buy" | "sell") => {
+        const quantity = number("quantity", "Quantité");
+        const side = type === "buy" ? 1 : -1;
+        const net = currency() === "EUR" && cell("amount") ? new Decimal(number("amount", "Montant")) : null;
+        if (!cell("price") && net && !new Decimal(quantity).isZero()) {
+          const fees = number("fees", "Frais", "0");
+          return { quantity, price: net.minus(new Decimal(fees).times(side)).div(quantity).toDecimalPlaces(6).toFixed(), fees };
+        }
+        const price = number("price", "Prix");
+        if (cell("fees") || !net) return { quantity, price, fees: number("fees", "Frais", "0") };
+        const gross = new Decimal(quantity).times(price);
+        const fees = net.minus(gross).times(side);
+        // Un prix arrondi laisse quelques centimes d'écart. Au-delà, une colonne est mal choisie.
+        const slack = Decimal.max(gross.times("0.005"), "0.05");
+        if (fees.lt(slack.neg()) || fees.gt(Decimal.max(gross.times("0.05"), 20))) throw new InvalidEvent("Montant, quantité et prix ne vont pas ensemble");
+        return { quantity, price, fees: Decimal.max(0, fees).toDecimalPlaces(2).toFixed() };
+      };
+      const currency = () => cell("currency").toUpperCase() || "EUR";
       try {
-        const type = guessType(cell("type"));
+        const guessed = guessType(cell("type"));
+        // « Virement » ne dit pas le sens : c'est le signe du montant qui le donne.
+        const type = guessed === "deposit" && parseAmount(cell("amount"))?.startsWith("-") ? "withdrawal" : guessed;
         if (!type) throw new InvalidEvent(`Type d'opération non reconnu : « ${cell("type")} »`);
         const date = parseDate(cell("date"));
         if (!date) throw new InvalidEvent(`Date illisible : « ${cell("date")} »`);
-        const currency = cell("currency").toUpperCase() || "EUR";
-        if (currency !== "EUR" && !cell("rate")) throw new InvalidEvent(`Taux de change manquant pour ${currency}`);
+        if (currency() !== "EUR" && !cell("rate")) throw new InvalidEvent(`Taux de change manquant pour ${currency()}`);
         const assetId = cell("assetId") || cell("assetName");
         const asset = assetId ? { id: assetId, name: cell("assetName") || assetId } : undefined;
         const common = {
           accountId: context.accountId,
-          currency,
-          rate: currency === "EUR" ? "1" : number("rate", "Taux de change"),
+          currency: currency(),
+          rate: currency() === "EUR" ? "1" : number("rate", "Taux de change"),
           asset,
         };
         if (type === "split") throw new InvalidEvent("Division de titre : à saisir à la main");
         const payload =
           type === "buy" || type === "sell"
-            ? { ...common, quantity: number("quantity", "Quantité"), price: number("price", "Prix"), fees: number("fees", "Frais", "0") }
+            ? { ...common, ...trade(type) }
             : { ...common, amount: number("amount", "Montant") };
         const event = parseEvent({
           id: `csv-${await digest(`${content}#${occurrence}`)}`,

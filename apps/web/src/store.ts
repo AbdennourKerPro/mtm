@@ -2,6 +2,7 @@ import {
   type Account,
   type AdviceBundle,
   type BankSwitch,
+  type Closes,
   bankSwitch,
   computePortfolio,
   currentRules,
@@ -50,6 +51,8 @@ export interface Snapshot {
   profile: Profile | null;
   /** Ce que le serveur a préparé, gardé pour le mode hors connexion. */
   advice: AdviceBundle | null;
+  /** Clôtures des titres détenus. */
+  quotes: Closes;
   /** Taux et plafonds en vigueur, d'après les derniers relevés. */
   rules: Rules;
   /** Parcours court terme, null tant qu'il n'est pas commencé. */
@@ -67,7 +70,7 @@ export interface Snapshot {
   syncedAt: number | null;
 }
 
-let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, rules: RULES, progress: null, trades: [], week: { done: [] }, notifications: DEFAULT_NOTIFICATIONS, change: null, pending: 0, sync: "en cours", syncedAt: null };
+let snapshot: Snapshot = { ready: false, events: [], accounts: [], allAccounts: [], profile: null, advice: null, quotes: {}, rules: RULES, progress: null, trades: [], week: { done: [] }, notifications: DEFAULT_NOTIFICATIONS, change: null, pending: 0, sync: "en cours", syncedAt: null };
 const listeners = new Set<() => void>();
 const publish = (change: Partial<Snapshot>) => {
   snapshot = { ...snapshot, ...change };
@@ -116,6 +119,7 @@ async function reload() {
     allAccounts,
     profile: (documents.find((d) => d.key === "profile")?.body as Profile | undefined) ?? null,
     advice,
+    quotes: advice?.market?.held ?? {},
     rules: currentRules(advice?.facts ?? []),
     ...tradesOf(documents),
     week: (documents.find((d) => d.key === weekKey())?.body as WeekLog | undefined) ?? { done: [] },

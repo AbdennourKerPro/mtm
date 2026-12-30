@@ -1,4 +1,5 @@
 import { Decimal } from "decimal.js";
+import type { Closes } from "./active.ts";
 import type { LedgerEvent } from "./events.ts";
 import { idleCash, wealthChange, wealthHistory } from "./indicators.ts";
 import { buildPlan, type Plan, type Profile, type Reserves, type StepId } from "./plan.ts";
@@ -14,6 +15,7 @@ export const reservesOf = (accounts: Account[], portfolio: Portfolio): Reserves 
   hasLep: accounts.some((a) => a.envelope === "LEP"),
   hasPea: accounts.some((a) => a.envelope === "PEA"),
   invested: totalsOf(accounts, portfolio, (a) => a.pocket === "long").cost.toNumber(),
+  placed: totalsOf(accounts, portfolio, (a) => a.pocket === "long").value.toNumber(),
 });
 
 const HORIZON = { court: "moins de 5 ans", moyen: "5 à 8 ans", long: "plus de 8 ans" } as const;
@@ -35,29 +37,30 @@ const daysBefore = (date: string, days: number) => new Date(Date.parse(date) - d
  * Il ne contient jamais le nom des comptes, des banques ou des titres, les notes, le détail du journal,
  * les identifiants ou le revenu fiscal. Toute donnée ajoutée ici doit d'abord être annoncée à l'écran.
  */
-export function describeSituation(accounts: Account[], events: LedgerEvent[], profile: Profile | null, today: string, rules?: Rules): string {
-  const portfolio = computePortfolio(events);
+export function describeSituation(accounts: Account[], events: LedgerEvent[], profile: Profile | null, today: string, rules?: Rules, quotes: Closes = {}): string {
+  const portfolio = computePortfolio(events, quotes);
   const lines = [`Date : ${today}.`];
 
   const byEnvelope = new Map<string, Decimal>();
   for (const a of accounts) {
     const t = portfolio.accounts.get(a.id);
     const group = inEuros(a) ? a.envelope : "Comptes en devises, convertis en euros";
-    if (t) byEnvelope.set(group, (byEnvelope.get(group) ?? new Decimal(0)).plus(t.cash).plus(t.cost));
+    if (t) byEnvelope.set(group, (byEnvelope.get(group) ?? new Decimal(0)).plus(t.cash).plus(t.value));
   }
   if (byEnvelope.size === 0) lines.push("Aucun compte suivi pour l'instant.");
   else {
     lines.push("Argent par type de compte :", ...[...byEnvelope].map(([name, v]) => `- ${name} : ${about(v)}`));
-    const history = wealthHistory(events, accounts.map((a) => a.id));
+    const history = wealthHistory(events, accounts.map((a) => a.id), quotes);
     const change = wealthChange(history, daysBefore(today, 30))!;
     lines.push(`Patrimoine suivi : ${about(history.at(-1)!.total)}.`);
     if (history.length > 1) lines.push(`Évolution depuis le ${change.since} : ${about(change.amount)}.`);
   }
 
   const invested = totalsOf(accounts, portfolio, (a) => a.pocket !== "reserve");
+  const priced = portfolio.positions.some((p) => p.price && accounts.some((a) => a.id === p.accountId && a.pocket !== "reserve"));
   if (!invested.cost.isZero() || !invested.realized.isZero() || !invested.dividends.isZero())
     lines.push(
-      `Placements : ${about(invested.cost)} investis au prix d'achat, ${about(invested.realized.plus(invested.dividends))} de gains réalisés et dividendes, ${about(invested.fees)} de frais. La valeur du jour n'est pas connue.`,
+      `Placements : ${about(invested.cost)} investis au prix d'achat, ${about(invested.realized.plus(invested.dividends))} de gains réalisés et dividendes, ${about(invested.fees)} de frais. ${priced ? `Valeur au dernier cours de clôture : ${about(invested.value)}.` : "La valeur du jour n'est pas connue."}`,
     );
 
   if (!profile) lines.push("Situation non renseignée : revenus, dépenses et plan inconnus.");

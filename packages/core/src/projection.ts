@@ -55,7 +55,7 @@ export function project(s: { accounts: Account[]; portfolio: Portfolio; plan: Pl
   const value = (keep: (a: Account) => boolean) =>
     s.accounts.filter(keep).reduce((sum, a) => {
       const t = s.portfolio.accounts.get(a.id);
-      return t ? sum + t.cash.plus(t.cost).toNumber() : sum;
+      return t ? sum + t.cash.plus(t.value).toNumber() : sum;
     }, 0);
   const savings = (envelope: Account["envelope"]) => value((a) => a.envelope === envelope && inEuros(a));
   const placed = value((a) => a.pocket === "long");
@@ -120,7 +120,8 @@ const LEAST = 1000;
  * Null tant que la réserve n'est pas complète ou que les placements n'ont pas commencé.
  */
 export function splitOf(plan: Plan, r: Reserves): { target: number; actual: number } | null {
-  const base = r.invested + Math.max(0, r.savings - plan.cushionTarget);
-  if (plan.equityShare === 0 || plan.cushionMissing > 0 || r.invested <= 0 || base < Math.max(LEAST, 3 * plan.capacity)) return null;
-  return { target: Math.round(plan.equityShare * 100), actual: Math.round((100 * r.invested) / base) };
+  const placed = r.placed ?? r.invested;
+  const base = placed + Math.max(0, r.savings - plan.cushionTarget);
+  if (plan.equityShare === 0 || plan.cushionMissing > 0 || placed <= 0 || base < Math.max(LEAST, 3 * plan.capacity)) return null;
+  return { target: Math.round(plan.equityShare * 100), actual: Math.round((100 * placed) / base) };
 }

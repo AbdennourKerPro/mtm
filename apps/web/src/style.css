@@ -486,6 +486,14 @@ td::before {
   content: attr(data-label);
   color: var(--discret);
 }
+/* Le prix d'un titre sous le total de la ligne. */
+.group td {
+  text-align: right;
+  white-space: nowrap;
+}
+.group td small {
+  display: block;
+}
 .totals {
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem 1rem;
@@ -1491,6 +1499,17 @@ textarea {
   }
   td::before {
     content: none;
+  }
+  .group td,
+  .group thead th:not(:first-child) {
+    padding-left: 1rem;
+  }
+  .group tbody th,
+  .group td {
+    vertical-align: top;
+  }
+  .placements .totals {
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
   }
   .totals {
     grid-template-columns: repeat(3, 1fr);

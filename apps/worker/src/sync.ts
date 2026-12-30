@@ -29,7 +29,7 @@ function parseDocument(input: unknown): SettingsDocument {
   return { key: d.key, updatedAt: new Date(d.updatedAt).toISOString(), body: d.body };
 }
 
-interface EventRow {
+export interface EventRow {
   seq: number;
   id: string;
   type: string;
@@ -38,6 +38,17 @@ interface EventRow {
   device_id: string;
   payload: string;
 }
+
+export const toEvent = (r: EventRow) =>
+  ({
+    seq: r.seq,
+    id: r.id,
+    type: r.type,
+    date: r.occurred_on,
+    recordedAt: r.recorded_at,
+    deviceId: r.device_id,
+    payload: JSON.parse(r.payload),
+  }) as LedgerEvent & StoredEvent;
 
 /** Un événement déjà connu est ignoré : renvoyer un lot est sans effet. */
 export const insertEvents = (db: D1Database, events: LedgerEvent[]) =>
@@ -80,18 +91,7 @@ export async function sync(db: D1Database, request: SyncRequest, now: Date): Pro
   return {
     cursor: page.at(-1)?.seq ?? request.cursor,
     more: rows.length > PULL_LIMIT,
-    events: page.map(
-      (r) =>
-        ({
-          seq: r.seq,
-          id: r.id,
-          type: r.type,
-          date: r.occurred_on,
-          recordedAt: r.recorded_at,
-          deviceId: r.device_id,
-          payload: JSON.parse(r.payload),
-        }) as LedgerEvent & StoredEvent,
-    ),
+    events: page.map(toEvent),
     documents: documents.map((d) => ({ key: d.key, updatedAt: d.updated_at, body: JSON.parse(d.body) })),
   };
 }

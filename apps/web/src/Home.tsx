@@ -17,15 +17,15 @@ import { WealthChart } from "./WealthChart.tsx";
 
 export function Home({ store }: { store: Snapshot }) {
   const view = usePlan(store);
-  const portfolio = useMemo(() => computePortfolio(store.events), [store.events]);
+  const portfolio = useMemo(() => computePortfolio(store.events, store.quotes), [store.events, store.quotes]);
   const { paper } = useJourney(store);
-  const history = useMemo(() => wealthHistory(store.events, store.accounts.map((a) => a.id)), [store.events, store.accounts]);
+  const history = useMemo(() => wealthHistory(store.events, store.accounts.map((a) => a.id), store.quotes), [store.events, store.accounts, store.quotes]);
   const totalsOf = (keep: (a: Account) => boolean) => sumTotals(store.accounts.filter(keep).flatMap((a) => portfolio.accounts.get(a.id) ?? []));
 
   const pockets = (["reserve", "long", "court"] as Pocket[])
     .map((id) => {
       const t = totalsOf((a) => a.pocket === id);
-      return { id, value: t.cash.plus(t.cost) };
+      return { id, value: t.cash.plus(t.value) };
     })
     .filter((p) => !p.value.isZero());
 

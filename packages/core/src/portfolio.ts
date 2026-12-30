@@ -1,4 +1,5 @@
 import { Decimal } from "decimal.js";
+import type { Closes } from "./active.ts";
 import { activeOperations, type Asset, type BalancePayload, type LedgerEvent } from "./events.ts";
 
 export type Pocket = "reserve" | "long" | "court";
@@ -34,11 +35,17 @@ export interface Position {
   cost: Decimal;
   /** Prix de revient unitaire moyen pondéré, en euros. */
   unitCost: Decimal;
+  /** Dernière clôture connue, en euros. Null : le titre reste compté à son prix de revient. */
+  price: { day: string; close: number } | null;
+  /** Valeur du jour, ou prix de revient sans cours connu. */
+  value: Decimal;
 }
 
 export interface Totals {
   cash: Decimal;
   cost: Decimal;
+  /** Titres à leur valeur du jour, ou à leur prix de revient sans cours connu. */
+  value: Decimal;
   /** Versements moins retraits. */
   contributed: Decimal;
   realized: Decimal;
@@ -61,6 +68,7 @@ const zero = new Decimal(0);
 export const emptyTotals = (): Totals => ({
   cash: zero,
   cost: zero,
+  value: zero,
   contributed: zero,
   realized: zero,
   dividends: zero,
@@ -74,12 +82,18 @@ export function sumTotals(list: Iterable<Totals>): Totals {
   return sum;
 }
 
+/** La dernière clôture connue à une date. */
+export function closeAt(closes: Closes[string] | undefined, day: string): Position["price"] {
+  const found = closes?.findLast(([d]) => d <= day);
+  return found ? { day: found[0], close: found[1] } : null;
+}
+
 /**
  * Rejoue le journal. Le prix de revient suit la règle française du prix moyen pondéré :
  * un achat (frais compris) fait bouger la moyenne, une vente la laisse inchangée.
- * `onDay` reçoit, à la fin de chaque jour du journal, la valeur de chaque compte : liquidités et titres au prix de revient.
+ * `quotes` donne les clôtures en euros par titre du journal, `onDay` reçoit les liquidités et les titres à la fin de chaque jour du journal.
  */
-export function computePortfolio(events: Iterable<LedgerEvent>, onDay?: (date: string, values: Map<string, Decimal>) => void): Portfolio {
+export function computePortfolio(events: Iterable<LedgerEvent>, quotes: Closes = {}, onDay?: (date: string, cash: Decimal, held: Position[]) => void): Portfolio {
   const positions = new Map<string, Position>();
   const accounts = new Map<string, Totals>();
   const balances: Portfolio["balances"] = new Map();
@@ -88,9 +102,7 @@ export function computePortfolio(events: Iterable<LedgerEvent>, onDay?: (date: s
   let today = "";
   const closeDay = () => {
     if (!onDay || !today) return;
-    const values = new Map([...accounts].map(([id, t]) => [id, t.cash]));
-    for (const p of positions.values()) values.set(p.accountId, values.get(p.accountId)!.plus(p.cost));
-    onDay(today, values);
+    onDay(today, sumTotals(accounts.values()).cash, [...positions.values()].filter((p) => !p.quantity.isZero()));
   };
 
   for (const e of activeOperations(events)) {
@@ -108,7 +120,7 @@ export function computePortfolio(events: Iterable<LedgerEvent>, onDay?: (date: s
       const quantity = held?.quantity ?? zero;
       const cost = held?.cost ?? zero;
       const save = (q: Decimal, c: Decimal) =>
-        positions.set(key, { accountId, asset: e.payload.asset, quantity: q, cost: c, unitCost: q.isZero() ? zero : c.div(q) });
+        positions.set(key, { accountId, asset: e.payload.asset, quantity: q, cost: c, unitCost: q.isZero() ? zero : c.div(q), price: null, value: c });
 
       if (e.type === "split") {
         if (quantity.isZero()) issues.push({ eventId: e.id, message: "Division d'un titre absent du compte" });
@@ -161,7 +173,10 @@ export function computePortfolio(events: Iterable<LedgerEvent>, onDay?: (date: s
   const open = [...positions.values()].filter((p) => !p.quantity.isZero());
   for (const p of open) {
     const t = accounts.get(p.accountId)!;
+    p.price = closeAt(quotes[p.asset.id], "9999");
+    if (p.price) p.value = p.quantity.times(p.price.close);
     t.cost = t.cost.plus(p.cost);
+    t.value = t.value.plus(p.value);
   }
-  return { positions: open.sort((a, b) => b.cost.comparedTo(a.cost)), accounts, balances, issues };
+  return { positions: open.sort((a, b) => b.value.comparedTo(a.value)), accounts, balances, issues };
 }

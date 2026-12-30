@@ -63,7 +63,7 @@ Toutes les demi-heures, le Worker (`apps/worker/src/schedule.ts`) dépose des de
 
 Les consignes et le contrôle des réponses sont dans `apps/worker/src/writers.ts`. Une réponse hors format est rejetée, un fait sans page réellement lue sur un domaine autorisé est écarté, et les montants de la personne sont toujours insérés par le code. Les travaux qui cherchent sur Internet ne reçoivent rien de personnel. Sans conseil valide, les écrans affichent leurs textes calculés. L'accueil montre l'état de chaque travail et les jetons consommés.
 
-Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis par type de compte, revenus et dépenses, résultats du plan), `describeActive` (niveau et journal fictif) et `describeFlows` (entrées, sorties et épargne des trois derniers mois complets, arrondies). Le bilan du mois reçoit aussi le type des faits remarqués, sans nom, montant ni date. Le texte exact est affiché dans l'application. Ni nom de banque ou de compte, ni revenu fiscal, ni journal réel, ni libellé d'un mouvement. Rien de tout cela n'est écrit dans les journaux de Cloudflare.
+Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis par type de compte, placements au prix d'achat et à la valeur du jour, revenus et dépenses, résultats du plan), `describeActive` (niveau et journal fictif) et `describeFlows` (entrées, sorties et épargne des trois derniers mois complets, arrondies). Le bilan du mois reçoit aussi le type des faits remarqués, sans nom, montant ni date. Le texte exact est affiché dans l'application. Ni nom de banque ou de compte, ni revenu fiscal, ni journal réel, ni libellé d'un mouvement. Rien de tout cela n'est écrit dans les journaux de Cloudflare.
 
 ## Projection
 
@@ -75,13 +75,19 @@ Le même calcul donne la part visée et la part réelle des placements. MTM sign
 
 À la fin de chaque passage planifié, `watch` (`packages/core/src/watch.ts`) relit l'état du moment et en tire des signaux : étape franchie, taux qui change, argent qui dort, accord bancaire qui se termine. Tout est calculé et rédigé par le code, sans Claude. Chaque signal a une clé stable, donc n'est enregistré qu'une fois (table `signals`). Ils forment le carnet de route de l'application.
 
-La simulation a les siens : ordre fictif passé ou expiré, vente ou cours de sortie touché, condition du parcours remplie. Un signal `cours` apparaît si EODHD refuse la clé, ou si aucun cours n'arrive pendant plus de cinq jours.
+La simulation a les siens : ordre fictif passé ou expiré, vente ou cours de sortie touché, condition du parcours remplie. Un signal `cours` apparaît si EODHD refuse la clé, ou si aucun cours n'arrive pendant plus de cinq jours, pour la simulation comme pour les placements réels.
 
 Les notifications passent par Web Push, sans service payant (`apps/worker/src/push.ts`) : contenu chiffré pour l'appareil, une par jour au plus sauf urgence, rien pendant les heures calmes, aucun montant sauf réglage contraire. Le Worker crée lui-même ses clés de signature au premier besoin et les garde dans la base (`advice`, clé `vapid`). Effacer cette ligne oblige à réactiver les notifications sur chaque appareil.
 
 ## Leçons
 
 Les huit leçons du court terme et leurs quiz sont écrits dans `packages/core/src/course.ts`. Seule la leçon 3 change toute seule : ses taux d'impôt et de taxe suivent les repères de la semaine.
+
+## Valeur du jour et import
+
+Les titres détenus sur les comptes suivis sont comptés à leur dernière clôture en euros (`computePortfolio`, `wealthHistory`), et à leur prix de revient sans cours connu. Le Worker lit ces cours avant ceux de la simulation, dans la même limite de 20 lectures par jour. Un titre du catalogue est reconnu directement ; les autres sont cherchés une fois par code ISIN, à Paris de préférence, et l'association est gardée dans la table `advice` (clé `titres`). Seul le code du titre part chez EODHD, jamais la quantité, et il n'apparaît pas dans les journaux de Cloudflare. Le plafond du court terme reste calculé sur le prix de revient.
+
+L'import (`packages/core/src/csv.ts`) saute les lignes au-dessus des colonnes, déduit les frais ou le prix absents du montant net, et refuse une ligne dont le montant contredit la quantité et le prix. Aucun vrai export de BoursoBank n'a encore été essayé.
 
 ## Simulation
 
