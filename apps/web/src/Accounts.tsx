@@ -2,6 +2,7 @@ import { type Account, activeOperations, BANK_DEVICE, computePortfolio, emptyTot
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
 import { AccountForm, BalanceForm } from "./AccountForm.tsx";
+import { AmountsToggle } from "./amounts.tsx";
 import { Banks } from "./Banks.tsx";
 import { amountIn, day, gain, money, POCKETS, price, quantity, share } from "./format.ts";
 import { knownAssets } from "./History.tsx";
@@ -56,6 +57,7 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
           {store.accounts.length > 0 ? (
             <>
               <h2>Total</h2>
+              <AmountsToggle />
               <p className="figure">{money(all.cash.plus(all.value))}</p>
             </>
           ) : (

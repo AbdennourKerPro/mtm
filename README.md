@@ -25,6 +25,12 @@ npm run dev:web   # http://localhost:5173, rechargement à chaud
 
 `npm test` et `npm run typecheck` tournent aussi sur chaque pull request.
 
+## Affichage
+
+- **Montants masqués** (`apps/web/src/amounts.tsx`) : réglage propre à chaque appareil. Les montants sont repérés dans le texte affiché par `findAmounts` et recouverts par un surlignage CSS, sans modifier la page. Les textes généraux (leçons, lexique, comparatifs) restent lisibles. Un lecteur d'écran lit toujours les montants. Le bouton n'apparaît pas si le navigateur ne connaît pas `CSS.highlights`.
+- **Sentier** (`Trail.tsx`) : l'appareil retient les étapes déjà vues comme franchies ; une nouvelle étape franchie remplit son point une seule fois, sauf si le système demande moins de mouvement.
+- **Raccourcis de l'icône** : déclarés dans le manifeste (`vite.config.ts`).
+
 ## Déployer
 
 Chaque fusion sur `main` applique les migrations puis publie le site. GitHub Actions a besoin d'un seul secret, `CLOUDFLARE_API_TOKEN`, avec les droits Workers Scripts, D1 et Workers Routes en modification.

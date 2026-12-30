@@ -904,6 +904,23 @@ code {
 .trail span {
   display: none;
 }
+/* La seule animation de l'application : le point d'une étape franchie se remplit. */
+@media (prefers-reduced-motion: no-preference) {
+  .trail .crossed::before {
+    background: radial-gradient(circle closest-side, currentColor 97%, transparent) center / 150% 150% no-repeat;
+    animation: crossed 1.1s 0.4s ease-out backwards;
+  }
+  @keyframes crossed {
+    from {
+      background-size: 0 0;
+      scale: 1.5;
+    }
+    65% {
+      background-size: 150% 150%;
+      scale: 1.5;
+    }
+  }
+}
 .layout,
 .side {
   display: grid;
@@ -1563,6 +1580,13 @@ textarea {
     background: var(--carte);
     color: var(--encre);
   }
+  .lane h3 {
+    font-size: 2.125rem;
+  }
+}
+
+/* Les deux chemins côte à côte, seulement quand leurs titres y tiennent. */
+@media (min-width: 62rem) {
   .lanes {
     grid-template-columns: 1fr 1fr;
     gap: 3rem;
@@ -1571,9 +1595,6 @@ textarea {
     padding: 0 0 0 3rem;
     border-top: 0;
     border-left: 2px solid rgb(23 36 28 / 0.2);
-  }
-  .lane h3 {
-    font-size: 2.125rem;
   }
 }
 
@@ -1680,4 +1701,36 @@ textarea {
 .switch .link,
 .banks > .actions .link {
   padding-inline: 0;
+}
+/* Montants masqués : un cache opaque, jamais un flou qu'on pourrait deviner. */
+::highlight(montants) {
+  color: transparent;
+  background-color: #7f8f83;
+}
+.hide-amounts .chart .amount {
+  visibility: hidden;
+}
+.hide-amounts input[inputmode="decimal"]:not(:focus) {
+  -webkit-text-security: disc;
+}
+.money,
+.accounts > .overview {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.money > *,
+.accounts > .overview > * {
+  grid-column: 1 / -1;
+}
+.money > h2,
+.accounts > .overview > h2 {
+  grid-column: 1;
+  align-self: center;
+}
+.money > .amounts-toggle,
+.accounts > .overview > .amounts-toggle {
+  grid-column: 2;
+  align-self: center;
+  margin-block: -0.625rem;
+  padding-inline: 0;
+  font-weight: 450;
 }

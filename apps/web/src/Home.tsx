@@ -1,6 +1,7 @@
 import { type Account, computePortfolio, idleCash, inEuros, isSavings, LEVELS, type Pocket, rulesAreStale, type StepId, sumTotals, type WealthDay, wealthChange, wealthHistory } from "@mtm/core";
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
+import { AmountsToggle } from "./amounts.tsx";
 import { activeStep, levelTrail, useJourney } from "./journey.ts";
 import { actionOf, AdviceByline } from "./Advice.tsx";
 import { accountName, day, gain, money, percent, POCKETS, round } from "./format.ts";
@@ -11,7 +12,7 @@ import { Ahead } from "./Projection.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import { follow } from "./router.ts";
 import { type Snapshot, toggleDone } from "./store.ts";
-import { planTrail, Trail, type TrailPoint } from "./Trail.tsx";
+import { planTrail, Trail, type TrailData } from "./Trail.tsx";
 import { type PlanView, usePlan } from "./usePlan.ts";
 import { WealthChart } from "./WealthChart.tsx";
 
@@ -156,11 +157,11 @@ function NextStep({ view, store }: { view: PlanView | null; store: Snapshot }) {
   );
 }
 
-function Lane({ name, points, title, actions, children }: { name: string; points?: TrailPoint[]; title: string; actions: ReactNode; children: ReactNode }) {
+function Lane({ name, trail, title, actions, children }: { name: string; trail?: TrailData; title: string; actions: ReactNode; children: ReactNode }) {
   return (
     <article className="lane">
       <p className="lane-name">{name}</p>
-      {points && <Trail points={points} />}
+      {trail && <Trail {...trail} />}
       <h3>{title}</h3>
       {children}
       <div className="actions">{actions}</div>
@@ -181,7 +182,7 @@ function LongLane({ view, store }: { view: PlanView; store: Snapshot }) {
     return (
       <Lane
         name={index < 0 ? "Long terme" : `Long terme, étape ${index + 1} sur ${plan.steps.length}`}
-        points={planTrail(plan)}
+        trail={planTrail(plan)}
         title={advised.title}
         actions={
           <>
@@ -196,7 +197,7 @@ function LongLane({ view, store }: { view: PlanView; store: Snapshot }) {
   if (index < 0) {
     const investing = plan.steps.some((s) => s.id === "investir");
     return (
-      <Lane name="Long terme" points={planTrail(plan)} title={investing ? "Continue tes versements chaque mois" : "Ta réserve est complète"} actions={link("Voir mon plan")}>
+      <Lane name="Long terme" trail={planTrail(plan)} title={investing ? "Continue tes versements chaque mois" : "Ta réserve est complète"} actions={link("Voir mon plan")}>
         <p>
           {investing
             ? "Ta réserve est prête et tes placements ont commencé. La régularité fait le reste."
@@ -207,7 +208,7 @@ function LongLane({ view, store }: { view: PlanView; store: Snapshot }) {
   }
   const { id } = plan.steps[index]!;
   return (
-    <Lane name={`Long terme, étape ${index + 1} sur ${plan.steps.length}`} points={planTrail(plan)} title={stepTitle(view, id)} actions={link("Voir l’étape")}>
+    <Lane name={`Long terme, étape ${index + 1} sur ${plan.steps.length}`} trail={planTrail(plan)} title={stepTitle(view, id)} actions={link("Voir l’étape")}>
       <p>{plan.overspending ? "Tes dépenses dépassent tes revenus : équilibre d’abord ton mois, puis avance vers cette étape." : why(view, id)}</p>
       {id === "reserve" && <progress value={Math.min(Math.max(0, reserves.savings), plan.cushionTarget)} max={plan.cushionTarget || 1} aria-label="Réserve constituée" />}
     </Lane>
@@ -232,7 +233,7 @@ function ActiveLane({ view, store }: { view: PlanView; store: Snapshot }) {
   return (
     <Lane
       name={level === 0 ? "Court terme" : `Court terme, niveau ${level} sur ${LEVELS.length}`}
-      points={level === 0 ? undefined : levelTrail(level)}
+      trail={level === 0 ? undefined : levelTrail(level)}
       title={advised?.title ?? step.title}
       actions={
         <>
@@ -290,6 +291,7 @@ function Money({ store, history }: { store: Snapshot; history: WealthDay[] }) {
   return (
     <section className="money">
       <h2>Ton argent</h2>
+      <AmountsToggle />
       <p className="figure">{money(history.at(-1)!.total)}</p>
       {days.length < 2 ? (
         <p className="hint">Le suivi commence aujourd’hui. La courbe se dessinera dès demain.</p>

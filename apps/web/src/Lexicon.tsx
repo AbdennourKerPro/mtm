@@ -31,7 +31,7 @@ export function Term({ word, children }: { word: Word; children?: string }) {
       </button>
       {open && (
         <Dialog title={word} onClose={() => setOpen(false)}>
-          <p>{LEXICON[word]}</p>
+          <p className="definition">{LEXICON[word]}</p>
         </Dialog>
       )}
     </>
