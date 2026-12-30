@@ -60,7 +60,7 @@ describe("projection", () => {
   it("ne compte pas d'intérêts au-delà des plafonds, et le dit", () => {
     const p = project(simple("22900", { horizon: "court" }), 1000)!;
     expect(p.capped).toBe(true);
-    expect(p.points[12]!.low).toBeLessThan(23_400 + 12_000 + 22_950 * 0.017 + 1);
+    expect(p.points[12]!.low).toBeLessThan(23_400 + 12_000 + (22_950 + 12_000) * 0.017 + 1);
   });
   it("se tait sans versement, ou tant qu'un crédit cher court", () => {
     expect(project(simple("0"), 0)).toBeNull();

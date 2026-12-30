@@ -1,4 +1,4 @@
-import { type Choices, type GestureId, gestureOf, gesturePath, gestureText, isTick, type Path, type PathStep, placeOf, rulesAreStale, type StepId } from "@mtm/core";
+import { type Choices, type GestureId, gestureOf, gesturePath, gestureText, isTick, type Path, type PathStep, placeOf, rulesAreStale, savingsLadder, type StepId } from "@mtm/core";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { AccountForm } from "./AccountForm.tsx";
 import { GestureGuide } from "./Advice.tsx";
@@ -11,6 +11,7 @@ import { OperationForm } from "./OperationForm.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import { Future, Split } from "./Projection.tsx";
 import { follow } from "./router.ts";
+import { LadderList } from "./Savings.tsx";
 import { saveChoices, saveProfile, type Snapshot } from "./store.ts";
 import { gestureTrail, Trail } from "./Trail.tsx";
 import { type PlanView, usePlan } from "./usePlan.ts";
@@ -245,6 +246,13 @@ function Detail({ id, view, store, choices }: { id: GestureId; view: PlanView; s
         <p className="hint">
           Un seul <Term word="LEP" /> par personne. Plafonds de revenus en métropole : {service("F2367")}.
         </p>
+      );
+    case "ranger":
+      return (
+        <section className="ahead-of">
+          <h2>Dans quel ordre les remplir</h2>
+          <LadderList ladder={savingsLadder(view.plan, view.reserves, view.rules)} />
+        </section>
       );
     case "objectif":
       return (

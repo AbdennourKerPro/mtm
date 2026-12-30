@@ -2,6 +2,7 @@
 export const FACTS = {
   livretATaux: { name: "Taux du Livret A", unit: "%", min: 0, max: 10 },
   livretAPlafond: { name: "Plafond du Livret A", unit: "€", min: 15_000, max: 40_000 },
+  lddsPlafond: { name: "Plafond du LDDS", unit: "€", min: 8_000, max: 25_000 },
   lepTaux: { name: "Taux du LEP", unit: "%", min: 0, max: 12 },
   lepPlafond: { name: "Plafond du LEP", unit: "€", min: 5_000, max: 25_000 },
   lepRevenu: { name: "Revenu fiscal maximal pour un LEP, une part, métropole", unit: "€", min: 18_000, max: 35_000 },
@@ -35,6 +36,8 @@ export interface Rules {
   /** Dernier relevé des taux du Livret A et du LEP. */
   checkedOn: string;
   livretA: { rate: number; ceiling: number };
+  /** Son taux est celui du Livret A. */
+  ldds: { ceiling: number };
   lep: { rate: number; ceiling: number; base: number; perHalfPart: number };
   /** Part de la poche court terme dans ce qui est placé. */
   shortTermShare: number;
@@ -44,6 +47,7 @@ export interface Rules {
 export const RULES: Rules = {
   checkedOn: "2026-12-25",
   livretA: { rate: 1.7, ceiling: 22_950 },
+  ldds: { ceiling: 12_000 },
   lep: { rate: 2.5, ceiling: 10_000, base: 23_028, perHalfPart: 6_149 },
   shortTermShare: 0.05,
 };
@@ -51,6 +55,7 @@ export const RULES: Rules = {
 const inRange = (id: FactId, value: number) => Number.isFinite(value) && value >= FACTS[id].min && value <= FACTS[id].max;
 const DEFAULTS: Partial<Record<FactId, number>> = {
   livretAPlafond: RULES.livretA.ceiling,
+  lddsPlafond: RULES.ldds.ceiling,
   lepPlafond: RULES.lep.ceiling,
   lepRevenu: RULES.lep.base,
   lepDemiPart: RULES.lep.perHalfPart,
@@ -90,6 +95,7 @@ export function currentRules(facts: Fact[]): Rules {
   return {
     checkedOn: dates.length === 2 ? dates.sort()[0]! : RULES.checkedOn,
     livretA: { rate: get("livretATaux", RULES.livretA.rate), ceiling: get("livretAPlafond", RULES.livretA.ceiling) },
+    ldds: { ceiling: get("lddsPlafond", RULES.ldds.ceiling) },
     lep: {
       rate: get("lepTaux", RULES.lep.rate),
       ceiling: get("lepPlafond", RULES.lep.ceiling),

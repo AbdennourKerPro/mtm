@@ -15,6 +15,7 @@ export * from "./market.ts";
 export * from "./journey.ts";
 export * from "./bank.ts";
 export * from "./indicators.ts";
+export * from "./savings.ts";
 export * from "./situation.ts";
 export * from "./assistant.ts";
 export * from "./watch.ts";

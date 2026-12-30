@@ -177,7 +177,7 @@ export function watch(s: Watched, known: ReadonlySet<string> = new Set()): Signa
 /** Les dates et les seuils qui comptent, même sans lecture des mouvements. */
 function watchDates(s: Watched, portfolio: Portfolio, add: Add) {
   for (const a of s.accounts) {
-    const ceiling = a.envelope === "Livret A" ? s.rules.livretA.ceiling : a.envelope === "LEP" ? s.rules.lep.ceiling : null;
+    const ceiling = a.envelope === "Livret A" ? s.rules.livretA.ceiling : a.envelope === "LEP" ? s.rules.lep.ceiling : a.envelope === "LDDS" ? s.rules.ldds.ceiling : null;
     const held = portfolio.accounts.get(a.id)?.cash.toNumber() ?? 0;
     if (ceiling && held >= WATCH.ceiling * ceiling)
       add("plafond", `${a.id}:${ceiling}:${held >= ceiling ? 100 : 90}`, "info", { account: a.name, ceiling, room: Math.max(0, Math.floor(ceiling - held)) }, { verified: true });

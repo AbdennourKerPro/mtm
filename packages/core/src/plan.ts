@@ -1,3 +1,4 @@
+import type { SAVINGS } from "./portfolio.ts";
 import { lepCeiling, RULES, type Rules } from "./rules.ts";
 
 /** Montants en euros entiers : le plan donne des ordres de grandeur, le journal fait foi pour les comptes. */
@@ -22,6 +23,8 @@ export interface Profile {
 export interface Reserves {
   /** Total des livrets. */
   savings: number;
+  /** Ce que porte chaque sorte de livret ouvert, en euros. */
+  books?: Partial<Record<(typeof SAVINGS)[number], number>>;
   hasLep: boolean;
   hasPea: boolean;
   /** Capital placé à long terme, au prix de revient. */

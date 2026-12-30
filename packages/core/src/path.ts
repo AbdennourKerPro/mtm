@@ -3,6 +3,7 @@ import { isDate } from "./events.ts";
 import type { FlowView } from "./flows.ts";
 import type { Plan, Reserves, StepId } from "./plan.ts";
 import type { Rules } from "./rules.ts";
+import { bookPhrase, savingsLadder } from "./savings.ts";
 
 /** Les gestes de chaque étape, dans l'ordre. Un seul est montré à la fois. */
 export const PATH = {
@@ -191,6 +192,8 @@ const rate = (v: number) => `${v.toLocaleString("fr-FR")} %`;
 /** Le geste en mots simples. MTM guide avec ces seuls textes quand Claude n'a rien écrit. */
 export function gestureText(id: GestureId, { plan, reserves, rules, choices }: PathContext, format: (v: number) => string): { title: string; text: string } {
   const payment = Math.min(plan.capacity, plan.cushionMissing);
+  const ladder = savingsLadder(plan, reserves, rules);
+  const book = bookPhrase(ladder);
   switch (id) {
     case "liste":
       return { title: "Liste tes crédits et leur taux", text: "Note chaque crédit à la consommation et chaque découvert : ce qu’il reste à payer, et son taux. Ces chiffres sont sur tes contrats ou dans l’application de ta banque." };
@@ -203,10 +206,10 @@ export function gestureText(id: GestureId, { plan, reserves, rules, choices }: P
     case "lep":
       return { title: "Ajoute ton LEP dans MTM", text: "Dès que ton LEP est ouvert, ajoute-le ici avec son solde. MTM le comptera dans ta réserve." };
     case "ranger":
-      return { title: "Range ta réserve sur des livrets", text: `${reserves.hasLep || plan.lep === "éligible" ? "D’abord sur le LEP, qui rapporte plus, puis sur le Livret A." : "Le Livret A convient bien."} L’argent y est garanti et disponible à tout moment. Ta réserve ne va pas sur le PEA : il sert à investir en actions, dont la valeur peut baisser.` };
+      return { title: "Range ta réserve sur des livrets", text: `${book ? `Le prochain euro va sur ${book}. ` : "Tes livrets garantis sont pleins. "}L’argent y est garanti et disponible à tout moment. Ta réserve ne va pas sur le PEA : il sert à investir en actions, dont la valeur peut baisser.` };
     case "virement":
       return payment > 0
-        ? { title: `Programme ${format(payment)} par mois vers ton livret`, text: "Dans l’application de ta banque, crée un virement automatique pour le lendemain de ta paie. L’argent part avant que tu puisses le dépenser." }
+        ? { title: `Programme ${format(payment)} par mois vers ${ladder.rungs.some((r) => r.open && r.envelope === ladder.next) ? `ton ${ladder.next}` : "ton livret"}`, text: "Dans l’application de ta banque, crée un virement automatique pour le lendemain de ta paie. L’argent part avant que tu puisses le dépenser." }
         : { title: "Dégage une somme à mettre de côté", text: `${plan.overspending ? "Tes dépenses dépassent tes revenus : équilibre d’abord ton mois." : "Il ne te reste rien en fin de mois pour l’instant."} Même 20 € libérés suffisent pour démarrer, avec un virement automatique le lendemain de ta paie.` };
     case "objectif":
       return {
