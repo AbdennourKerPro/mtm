@@ -1,4 +1,4 @@
-import { type Account, FIELDS, type Field as Column, guessMapping, importRows, type ImportRow, type Mapping, parseCsv } from "@mtm/core";
+import { type Account, FIELDS, type Field as Column, guessMapping, headerIndex, importRows, type ImportRow, type Mapping, parseCsv } from "@mtm/core";
 import { useEffect, useState } from "react";
 import { Dialog, Field } from "./Form.tsx";
 import { day, operationName } from "./format.ts";
@@ -32,20 +32,22 @@ export function ImportForm({ accounts, existing, onClose }: { accounts: Account[
   const [table, setTable] = useState<string[][]>([]);
   const [mapping, setMapping] = useState<Mapping>({});
   const [result, setResult] = useState<ImportRow[]>([]);
+  const [skipped, setSkipped] = useState(0);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   const [header, ...rows] = table;
 
   useEffect(() => {
     let current = true;
     void (async () => {
-      const context = { accountId, deviceId: await deviceId(), recordedAt: new Date().toISOString() };
+      const context = { accountId, deviceId: await deviceId(), recordedAt: new Date().toISOString(), skipped };
       const next = await importRows(table.slice(1), mapping, context);
       if (current) setResult(next);
     })();
     return () => {
       current = false;
     };
-  }, [table, mapping, accountId]);
+  }, [table, mapping, accountId, skipped]);
 
   const valid = result.flatMap((r) => ("event" in r ? [r.event] : []));
   const fresh = valid.filter((e) => !existing.has(e.id));
@@ -76,8 +78,21 @@ export function ImportForm({ accounts, existing, onClose }: { accounts: Account[
             onChange={async (e) => {
               const file = e.target.files?.[0];
               if (!file) return;
-              const next = parseCsv(await readText(file));
-              setError(next.length < 2 ? "Ce fichier ne contient aucune ligne sous l’en-tête." : "");
+              const text = await readText(file);
+              // Un classeur Excel est une archive : elle commence toujours par ces deux lettres.
+              const workbook = text.startsWith("PK");
+              const all = workbook ? [] : parseCsv(text);
+              const start = headerIndex(all);
+              const next = all.slice(start);
+              setSkipped(start);
+              setCopied(false);
+              setError(
+                workbook
+                  ? "Ce fichier est un classeur Excel. Ouvre-le, puis enregistre-le au format CSV."
+                  : next.length < 2
+                    ? "Ce fichier ne contient aucune ligne sous l’en-tête."
+                    : "",
+              );
               setTable(next.length < 2 ? [] : next);
               setMapping(guessMapping(next[0] ?? []));
             }}
@@ -105,6 +120,17 @@ export function ImportForm({ accounts, existing, onClose }: { accounts: Account[
                   </Field>
                 ))}
               </div>
+              <p className="hint">Colonnes mal reconnues ? Copie leurs titres et envoie-les à Claude : ils ne contiennent aucun montant.</p>
+              <button
+                type="button"
+                className="link"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(header.join(" ; "));
+                  setCopied(true);
+                }}
+              >
+                {copied ? "Titres copiés" : "Copier les titres des colonnes"}
+              </button>
             </fieldset>
             <p>
               <strong>

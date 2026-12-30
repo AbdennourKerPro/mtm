@@ -26,6 +26,8 @@ export interface Reserves {
   hasPea: boolean;
   /** Capital placé à long terme, au prix de revient. */
   invested: number;
+  /** Le même capital à sa valeur du jour. Absent : au prix de revient. */
+  placed?: number;
 }
 
 export type StepId = "dettes" | "reserve" | "lep" | "pea" | "investir";

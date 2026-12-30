@@ -10,11 +10,17 @@ let base: ReturnType<typeof testDatabase>;
 let env: Env;
 let calls: { asset: string; from: string }[];
 let status: number;
+let searches: string[];
+let found: Record<string, object[]>;
 let bars: Record<string, { date: string; open: number; high: number; low: number; close: number }[]>;
 const request = (async (input: string) => {
   const url = new URL(String(input));
   if (url.hostname !== "eodhd.com") return new Response("", { status: 503 });
   const asset = url.pathname.split("/").at(-1)!.replace(".PA", "");
+  if (url.pathname.startsWith("/api/search/")) {
+    searches.push(asset);
+    return status === 200 ? Response.json(found[asset] ?? []) : new Response("non", { status });
+  }
   const from = url.searchParams.get("from")!;
   calls.push({ asset, from });
   if (status !== 200) return new Response("non", { status });
@@ -34,6 +40,8 @@ beforeEach(async () => {
   env = { DB: base.db, ACCESS_TEAM_DOMAIN: "", ACCESS_AUD: "", DEV_EMAIL: "moi@example.com", EODHD_API_KEY: "cle-secrete" };
   calls = [];
   status = 200;
+  searches = [];
+  found = {};
   bars = { AI: [flat("2027-01-04", 100), flat("2027-01-05", 95, 88)], [REFERENCE]: [flat("2027-01-04", 30), flat("2027-01-05", 31)] };
   vi.spyOn(console, "error").mockImplementation(() => {});
   await save("active", { startedOn: "2027-01-01", lessons: {}, simulationOn: "2027-01-04" });
@@ -132,5 +140,65 @@ describe("signaux de la simulation", () => {
     status = 500;
     await at("2027-01-05T20:00:00Z");
     expect(await signals()).toEqual([]);
+  });
+});
+
+describe("titres réellement détenus", () => {
+  const ISIN = "IE00B4L5Y983";
+  const buy = (id: string, asset: string, date = "2027-01-04", accountId = "pea") =>
+    sync(env.DB, { cursor: 0, documents: [], events: [{ id, type: "buy", date, recordedAt: `${date}T10:00:00.000Z`, deviceId: "d", payload: { accountId, currency: "EUR", rate: "1", asset: { id: asset, name: "Mon fonds" }, quantity: "10", price: "90", fees: "0" } }] }, new Date("2027-01-04T10:00:00Z"));
+  const market = async () => ((await (await createApp().request("http://localhost/api/advice", {}, env)).json()) as AdviceBundle).market;
+  beforeEach(async () => {
+    base.sqlite.exec("DELETE FROM documents");
+    await save("account:pea", { id: "pea", name: "PEA", envelope: "PEA", pocket: "long" });
+  });
+
+  it("lit un titre du catalogue sans recherche, même sans simulation", async () => {
+    await buy("a", "FR0000120073");
+    await at("2027-01-05T20:00:00Z");
+    await at("2027-01-05T20:30:00Z");
+    expect(searches).toEqual([]);
+    expect(calls.map((c) => c.asset)).toEqual(["AI"]);
+    expect(await market()).toMatchObject({ held: { FR0000120073: [["2027-01-04", 100], ["2027-01-05", 95]] }, unpriced: [], closes: {} });
+  });
+  it("cherche les autres par code ISIN, une seule fois, à Paris de préférence", async () => {
+    found[ISIN] = [
+      { Code: "IWDA", Exchange: "LSE", ISIN, Currency: "USD", isPrimary: true },
+      { Code: "EUNL", Exchange: "XETRA", ISIN, Currency: "EUR", isPrimary: false },
+    ];
+    bars["EUNL.XETRA"] = [flat("2027-01-04", 91), flat("2027-01-05", 92)];
+    await buy("a", ISIN);
+    await at("2027-01-05T20:00:00Z");
+    await at("2027-01-05T20:30:00Z");
+    expect(searches).toEqual([ISIN]);
+    expect(calls.map((c) => c.asset)).toEqual(["EUNL.XETRA"]);
+    expect((await market()).held).toEqual({ [ISIN]: [["2027-01-04", 91], ["2027-01-05", 92]] });
+  });
+  it("laisse au prix d'achat un titre sans cotation en euros, ou sans code ISIN", async () => {
+    found[ISIN] = [{ Code: "IWDA", Exchange: "LSE", ISIN, Currency: "USD", isPrimary: true }, { Code: "FAUX", Exchange: "PA", ISIN: "FR0000000000", Currency: "EUR" }];
+    await buy("a", ISIN);
+    await buy("b", "MON FONDS");
+    await at("2027-01-05T20:00:00Z");
+    await at("2027-01-06T20:00:00Z");
+    expect(searches).toEqual([ISIN]);
+    expect(calls).toEqual([]);
+    expect(await market()).toMatchObject({ held: {}, unpriced: [ISIN, "MON FONDS"] });
+  });
+  it("passe avant la simulation, dans la même limite, et ignore un compte non suivi", async () => {
+    await save("active", { startedOn: "2027-01-01", lessons: {}, simulationOn: "2027-01-04" });
+    await save("account:vieux", { id: "vieux", name: "CTO", envelope: "Compte-titres", pocket: "long", hidden: true });
+    await buy("a", "FR0000120073");
+    await buy("b", "FR0000121014", "2027-01-04", "vieux");
+    await at("2027-01-05T20:00:00Z");
+    expect(calls.map((c) => c.asset)).toEqual(["AI", REFERENCE]);
+  });
+  it("ne garde ni la clé ni le titre dans les journaux quand la recherche échoue, et ne s'acharne pas", async () => {
+    status = 500;
+    await buy("a", ISIN);
+    for (let h = 0; h < 6; h++) await at(new Date(Date.parse("2027-01-05T20:00:00Z") + h * 1_800_000).toISOString());
+    expect(searches).toEqual([ISIN]);
+    const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(logged).toContain("un titre");
+    expect(logged).not.toMatch(new RegExp(`cle-secrete|${ISIN}`));
   });
 });

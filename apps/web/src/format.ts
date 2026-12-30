@@ -20,6 +20,8 @@ export const roundGain = (v: number) => signedWhole.format(v);
 /** Graduations d'un axe : « 12 k€ » au-delà de dix mille. */
 export const compact = (v: number) => (Math.abs(v) < 10_000 ? whole.format(v) : `${(v / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} k€`);
 export const percent = (v: number) => `${v.toLocaleString("fr-FR")} %`;
+const signedShare = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" });
+export const share = (v: Decimal) => signedShare.format(v.toDecimalPlaces(4).toNumber());
 export const quantity = (v: Decimal) => units.format(v.toNumber());
 export const amountIn = (v: Decimal, currency: string) =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(v.toDecimalPlaces(2).toNumber());

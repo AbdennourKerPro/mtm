@@ -29,7 +29,7 @@ import { parisDay, readContent, writeContent } from "./contents.ts";
 import type { Env } from "./index.ts";
 import { claude, collect, isActive, type Job, latestJob, queue, reports, type Save, submit } from "./jobs.ts";
 import { readFlows, readMoves } from "./moves.ts";
-import { readMarket, runSimulation } from "./prices.ts";
+import { readMarket, runMarket } from "./prices.ts";
 import { readRates } from "./rates.ts";
 import { readState, situationOf, type State } from "./state.ts";
 import { readSignals, runWatch } from "./watch.ts";
@@ -51,7 +51,7 @@ export async function tick(env: Env, now: Date, request: typeof fetch = (...args
   if (bank) await attempt("banques", () => refresh(env.DB, bank, null, now, request));
   if (bank) await attempt("mouvements", () => readMoves(env.DB, bank, null, now));
   const key = env.EODHD_API_KEY;
-  if (key) await attempt("cours", () => runSimulation(env.DB, key, request, now));
+  if (key) await attempt("cours", () => runMarket(env.DB, key, request, now));
   if (env.ANTHROPIC_API_KEY) {
     const client = claude(env.ANTHROPIC_API_KEY, request);
     await attempt("relevé des réponses", () => collect(env.DB, client, now, save(env.DB)));

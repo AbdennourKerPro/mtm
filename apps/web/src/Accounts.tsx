@@ -1,9 +1,9 @@
-import { type Account, activeOperations, BANK_DEVICE, computePortfolio, emptyTotals, inEuros, type Pocket, type Portfolio, sumTotals } from "@mtm/core";
+import { type Account, activeOperations, BANK_DEVICE, computePortfolio, emptyTotals, inEuros, type Pocket, type Portfolio, type Position, sumTotals } from "@mtm/core";
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
 import { AccountForm, BalanceForm } from "./AccountForm.tsx";
 import { Banks } from "./Banks.tsx";
-import { amountIn, day, gain, money, POCKETS, quantity } from "./format.ts";
+import { amountIn, day, gain, money, POCKETS, price, quantity, share } from "./format.ts";
 import { knownAssets } from "./History.tsx";
 import { Term } from "./Lexicon.tsx";
 import { Month } from "./Month.tsx";
@@ -33,7 +33,7 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
   const [balancing, setBalancing] = useState<Account | null>(null);
   const [editing, setEditing] = useState<Account | "new" | null>(null);
   const [trading, setTrading] = useState(false);
-  const portfolio = useMemo(() => computePortfolio(store.events), [store.events]);
+  const portfolio = useMemo(() => computePortfolio(store.events, store.quotes), [store.events, store.quotes]);
   const fed = useMemo(() => fedByBank(store, banks.status), [store.events, banks.status]);
 
   const totalsOf = (accounts: Account[]) => sumTotals(accounts.flatMap((a) => portfolio.accounts.get(a.id) ?? []));
@@ -56,7 +56,7 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
           {store.accounts.length > 0 ? (
             <>
               <h2>Total</h2>
-              <p className="figure">{money(all.cash.plus(all.cost))}</p>
+              <p className="figure">{money(all.cash.plus(all.value))}</p>
             </>
           ) : (
             <div className="empty">
@@ -105,7 +105,7 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
               if (accounts.length === 0) return null;
               const t = totalsOf(accounts);
               return (
-                <Group key={pocket} pocket={pocket} total={money(t.cash.plus(t.cost))}>
+                <Group key={pocket} pocket={pocket} total={money(t.cash.plus(t.value))}>
                   <ul>
                     {accounts.map((a) => (
                       <Invested key={a.id} account={a} portfolio={portfolio} onEdit={setEditing} />
@@ -114,7 +114,7 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
                 </Group>
               );
             })}
-            {invested.length > 0 && <Placements totals={totalsOf(invested)} onTrade={() => setTrading(true)} />}
+            {invested.length > 0 && <Placements totals={totalsOf(invested)} positions={portfolio.positions.filter((p) => invested.some((a) => a.id === p.accountId))} store={store} onTrade={() => setTrading(true)} />}
           </div>
         )}
 
@@ -182,7 +182,7 @@ function Invested({ account, portfolio, onEdit }: { account: Account; portfolio:
     <li>
       <AccountName account={account} onEdit={onEdit} />
       <div className="amount">
-        <strong>{money(t.cash.plus(t.cost))}</strong>
+        <strong>{money(t.cash.plus(t.value))}</strong>
         {!t.cash.isZero() && <span className="hint">dont {money(t.cash)} pas encore investis</span>}
       </div>
       {t.cash.isNegative() && <p className="hint">Il manque sans doute un versement dans l’historique : le compte a dépensé plus qu’il n’a reçu.</p>}
@@ -192,8 +192,9 @@ function Invested({ account, portfolio, onEdit }: { account: Account; portfolio:
             <tr>
               <th scope="col">Titre</th>
               <th scope="col">Quantité</th>
-              <th scope="col">Prix de revient unitaire</th>
-              <th scope="col">Investi</th>
+              <th scope="col">Payé</th>
+              <th scope="col">Valeur</th>
+              <th scope="col">Écart</th>
             </tr>
           </thead>
           <tbody>
@@ -204,8 +205,32 @@ function Invested({ account, portfolio, onEdit }: { account: Account; portfolio:
                   {p.asset.name !== p.asset.id && <small>{p.asset.id}</small>}
                 </th>
                 <td data-label="Quantité">{quantity(p.quantity)}</td>
-                <td data-label="Prix de revient unitaire">{money(p.unitCost)}</td>
-                <td data-label="Investi">{money(p.cost)}</td>
+                <td data-label="Payé">
+                  <span>
+                    {money(p.cost)}
+                    <small>{money(p.unitCost)} l’un</small>
+                  </span>
+                </td>
+                <td data-label="Valeur">
+                  {p.price ? (
+                    <span>
+                      {money(p.value)}
+                      <small>{price(p.price.close)} l’un</small>
+                    </span>
+                  ) : (
+                    "Pas de cours"
+                  )}
+                </td>
+                <td data-label="Écart">
+                  {p.price ? (
+                    <span>
+                      {gain(p.value.minus(p.cost))}
+                      {p.cost.gt(0) && <small>{share(p.value.minus(p.cost).div(p.cost))}</small>}
+                    </span>
+                  ) : (
+                    "–"
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -215,7 +240,37 @@ function Invested({ account, portfolio, onEdit }: { account: Account; portfolio:
   );
 }
 
-function Placements({ totals, onTrade }: { totals: ReturnType<typeof emptyTotals>; onTrade: () => void }) {
+/** D'où vient la valeur affichée, et pourquoi elle manque parfois. */
+function PriceNote({ positions, store }: { positions: Position[]; store: Snapshot }) {
+  if (positions.length === 0) return null;
+  const days = positions.flatMap((p) => (p.price ? [p.price.day] : [])).sort();
+  const names = (list: Position[]) => [...new Set(list.map((p) => p.asset.name))].join(", ");
+  const market = store.advice?.market;
+  const unknown = positions.filter((p) => !p.price && market?.unpriced?.includes(p.asset.id));
+  const coming = positions.filter((p) => !p.price && !unknown.includes(p));
+  return (
+    <>
+      {days.length > 0 && (
+        <p className="hint">
+          Valeur au cours de clôture du {day(days[0]!)}. Elle bouge chaque jour de Bourse : l’écart n’est ni gagné ni perdu tant que tu ne vends pas.
+        </p>
+      )}
+      {unknown.length > 0 && (
+        <p className="hint">Aucun cours en euros trouvé pour {names(unknown)} : compté à son <Term word="Prix de revient">prix de revient</Term>. Vérifie que son code est bien un code ISIN.</p>
+      )}
+      {coming.length > 0 && (
+        <p className="hint">
+          {names(coming)} : compté à son <Term word="Prix de revient">prix de revient</Term>{" "}
+          {market && !market.configured ? "tant que la clé des cours de Bourse n’est pas en place." : "en attendant son premier cours, le soir d’un jour de Bourse."}
+        </p>
+      )}
+      <p className="hint">MTM demande ces cours à EODHD avec le code de tes titres, jamais avec leur quantité.</p>
+    </>
+  );
+}
+
+function Placements({ totals, positions, store, onTrade }: { totals: ReturnType<typeof emptyTotals>; positions: Position[]; store: Snapshot; onTrade: () => void }) {
+  const priced = positions.some((p) => p.price);
   return (
     <section className="placements">
       <h2>Tes placements</h2>
@@ -224,8 +279,14 @@ function Placements({ totals, onTrade }: { totals: ReturnType<typeof emptyTotals
           <dt>Investi</dt>
           <dd>{money(totals.cost)}</dd>
         </div>
+        {priced && (
+          <div>
+            <dt>Écart aujourd’hui</dt>
+            <dd>{gain(totals.value.minus(totals.cost))}</dd>
+          </div>
+        )}
         <div>
-          <dt>Gains et dividendes</dt>
+          <dt>Gains encaissés</dt>
           <dd>{gain(totals.realized.plus(totals.dividends))}</dd>
         </div>
         <div>
@@ -233,9 +294,7 @@ function Placements({ totals, onTrade }: { totals: ReturnType<typeof emptyTotals
           <dd>{money(totals.fees)}</dd>
         </div>
       </dl>
-      <p className="hint">
-        Tes titres sont comptés à leur <Term word="Prix de revient">prix de revient</Term>, pas à leur valeur du jour.
-      </p>
+      <PriceNote positions={positions} store={store} />
       <div className="actions">
         <button type="button" className="quiet" onClick={onTrade}>
           Ajouter une opération

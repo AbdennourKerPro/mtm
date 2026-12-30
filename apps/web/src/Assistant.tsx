@@ -175,7 +175,8 @@ function Sent({ situation }: { situation: string }) {
     <>
       <p>
         Ta question part telle que tu l’écris : n’y mets ni nom, ni numéro de compte. MTM y joint la conversation en cours et ce résumé. Ton argent
-        réel y est arrondi à la dizaine d’euros, ta simulation y figure en entier. De tes mouvements, il n’y a que des totaux par mois :
+        réel y est arrondi à la dizaine d’euros, ta simulation y figure en entier. Tes placements y figurent par leur total, au prix d’achat et à la valeur du jour, sans le nom des titres. De
+        tes mouvements, il n’y a que des totaux par mois :
       </p>
       <pre tabIndex={0}>{situation}</pre>
       <p>

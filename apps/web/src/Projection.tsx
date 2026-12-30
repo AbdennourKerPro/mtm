@@ -17,10 +17,10 @@ function useProjections(store: Snapshot) {
   const view = usePlan(store);
   return useMemo(() => {
     if (!view || store.accounts.length === 0) return null;
-    const inputs = { accounts: store.accounts, portfolio: computePortfolio(store.events), plan: view.plan, rules: view.rules };
+    const inputs = { accounts: store.accounts, portfolio: computePortfolio(store.events, store.quotes), plan: view.plan, rules: view.rules };
     const pace = observedPace(store.advice?.flows ?? null);
     return { pace, observed: pace === null ? null : project(inputs, pace), plan: project(inputs, view.plan.capacity) };
-  }, [view, store.accounts, store.events, store.advice?.flows]);
+  }, [view, store.accounts, store.events, store.quotes, store.advice?.flows]);
 }
 
 /** Accueil : les prochaines dates, et une fourchette à cinq ans. */
@@ -245,7 +245,7 @@ export function Split({ view }: { view: PlanView }) {
           : gap > 0
             ? "Mets tes prochains versements sur un livret, sans rien vendre, pour revenir vers ton plan."
             : "Oriente tes prochains versements vers tes placements, petit à petit."}{" "}
-        Placements comptés au prix d’achat.
+        Placements comptés à leur valeur du jour quand MTM la connaît, sinon au prix d’achat.
       </p>
     </section>
   );

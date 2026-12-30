@@ -83,7 +83,16 @@ export interface AdviceBundle {
   sent: string | null;
   comparison: Comparison | null;
   jobs: JobReport[];
-  market: { configured: boolean; closes: Closes; error: string | null };
+  market: {
+    configured: boolean;
+    /** Clôtures des titres de la simulation. */
+    closes: Closes;
+    error: string | null;
+    /** Clôtures des titres réellement détenus, par titre du journal. Absent d'une copie gardée avant la valeur du jour. */
+    held?: Closes;
+    /** Titres détenus sans cours en euros chez le fournisseur. */
+    unpriced?: string[];
+  };
   /** Ce que MTM a remarqué depuis deux mois, du plus récent au plus ancien. */
   signals: StoredSignal[];
   /** Absent d'une copie gardée avant la lecture des mouvements. */

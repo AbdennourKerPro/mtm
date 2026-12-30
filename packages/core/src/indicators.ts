@@ -1,12 +1,13 @@
 import { Decimal } from "decimal.js";
+import type { Closes } from "./active.ts";
 import { activeOperations, type LedgerEvent } from "./events.ts";
 import { RULES, type Rules } from "./rules.ts";
-import { computePortfolio } from "./portfolio.ts";
+import { closeAt, computePortfolio, type Position } from "./portfolio.ts";
 
 export interface WealthDay {
   /** AAAA-MM-JJ. */
   date: string;
-  /** Total des comptes suivis en fin de journée, titres au prix de revient. */
+  /** Total des comptes suivis en fin de journée, titres à la valeur du jour si elle est connue. */
   total: Decimal;
   /** Comptes dont le premier solde date de ce jour. */
   added: string[];
@@ -16,8 +17,8 @@ export interface WealthDay {
 
 const zero = new Decimal(0);
 
-/** Le total des comptes choisis, jour après jour. Seuls les jours où le journal a bougé y figurent. */
-export function wealthHistory(events: Iterable<LedgerEvent>, accountIds: Iterable<string>): WealthDay[] {
+/** Le total des comptes choisis, jour après jour : les jours où le journal a bougé, et les séances de Bourse où un titre était détenu. */
+export function wealthHistory(events: Iterable<LedgerEvent>, accountIds: Iterable<string>, quotes: Closes = {}): WealthDay[] {
   const kept = new Set(accountIds);
   const operations = activeOperations(events).filter((e) => kept.has(e.payload.accountId));
   // Un compte qui commence par un solde existait avant MTM. Un compte qui commence par un versement part de zéro.
@@ -27,17 +28,24 @@ export function wealthHistory(events: Iterable<LedgerEvent>, accountIds: Iterabl
     if (!opened.has(accountId))
       opened.set(accountId, { date: e.date, amount: e.type === "balance" ? new Decimal(e.payload.amount).times(e.payload.rate) : zero });
   }
-  const days: WealthDay[] = [];
-  computePortfolio(operations, (date, values) => {
-    const added = [...opened].filter(([, o]) => o.date === date);
-    days.push({
-      date,
-      total: [...values.values()].reduce((a, b) => a.plus(b), zero),
-      added: added.map(([id]) => id),
-      addedAmount: added.reduce((sum, [, o]) => sum.plus(o.amount), zero),
+  const states: { date: string; cash: Decimal; held: Position[] }[] = [];
+  computePortfolio(operations, {}, (date, cash, held) => states.push({ date, cash, held }));
+  return states.flatMap(({ date, cash, held }, i) => {
+    const next = states[i + 1]?.date ?? "9999";
+    const sessions = held.flatMap((p) => (quotes[p.asset.id] ?? []).flatMap(([d]) => (d > date && d < next ? [d] : [])));
+    return [date, ...[...new Set(sessions)].sort()].map((d): WealthDay => {
+      const added = d === date ? [...opened].filter(([, o]) => o.date === d) : [];
+      return {
+        date: d,
+        total: held.reduce((sum, p) => {
+          const price = closeAt(quotes[p.asset.id], d);
+          return sum.plus(price ? p.quantity.times(price.close) : p.cost);
+        }, cash),
+        added: added.map(([id]) => id),
+        addedAmount: added.reduce((sum, [, o]) => sum.plus(o.amount), zero),
+      };
     });
   });
-  return days;
 }
 
 /**
