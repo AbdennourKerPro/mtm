@@ -1,3 +1,5 @@
+import { costOver } from "./comparison.ts";
+import { SAMPLE } from "./decisions.ts";
 import type { FlowView } from "./flows.ts";
 import { buildPlan, type Plan, type Profile, type Reserves } from "./plan.ts";
 import { type Account, inEuros, type Portfolio } from "./portfolio.ts";
@@ -22,19 +24,31 @@ export interface Change {
   monthly?: number;
   lump?: Lump;
   goal?: { amount: number; years?: number };
+  fees?: { monthly?: number; options: FeeOption[] };
+}
+/** Une façon d'investir ou une plateforme, réduite à ses frais. */
+export interface FeeOption {
+  name: string;
+  /** En % par an de ce qui est placé, droits de garde compris. */
+  yearly: number;
+  /** En euros par achat mensuel. */
+  perOrder: number;
 }
 
 const HORIZONS = ["court", "moyen", "long"] as const;
 const REACTIONS = ["vendre", "attendre", "racheter"] as const;
 const PLACES = ["livrets", "placements"] as const;
 const ORIGINS = ["compte courant", "argent nouveau"] as const;
+const FEE_YEARS = [5, 10, 20] as const;
+const FEE_OPTIONS = 4;
+const NAME_LIMIT = 60;
 const amount = (description: string) => ({ type: "number", description });
 
 /** L'outil que Claude peut demander. MTM fait le calcul et ne lui rend que des montants arrondis. */
 export const WHAT_IF_TOOL = {
   name: "simuler",
   description:
-    "Refait le plan et la projection de MTM avec un changement, et les compare à aujourd'hui. À utiliser pour toute question « et si », ou pour savoir quand une somme sera atteinte. Rien n'est modifié dans l'application. Ne remplis que ce qui change : le reste garde la valeur d'aujourd'hui. Les montants sont en euros.",
+    "Refait le plan et la projection de MTM avec un changement, et les compare à aujourd'hui. À utiliser pour toute question « et si », pour savoir quand une somme sera atteinte, ou pour comparer des frais sur 5, 10 et 20 ans. Rien n'est modifié dans l'application. Ne remplis que ce qui change : le reste garde la valeur d'aujourd'hui. Les montants sont en euros.",
   input_schema: {
     type: "object" as const,
     additionalProperties: false,
@@ -51,11 +65,51 @@ export const WHAT_IF_TOOL = {
       somme_depuis: { type: "string", enum: ORIGINS, description: "D'où vient cette somme : d'un compte courant suivi par MTM, ou d'argent nouveau comme une prime. À remplir avec somme_unique." },
       objectif: amount("Patrimoine total à atteindre."),
       objectif_annees: { type: "integer", description: "Dans combien d'années atteindre l'objectif, de 1 à 10. Facultatif." },
+      frais: {
+        type: "object",
+        additionalProperties: false,
+        required: ["options"],
+        description: "Compare les frais cumulés de plusieurs façons d'investir, plateformes ou fonds, avec un achat par mois. Prends les tarifs dans les comparatifs de MTM, ou ceux que la personne donne.",
+        properties: {
+          versement: amount("Placé chaque mois. À remplir seulement si la personne donne une autre somme que celle de son plan."),
+          options: {
+            type: "array",
+            minItems: 1,
+            maxItems: FEE_OPTIONS,
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["nom", "annuels", "par_achat"],
+              properties: {
+                nom: { type: "string", description: `Nom court, ${NAME_LIMIT} caractères au plus.` },
+                annuels: { type: "number", description: "Frais annuels en % : ceux du fonds, plus les droits de garde de la plateforme." },
+                par_achat: amount("Frais d'un achat de ce montant, zéro s'il n'y en a pas."),
+              },
+            },
+          },
+        },
+      },
     },
   },
 };
 
 const MOST = 10_000_000;
+function parseFees(input: unknown): Change["fees"] | string {
+  const { versement, options, ...rest } = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const within = (x: unknown, most: number): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= most;
+  if (Object.keys(rest).length > 0) return `Champ inconnu dans frais : ${Object.keys(rest)[0]}.`;
+  if (versement !== undefined && (!within(versement, MOST) || versement === 0)) return "versement doit être un montant positif.";
+  if (!Array.isArray(options) || options.length === 0 || options.length > FEE_OPTIONS) return `options doit contenir de 1 à ${FEE_OPTIONS} lignes.`;
+  const read: FeeOption[] = [];
+  for (const o of options as (Record<string, unknown> | null)[]) {
+    const name = typeof o?.nom === "string" ? o.nom.replace(/\s+/g, " ").trim() : "";
+    if (!name || name.length > NAME_LIMIT) return `nom doit faire de 1 à ${NAME_LIMIT} caractères.`;
+    if (!within(o!.annuels, 10)) return "annuels doit être un pourcentage entre 0 et 10.";
+    if (!within(o!.par_achat, 1000)) return "par_achat doit être un montant entre 0 et 1 000 €.";
+    read.push({ name, yearly: o!.annuels, perOrder: o!.par_achat });
+  }
+  return { ...(versement === undefined ? {} : { monthly: versement }), options: read };
+}
 /** Contrôle la demande de Claude. Renvoie un texte s'il faut la corriger. */
 export function parseChange(input: unknown): Change | string {
   if (!input || typeof input !== "object" || Array.isArray(input)) return "Demande illisible.";
@@ -77,6 +131,9 @@ export function parseChange(input: unknown): Change | string {
   if (years !== undefined && (!Number.isInteger(years) || (years as number) < 1 || (years as number) > YEARS[2] || v.objectif === undefined))
     return `objectif_annees doit être un nombre entier de 1 à ${YEARS[2]}, avec un objectif.`;
 
+  const fees = v.frais === undefined ? undefined : parseFees(v.frais);
+  if (typeof fees === "string") return fees;
+
   const profile: Change["profile"] = {};
   if (v.revenus !== undefined) profile.income = v.revenus as number;
   if (v.depenses !== undefined) profile.expenses = v.depenses as number;
@@ -89,6 +146,7 @@ export function parseChange(input: unknown): Change | string {
     ...(v.versement_mensuel !== undefined ? { monthly: v.versement_mensuel as number } : {}),
     ...(v.somme_unique !== undefined ? { lump: { amount: v.somme_unique as number, to: v.somme_vers as Lump["to"], fromCurrent: v.somme_depuis === "compte courant" } } : {}),
     ...(v.objectif !== undefined ? { goal: { amount: v.objectif as number, ...(years !== undefined ? { years: years as number } : {}) } } : {}),
+    ...(fees ? { fees } : {}),
   };
 }
 
@@ -170,12 +228,26 @@ function needed(v: View, h: Hypothesis, goal: number, years: number): number | n
   return 10 * high;
 }
 
+/** Les frais payés, au même calcul que les écrans qui comparent plateformes et fonds. */
+function describeFees({ monthly: given, options }: NonNullable<Change["fees"]>, plan: Plan, total: number | undefined): string[] {
+  const planned = Math.round(total === undefined ? plan.monthlyEquity : total * plan.equityShare);
+  const monthly = given ?? (planned || SAMPLE);
+  const n = (v: number) => v.toLocaleString("fr-FR");
+  return [
+    `Frais cumulés avec ${about(monthly)} placés chaque mois${given === undefined && !planned ? ", pris en exemple" : ""} :`,
+    ...options.map((o) => `- ${o.name}, ${n(o.yearly)} % par an et ${n(o.perOrder)} € par achat : ${FEE_YEARS.map((y) => `${about(costOver({ monthly, yearly: o.yearly, perOrder: o.perOrder }, y))} sur ${y} ans`).join(", ")}`),
+    `Calcul de frais seulement, si les placements rapportent ${HYPOTHESES.mid} % par an : une hypothèse, pas une prévision. Les tarifs peuvent changer.`,
+  ];
+}
+
 /** Le texte rendu à Claude, montré tel quel sous sa réponse. Aucun montant exact n'y figure. */
 export function whatIf(i: Inputs, change: Change): string {
   const now = today(i);
   const then = changed(i, change, now);
-  const { lump, goal } = change;
+  const { lump, goal, fees } = change;
   const compared = Object.keys(change.profile).length > 0 || change.monthly !== undefined || lump !== undefined;
+  const costs = fees ? describeFees(fees, then.plan, change.monthly) : [];
+  if (fees && !compared && !goal) return costs.join("\n");
   const row = (name: string, read: (v: View) => string) => {
     const [before, after] = [read(now), read(then)];
     return `- ${name} : ${!compared ? before : before === after ? `${before}, sans changement` : `${after}, contre ${before} aujourd'hui`}`;
@@ -212,5 +284,5 @@ export function whatIf(i: Inputs, change: Change): string {
   }
   if (!then.projection || !now.projection) lines.push(STUCK);
   if (then.projection?.capped) lines.push("Une partie dépasse le plafond des livrets : elle est comptée sans intérêts.");
-  return [...lines, NOTES].join("\n");
+  return [...lines, NOTES, ...costs].join("\n");
 }

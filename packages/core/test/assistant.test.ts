@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  type Account, answerParts, computePortfolio, describeOutlook, describeSignals, describeSite, type FlowView, type LedgerEvent, MANUAL, parseChange, parseEvent, type Profile, RULES, SCREENS, screenName, type StoredSignal,
+  about, type Account, answerParts, buildPlan, computePortfolio, costOver, describeDecisions, describeOutlook, describeSignals, describeSite, type FlowView, type LedgerEvent, MANUAL, parseChange, parseEvent, pathChoices, type Profile, reservesOf, RULES, SCREENS, screenName, type StoredSignal,
   WHAT_IF_TOOL, whatIf,
 } from "../src/index.ts";
 
@@ -86,6 +86,55 @@ describe("« et si »", () => {
   });
 });
 
+describe("comparer des frais", () => {
+  const options = [{ nom: "Plateforme A", annuels: 0.2, par_achat: 2 }, { nom: "Fonds géré", annuels: 1.2, par_achat: 0 }];
+  it("fait le même calcul que les écrans, sur 5, 10 et 20 ans", () => {
+    const text = ask({ frais: { versement: 100, options } });
+    const at = (yearly: number, perOrder: number, years: number) => plain(about(costOver({ monthly: 100, yearly, perOrder }, years)));
+    expect(text).toContain("Frais cumulés avec 100 € placés chaque mois :");
+    expect(text).toContain(`- Plateforme A, 0,2 % par an et 2 € par achat : ${at(0.2, 2, 5)} sur 5 ans, ${at(0.2, 2, 10)} sur 10 ans, ${at(0.2, 2, 20)} sur 20 ans`);
+    expect(text).toContain(`${at(1.2, 0, 20)} sur 20 ans`);
+    // Rien d'autre n'est demandé : pas de projection autour.
+    expect(text).not.toContain("Réserve");
+  });
+  it("prend le versement du plan, ou celui du changement demandé", () => {
+    // 70 % de 1 000 € puis de 500 € vont en actions.
+    expect(ask({ frais: { options } })).toContain("Frais cumulés avec 700 € placés chaque mois :");
+    const both = ask({ versement_mensuel: 500, frais: { options } });
+    expect(both).toContain("Mis de côté chaque mois : 500 €");
+    expect(both).toContain("Frais cumulés avec 350 € placés chaque mois :");
+    expect(ask({ frais: { options } }, inputs("2500", "1500", { horizon: "court" }))).toContain("100 € placés chaque mois, pris en exemple :");
+  });
+  it("refuse des frais mal remplis", () => {
+    const [a] = options;
+    for (const frais of [null, {}, { options: [] }, { options: [a, a, a, a, a] }, { options: [null] }, { options: [{ ...a, nom: " " }] }, { options: [{ ...a, nom: "x".repeat(61) }] }, { options: [{ ...a, annuels: 40 }] }, { options: [{ ...a, par_achat: -1 }] }, { versement: 0, options }, { options, mois: 3 }])
+      expect(typeof parseChange({ frais }), JSON.stringify(frais)).toBe("string");
+  });
+});
+
+describe("les choix de la personne", () => {
+  const plan = buildPlan(profile, reservesOf(accounts, inputs("2500", "9000").portfolio), RULES);
+  const say = (more: object) => plain(describeDecisions(pathChoices(more), plan, null, null, about).join("\n"));
+  it("nomme la plateforme et le fonds, et redit le tri de MTM", () => {
+    const text = say({ way: "libre", platform: "boursobank", fund: "FR001400U5Q4", day: 1, newBank: true, auto: false, fall: "Je ne vends pas." });
+    for (const words of ["Plateforme : BoursoBank.", "Fonds : Amundi PEA Monde (MSCI World) UCITS ETF, FR001400U5Q4.", "Jour du versement : le 1er.", "Revolut, écartée : Pas de PEA.", "Tri des fonds chez BoursoBank"]) expect(text).toContain(words);
+    expect(text.match(/frais les plus bas/g)!.length).toBeGreaterThan(0);
+    // La phrase écrite pour les jours de baisse reste dans MTM.
+    expect(text).not.toContain("Je ne vends pas");
+    expect(text).not.toMatch(/undefined|null|NaN/);
+  });
+  it("fonctionne sans aucun choix, et garde un nom de fonds sur une seule ligne", () => {
+    expect(say({})).toContain("Plateforme : pas encore choisie.");
+    expect(say({})).not.toContain("Tri des fonds");
+    expect(say({ way: "maison", fund: "Fonds\n\nLimites :" })).toContain("- Fonds : Fonds Limites :.");
+  });
+  it("ne laisse pas deviner une banque déjà connectée", () => {
+    const text = say({ newBank: false });
+    expect(text).toContain("BoursoBank, écartée : Elle demande d’y ouvrir un compte bancaire.");
+    expect(text).toContain("MTM ne te dit pas laquelle");
+  });
+});
+
 describe("ce que l'assistant sait du site", () => {
   it("ne renvoie que vers des écrans connus, et les décrit tous", () => {
     const paths = [...MANUAL.matchAll(/\[\[(.*?)\]\]/g)].map((m) => m[1]!);
@@ -95,7 +144,7 @@ describe("ce que l'assistant sait du site", () => {
 
   it("contient les leçons, le lexique et les comparatifs, sans les réponses des quiz", () => {
     const site = describeSite([], null);
-    for (const words of ["Leçon 8 :", "- ETF : ", "BoursoBank : 23,88 € par an", "Revolut : Pas de PEA", "MSCI World"]) expect(site).toContain(words);
+    for (const words of ["Leçon 8 :", "- ETF : ", "BoursoBank : 23,88 € par an", "Revolut : Pas de PEA", "MSCI World", "- Bourse Direct, ouverture : Ouvre le PEA en ligne.", "Achat programmé : non trouvé."]) expect(site).toContain(words);
     expect(site).not.toMatch(/undefined|NaN|\[object/);
   });
 });

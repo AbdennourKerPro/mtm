@@ -76,16 +76,16 @@ Toutes les demi-heures, le Worker (`apps/worker/src/schedule.ts`) dépose des de
 
 Les consignes et le contrôle des réponses sont dans `apps/worker/src/writers.ts`. Une réponse hors format est rejetée, un fait sans page réellement lue sur un domaine autorisé est écarté, et les montants de la personne sont toujours insérés par le code. Les travaux qui cherchent sur Internet ne reçoivent rien de personnel. Sans conseil valide, les écrans affichent leurs textes calculés. L'accueil montre l'état de chaque travail et les jetons consommés.
 
-Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis par type de compte, placements au prix d'achat et à la valeur du jour, revenus et dépenses, résultats du plan), `describeActive` (niveau et journal fictif) et `describeFlows` (entrées, sorties et épargne des trois derniers mois complets, arrondies). Le bilan du mois reçoit aussi le type des faits remarqués, sans nom, montant ni date. Le texte exact est affiché dans l'application. Ni nom de banque ou de compte, ni revenu fiscal, ni journal réel, ni libellé d'un mouvement. Rien de tout cela n'est écrit dans les journaux de Cloudflare.
+Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis par type de compte, placements au prix d'achat et à la valeur du jour, revenus et dépenses, résultats du plan), `describeActive` (niveau et journal fictif) et `describeFlows` (entrées, sorties et épargne des trois derniers mois complets, arrondies). Le bilan du mois reçoit aussi le type des faits remarqués, sans nom, montant ni date. Le texte exact est affiché dans l'application. Ni nom de banque connectée ou de compte, ni revenu fiscal, ni journal réel, ni libellé d'un mouvement. Rien de tout cela n'est écrit dans les journaux de Cloudflare.
 
 ### Assistant
 
 `apps/worker/src/assistant.ts` envoie à chaque question deux textes :
 
-- **Le site**, le même pour tous et gardé cinq minutes en cache chez Anthropic : mode d'emploi, lexique, leçons sans les réponses des quiz, comparatifs (`packages/core/src/manual.ts`). Quand un écran change, relire `MANUAL` : un test vérifie que chaque bouton ou titre cité entre « » existe encore dans le code.
-- **La situation**, affichée telle quelle dans l'écran : totaux arrondis, projection, geste en cours (sans le nom de la plateforme ni du fonds), conseils en cours, nouvelles du carnet sans montant ni nom.
+- **Le site**, le même pour tous et gardé cinq minutes en cache chez Anthropic : mode d'emploi, lexique, leçons sans les réponses des quiz, comparatifs, démarches des plateformes (`packages/core/src/manual.ts`). Quand un écran change, relire `MANUAL` : un test vérifie que chaque bouton ou titre cité entre « » existe encore dans le code.
+- **La situation**, affichée telle quelle dans l'écran : totaux arrondis, projection, geste en cours, choix du parcours avec le nom de la plateforme et du fonds (`decisions.ts`, seulement quand une question est posée), versement du mois, conseils en cours, nouvelles du carnet sans montant ni nom.
 
-Pour un « et si », Claude appelle l'outil `simuler`. MTM refait le plan et la projection (`packages/core/src/whatif.ts`), affiche le texte rendu à Claude et n'enregistre rien. Quatre calculs au plus par question. Claude désigne un écran par `[[/comptes]]`, que l'application change en lien si l'adresse est connue. Le coût affiché est estimé d'après les jetons consommés et les tarifs inscrits dans `PRICES`.
+Pour un « et si », Claude appelle l'outil `simuler`. MTM refait le plan et la projection, ou compare des frais sur 5, 10 et 20 ans (`packages/core/src/whatif.ts`), affiche le texte rendu à Claude et n'enregistre rien. Quatre calculs au plus par question. Claude désigne un écran par `[[/comptes]]`, que l'application change en lien si l'adresse est connue. Le coût affiché est estimé d'après les jetons consommés et les tarifs inscrits dans `PRICES`.
 
 ## Projection
 

@@ -90,7 +90,7 @@ describe("assistant", () => {
     expect(situation).toMatch(/Compte courant : 1\s230 €/);
     // Un compte qui n'est plus suivi ne compte pas.
     expect(situation).not.toContain("PEA :");
-    // « LCL » figure dans le comparatif public des plateformes, jamais dans ce qui parle de la personne.
+    // « LCL » figure dans les textes publics. Ce qui parle de la personne ne dit pas que c'est sa banque.
     expect(JSON.stringify([body.system[1], body.messages])).not.toContain("LCL");
     for (const word of ["Ancien", "moi@example.com", "1234"]) expect(JSON.stringify(body)).not.toContain(word);
   });
@@ -126,10 +126,22 @@ describe("assistant", () => {
     const { situation } = (await (await send("/assistant")).json()) as any;
     expect(situation).toContain("Projection de MTM, en mettant 500 €");
     expect(situation).toContain("Ton accord avec une de tes banques se termine");
-    expect(situation).not.toContain("LCL");
+    // Dans le tri public des plateformes, « LCL » ne dit pas que c'est sa banque. Le carnet, lui, ne la nomme pas.
+    expect(situation.slice(situation.indexOf("Carnet de route"))).not.toContain("LCL");
     await chunks(await send("/assistant", { messages: [{ role: "user", text: "C'est quoi ce chiffre ?", from: "/comptes" }] }));
     expect(calls[0]!.body.messages[0].content).toBe("Écran ouvert : Comptes.\n\nC'est quoi ce chiffre ?");
     expect((await send("/assistant", { messages: [{ role: "user", text: "x", from: "/admin" }] })).status).toBe(400);
+  });
+
+  it("connaît la plateforme et le fonds choisis, quand une question est posée", async () => {
+    await describeMe({ taxIncome: 60000, taxParts: 1 });
+    await send("/sync", { cursor: 0, events: [], documents: [{ key: "parcours", updatedAt: "2026-12-01T10:00:00.000Z", body: { done: [], way: "libre", platform: "fortuneo", fund: "FR001400U5Q4", day: 5, fall: "Je garde tout." } }] });
+    await chunks(await ask("Comment ouvrir mon PEA ?"));
+    const [site, person] = calls[0]!.body.system.map((b: { text: string }) => b.text);
+    expect(person).toContain("Plateforme : Fortuneo.");
+    expect(person).toContain("FR001400U5Q4");
+    expect(site).toContain("- Fortuneo, ouverture :");
+    expect(JSON.stringify(calls[0]!.body)).not.toContain("Je garde tout");
   });
 
   it("calcule un « et si », le montre, et renvoie la réflexion inchangée", async () => {

@@ -15,7 +15,9 @@ import {
   describeFlows,
   describeOutlook,
   describeLadder,
+  describeDecisions,
   describePath,
+  monthCard,
   describeRules,
   describeSignals,
   describeSite,
@@ -154,11 +156,12 @@ const describeNews = (n: News) => `${n.title} ${n.summary}${n.day ? ` (${n.day})
  * `site` ne contient que des textes publics de l'application.
  */
 export async function assistantContext(db: D1Database, now: Date) {
-  const [facts, landmarks, advice, comparison, signals] = await Promise.all([
+  const [facts, landmarks, advice, comparison, procedures, signals] = await Promise.all([
     readFacts(db),
     readContent<Landmarks>(db, "reperes"),
     readContent<Advice>(db, "conseils"),
     readContent<Comparison>(db, "comparatifs"),
+    readContent<Procedure[]>(db, "demarches"),
     readSignals(db, now),
   ]);
   const s = await readState(db, now, currentRules(facts));
@@ -173,7 +176,7 @@ export async function assistantContext(db: D1Database, now: Date) {
     situationOf(s),
     ...describeFlows(s.flows),
     ...(inputs && s.accounts.length > 0 ? ["", ...describeOutlook(inputs)] : []),
-    ...(s.long ? ["", ...describePath(s.long.path, s.long.context, about), "", ...describeLadder(savingsLadder(s.long.context.plan, s.long.context.reserves, s.rules), about)] : []),
+    ...(s.long ? ["", ...describePath(s.long.path, s.long.context, about), "", ...describeDecisions(s.choices, s.long.context.plan, comparison?.body ?? null, monthCard({ ...s.long.context, accounts: s.accounts, events: s.events, flows: s.flows, today: s.today }), about), "", ...describeLadder(savingsLadder(s.long.context.plan, s.long.context.reserves, s.rules), about)] : []),
     ...(guide ? [`Mode d'emploi de ce geste, rédigé par Claude : ${guide.why} ${guide.how.join(" ")}${guide.watch ? ` À surveiller : ${guide.watch}` : ""}`] : []),
     "",
     ...describeActive(s.progress, s.journey, s.trades, s.today),
@@ -184,7 +187,7 @@ export async function assistantContext(db: D1Database, now: Date) {
     ...(current?.review ? [`- Bilan de la semaine. Bien fait : ${current.review.good} À corriger : ${current.review.fix} À travailler : ${current.review.next}`] : []),
     ...(recent.length > 0 ? ["", ...recent] : []),
   ].join("\n");
-  return { situation, rules: s.rules, site: describeSite(facts, comparison?.body ?? null), inputs } satisfies Knowledge;
+  return { situation, rules: s.rules, site: describeSite(facts, comparison?.body ?? null, procedures?.body), inputs } satisfies Knowledge;
 }
 
 async function askAdvice(db: D1Database, s: State): Promise<string> {

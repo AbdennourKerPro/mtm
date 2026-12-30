@@ -255,9 +255,8 @@ export function gestureText(id: GestureId, { plan, reserves, rules, choices }: P
   }
 }
 
-/** Ce que l'assistant sait du parcours. Ni le nom de la plateforme ni celui du fonds n'y sont : seulement s'ils sont choisis. */
+/** Où en est la personne dans le parcours, pour l'assistant. Ses choix sont décrits par `describeDecisions`. */
 export function describePath(path: Path, context: PathContext, format: (v: number) => string): string[] {
-  const { choices } = context;
   if (!path.current) return ["Parcours à long terme : toutes les étapes sont faites."];
   const { step, gesture } = path.current;
   const { title, text } = gestureText(gesture, context, format);
@@ -265,6 +264,5 @@ export function describePath(path: Path, context: PathContext, format: (v: numbe
     `Parcours à long terme. ${placeOf(path, gesture)}, celui que MTM montre maintenant : « ${title} » [[${gesturePath(gesture)}]]. ${text}`,
     "Gestes de cette étape :",
     ...path.steps.find((s) => s.id === step)!.gestures.map((g) => `- ${GESTURE_NAMES[g.id]} : ${g.done ? "fait" : g.id === gesture ? "en cours" : "ensuite"}`),
-    `Façon d'investir : ${choices.way ? WAYS[choices.way].name : "pas encore choisie"}. Plateforme : ${choices.platform ? "choisie, nom non transmis" : "pas encore choisie"}. Fonds : ${choices.fund ? "choisi, nom non transmis" : "pas encore choisi"}. Jour du versement : ${choices.day ? "fixé" : "pas encore fixé"}.`,
   ];
 }
