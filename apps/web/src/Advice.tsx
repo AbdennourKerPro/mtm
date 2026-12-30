@@ -73,7 +73,7 @@ export function Review({ bundle, askAbout }: { bundle: AdviceBundle | null; askA
   );
 }
 
-const NAMES: Record<JobReport["kind"], string> = { reperes: "Repères et nouveautés", conseils: "Conseils de la semaine", comparatifs: "Tarifs des plateformes et des fonds" };
+const NAMES: Record<JobReport["kind"], string> = { reperes: "Repères et nouveautés", conseils: "Conseils de la semaine", comparatifs: "Tarifs des plateformes et des fonds", bilan: "Bilan du mois" };
 const STATES: Record<JobReport["state"], string> = {
   attente: "En attente d’envoi",
   envoi: "Envoi en cours",
@@ -113,8 +113,14 @@ export function AdviceByline({ bundle }: { bundle: AdviceBundle | null }) {
       {open === "sent" && (
         <Dialog title="Ce qui a été envoyé à Claude" onClose={() => setOpen(null)}>
           <div className="sent">
-            <p>Voici le texte exact. Ton argent réel y est arrondi à la dizaine d’euros, ta simulation y figure en entier. MTM n’y met ni ton nom, ni tes banques, ni ton revenu fiscal.</p>
+            <p>Voici le texte exact. Ton argent réel y est arrondi à la dizaine d’euros, ta simulation y figure en entier. De tes mouvements, il n’y a que des totaux par mois. MTM n’y met ni ton nom, ni tes banques, ni ton revenu fiscal.</p>
             <pre tabIndex={0}>{bundle.sent}</pre>
+            {bundle.sentReview && (
+              <>
+                <p>Et pour le dernier bilan du mois :</p>
+                <pre tabIndex={0}>{bundle.sentReview}</pre>
+              </>
+            )}
             <p>Les recherches sur Internet se font à part, sans aucune de ces données. Anthropic conserve les échanges 30 jours au plus, sauf abus ou obligation légale.</p>
           </div>
         </Dialog>

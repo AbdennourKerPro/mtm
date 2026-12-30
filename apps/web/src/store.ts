@@ -8,6 +8,7 @@ import {
   DEFAULT_NOTIFICATIONS,
   type LedgerEvent,
   type NotificationSettings,
+  moveRules,
   notificationSettings,
   type Order,
   type Profile,
@@ -170,6 +171,14 @@ export const saveNotifications = (settings: NotificationSettings) => saveDocumen
 export function toggleDone(lane: WeekLog["done"][number]) {
   const { done } = snapshot.week;
   return saveDocument(weekKey(), { done: done.includes(lane) ? done.filter((d) => d !== lane) : [...done, lane] } satisfies WeekLog);
+}
+
+/** Une correction change les totaux calculés par le serveur : on les relit aussitôt. */
+export async function saveMoveRule(key: string, rule: string) {
+  const saved = (await (await database).get("documents", "mouvements"))?.body;
+  await saveDocument("mouvements", { ...moveRules(saved), [key]: rule });
+  await synchronize();
+  await loadAdvice(true);
 }
 
 /** Le solde constaté remplace le précédent. Un compte en devise garde le dernier cours connu. */

@@ -1,8 +1,9 @@
-import { type BankChoice, type BankConnection, type BankSwitch, computePortfolio, type SwitchStepId, switchSteps, type SwitchTask } from "@mtm/core";
+import { type BankChoice, type BankConnection, type BankSwitch, computePortfolio, switchMoves, type SwitchStepId, switchSteps, type SwitchTask } from "@mtm/core";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { ConnectDialog } from "./Connect.tsx";
 import { Dialog, Field } from "./Form.tsx";
 import { saveAccount, saveSwitch, type Snapshot } from "./store.ts";
-import { fetchChoices, startConnection } from "./useBanks.ts";
+import { fetchChoices } from "./useBanks.ts";
 
 const LINKING = "https://enablebanking.com/cp/applications";
 const MOVING = "https://www.economie.gouv.fr/particuliers/gerer-mon-argent/gerer-mon-budget-et-mon-epargne/comment-changer-de-banque";
@@ -56,11 +57,13 @@ export function StartSwitch({ connections, onClose }: { connections: BankConnect
 }
 
 export function SwitchSteps({ current, store, connections, disconnect }: { current: BankSwitch; store: Snapshot; connections: BankConnection[]; disconnect: (id: string) => Promise<void> }) {
-  const [ending, setEnding] = useState<"stop" | "forget" | null>(null);
+  const [ending, setEnding] = useState<"connect" | "stop" | "forget" | null>(null);
   const [error, setError] = useState("");
   const { from, to } = current;
   const steps = useMemo(() => switchSteps(current, connections, store.accounts, computePortfolio(store.events)), [current, connections, store.accounts, store.events]);
   const now = steps.find((s) => !s.done)!;
+  const flows = store.advice?.flows ?? null;
+  const seen = flows && connections.some((c) => c.moves && (c.bank === from || c.bank === to)) ? switchMoves(current, connections, flows) : null;
   const tick = (task: SwitchTask, on: boolean) => void saveSwitch({ ...current, done: on ? [...current.done, task] : current.done.filter((t) => t !== task) });
 
   const texts: Record<SwitchStepId, { title: string; text: ReactNode; action?: ReactNode }> = {
@@ -76,7 +79,7 @@ export function SwitchSteps({ current, store, connections, disconnect }: { curre
         </>
       ),
       action: (
-        <button type="button" onClick={() => startConnection(to).catch((e: Error) => setError(e.message))}>
+        <button type="button" onClick={() => setEnding("connect")}>
           Connecter {to}
         </button>
       ),
@@ -90,6 +93,8 @@ export function SwitchSteps({ current, store, connections, disconnect }: { curre
             aide à la mobilité bancaire
           </a>{" "}
           à {to}. C’est gratuit, et elle prévient à ta place ceux qui te versent ou te prélèvent de l’argent. Compte 22 jours ouvrés au plus.
+          {seen && seen.left.length > 0 && ` Encore payés depuis ${from} : ${seen.left.map((r) => r.name).join(", ")}.`}
+          {seen?.payArrived && ` Ta paie arrive déjà chez ${to}.`}
         </>
       ),
       action: (
@@ -171,6 +176,7 @@ export function SwitchSteps({ current, store, connections, disconnect }: { curre
           Abandonner ce suivi
         </button>
       </div>
+      {ending === "connect" && <ConnectDialog bank={to} moves={connections.find((c) => c.bank === from)?.moves ?? false} onClose={() => setEnding(null)} />}
       {ending === "stop" && (
         <Dialog title={`Ne plus suivre ${from} ?`} onClose={() => setEnding(null)}>
           <p>MTM se déconnecte de {from} et sort ses comptes des totaux. Leur historique est gardé, et tu peux les remettre depuis « Comptes qui ne sont plus suivis ».</p>

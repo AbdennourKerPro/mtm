@@ -2,11 +2,12 @@ import { type AdviceBundle, daysBetween, pressing, renderSignal, type StoredSign
 import { type ReactNode, useEffect, useState } from "react";
 import { BalanceForm } from "./AccountForm.tsx";
 import { Source } from "./Advice.tsx";
+import { ConnectDialog } from "./Connect.tsx";
 import { day } from "./format.ts";
 import { useNotifications } from "./notifications.ts";
 import { follow } from "./router.ts";
-import { markRead, type Snapshot } from "./store.ts";
-import { startConnection } from "./useBanks.ts";
+import { ProfileForm } from "./ProfileForm.tsx";
+import { addBalance, markRead, type Snapshot } from "./store.ts";
 
 interface Entry {
   key: string;
@@ -43,30 +44,49 @@ export function entriesOf(bundle: AdviceBundle | null): Entry[] {
 
 /** Le bouton d'un signal fait le geste, ou ouvre l'écran où le faire. */
 function SignalAction({ signal, store, className }: { signal: StoredSignal; store: Snapshot; className?: string }) {
-  const [balancing, setBalancing] = useState(false);
-  const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
   const { link, label } = renderSignal(signal, { amounts: true });
-  const account = signal.kind === "pointage" ? store.accounts.find((a) => a.id === signal.data.id) : undefined;
+  const account = signal.kind === "pointage" || signal.kind === "virement" ? store.accounts.find((a) => a.id === signal.data.id) : undefined;
   if (signal.kind === "accord")
     return (
       <>
-        <button type="button" className={className} onClick={() => startConnection(String(signal.data.bank)).catch((e: Error) => setError(e.message))}>
+        <button type="button" className={className} onClick={() => setOpen(true)}>
           {label}
         </button>
-        {error && <p role="alert">{error}</p>}
+        {open && <ConnectDialog bank={String(signal.data.bank)} moves={Boolean(store.advice?.flows)} onClose={() => setOpen(false)} />}
+      </>
+    );
+  if (signal.kind === "profil" && store.profile)
+    return (
+      <>
+        <button type="button" className={className} onClick={() => setOpen(true)}>
+          {label}
+        </button>
+        {open && <ProfileForm profile={{ ...store.profile, expenses: Number(signal.data.expenses) }} onClose={() => setOpen(false)} />}
       </>
     );
   if (account)
     return (
       <>
-        <button type="button" className={className} onClick={() => setBalancing(true)}>
-          {label}
-        </button>
-        {balancing && (
+        {signal.kind === "virement" ? (
+          <>
+            <button type="button" className={className} onClick={() => void addBalance(account.id, String(signal.data.balance)).then(() => markRead([signal.key]))}>
+              {label}
+            </button>
+            <button type="button" className={className ? "link" : "quiet"} onClick={() => setOpen(true)}>
+              Autre montant
+            </button>
+          </>
+        ) : (
+          <button type="button" className={className} onClick={() => setOpen(true)}>
+            {label}
+          </button>
+        )}
+        {open && (
           <BalanceForm
             account={account}
             onClose={(saved) => {
-              setBalancing(false);
+              setOpen(false);
               if (saved) void markRead([signal.key]);
             }}
           />
@@ -80,7 +100,7 @@ function SignalAction({ signal, store, className }: { signal: StoredSignal; stor
   );
 }
 
-function Entries({ entries, store }: { entries: Entry[]; store: Snapshot }) {
+function Entries({ entries, store, brief }: { entries: Entry[]; store: Snapshot; brief?: boolean }) {
   // Vu ici : inutile d'en faire une notification. Un geste, lui, reste à faire.
   const seen = entries.flatMap(({ signal: s }) => (s?.urgency === "info" && !s.readAt ? [s.key] : [])).join("\n");
   useEffect(() => {
@@ -96,6 +116,18 @@ function Entries({ entries, store }: { entries: Entry[]; store: Snapshot }) {
           </p>
           <h3>{e.title}</h3>
           <p>{e.text}</p>
+          {e.signal?.kind === "bilan" &&
+            (brief ? (
+              <a href="/carnet" onClick={follow}>
+                Lire le bilan
+              </a>
+            ) : (
+              <>
+                <p>{e.signal.data.good}</p>
+                <p>{e.signal.data.adjust}</p>
+                <small>Rédigé par Claude à partir de tes totaux du mois, arrondis.</small>
+              </>
+            ))}
           {e.source && <Source url={e.source.url} readOn={e.source.readOn} />}
           {isTodo(e.signal) && (
             <div className="actions">
@@ -136,7 +168,7 @@ export function LogSection({ store, except }: { store: Snapshot; except: string 
   return (
     <section className="log">
       <h2>Carnet de route</h2>
-      <Entries entries={entries.slice(0, ON_HOME)} store={store} />
+      <Entries entries={entries.slice(0, ON_HOME)} store={store} brief />
       <div className="byline">
         {entries.length > ON_HOME && (
           <a href="/carnet" onClick={follow}>

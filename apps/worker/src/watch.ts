@@ -1,8 +1,9 @@
-import { choosePush, currentRules, type Fact, notificationSettings, renderSignal, type Signal, type StoredSignal, watch } from "@mtm/core";
+import { type Advice, choosePush, currentRules, type Fact, type MonthReview, notificationSettings, renderSignal, type Signal, type StoredSignal, watch, type WeekLog, weekOf } from "@mtm/core";
 import { listConnections } from "./bank.ts";
 import { parisDay, readContent, writeContent } from "./contents.ts";
 import { push, type PushMessage, type Subscription, vapid } from "./push.ts";
-import { readState } from "./state.ts";
+import { readState, type State } from "./state.ts";
+import { sync } from "./sync.ts";
 
 interface Row {
   key: string;
@@ -50,10 +51,11 @@ const UNDATED: readonly Signal["kind"][] = ["etape", "reserve", "lecon"];
 
 /** Constate, enregistre, puis prévient si besoin. Un passage manqué ne perd rien, un passage répété ne répète rien. */
 export async function runWatch(db: D1Database, facts: Fact[], request: typeof fetch, now: Date) {
-  const [state, banks, advice, log, stored] = await Promise.all([
+  const [state, banks, advice, review, log, stored] = await Promise.all([
     readState(db, now, currentRules(facts)),
     listConnections(db),
-    readContent(db, "conseils"),
+    readContent<Advice>(db, "conseils"),
+    readContent<MonthReview>(db, "bilan"),
     readContent<Log>(db, "veille"),
     rows<{ key: string; urgency: string; read_at: string | null }>(db.prepare("SELECT key, urgency, read_at FROM signals"), db),
   ]);
@@ -72,6 +74,8 @@ export async function runWatch(db: D1Database, facts: Fact[], request: typeof fe
       banks,
       progress: state.progress,
       progressOn: active ? parisDay(new Date(active.updatedAt)) : null,
+      flows: state.flows,
+      review: review && { ...review.body, writtenOn: parisDay(new Date(review.writtenAt)) },
     },
     known,
   );
@@ -92,6 +96,7 @@ export async function runWatch(db: D1Database, facts: Fact[], request: typeof fe
         .bind(JSON.stringify(fresh), at, first ? at : null),
     ]);
   if (settled.length > 0) await markRead(db, settled, now);
+  if (fresh.some((s) => s.kind === "geste")) await tickWeek(db, state, advice?.body ?? null, now);
   // Au premier passage, tout est nouveau : MTM ne réveille personne pour ça.
   if (first) return void (await writeContent(db, "veille", { lastPush: null } satisfies Log, now).run());
 
@@ -112,6 +117,16 @@ export async function runWatch(db: D1Database, facts: Fact[], request: typeof fe
       db.prepare("UPDATE signals SET pushed_at = ?2 WHERE key IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(waiting.map((r) => r.key)), at),
       writeContent(db, "veille", { lastPush: state.today } satisfies Log, now),
     ]);
+}
+
+/** Le virement prévu a été vu : l'action de la semaine se coche seule, si c'est bien de verser qu'elle demandait. */
+async function tickWeek(db: D1Database, state: State, advice: Advice | null, now: Date) {
+  const amount = advice?.long?.amount;
+  if (!amount || !["capacity", "cushionPayment", "monthlyEquity", "monthlySafe"].includes(amount)) return;
+  const key = `week:${weekOf(state.today)}`;
+  const done = (state.documents.find((d) => d.key === key)?.body as WeekLog | undefined)?.done ?? [];
+  if (done.includes("long")) return;
+  await sync(db, { cursor: 0, events: [], documents: [{ key, updatedAt: now.toISOString(), body: { done: [...done, "long"] } satisfies WeekLog }] }, now);
 }
 
 /** Vrai si au moins un appareil l'a reçue. Un abonnement terminé est oublié. */

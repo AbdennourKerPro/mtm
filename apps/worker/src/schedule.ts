@@ -11,12 +11,15 @@ import {
   currentRules,
   daysBetween,
   describeActive,
+  describeFlows,
   describeRules,
   type Fact,
   FACTS,
   type Landmarks,
   mergeFacts,
+  monthlyGesture,
   type News,
+  type SignalKind,
   STEPS,
   weekOf,
   type WeekLog,
@@ -25,6 +28,7 @@ import { bankClient, refresh } from "./bank.ts";
 import { parisDay, readContent, writeContent } from "./contents.ts";
 import type { Env } from "./index.ts";
 import { claude, collect, isActive, type Job, latestJob, queue, reports, type Save, submit } from "./jobs.ts";
+import { readFlows, readMoves } from "./moves.ts";
 import { readMarket, runSimulation } from "./prices.ts";
 import { readRates } from "./rates.ts";
 import { readState, situationOf, type State } from "./state.ts";
@@ -45,6 +49,7 @@ export async function tick(env: Env, now: Date, request: typeof fetch = (...args
   await attempt("taux", () => readRates(env.DB, request, now));
   const bank = bankClient(env, request);
   if (bank) await attempt("banques", () => refresh(env.DB, bank, null, now, request));
+  if (bank) await attempt("mouvements", () => readMoves(env.DB, bank, null, now));
   const key = env.EODHD_API_KEY;
   if (key) await attempt("cours", () => runSimulation(env.DB, key, request, now));
   if (env.ANTHROPIC_API_KEY) {
@@ -64,7 +69,7 @@ export async function readFacts(db: D1Database): Promise<Fact[]> {
 const readRules = async (db: D1Database) => currentRules(await readFacts(db));
 
 export async function readBundle(env: Env, now = new Date()): Promise<AdviceBundle> {
-  const [facts, landmarks, advice, comparison, jobs, market, signals] = await Promise.all([
+  const [facts, landmarks, advice, comparison, jobs, market, signals, flows, review] = await Promise.all([
     readFacts(env.DB),
     readContent<Landmarks>(env.DB, "reperes"),
     readContent<Advice>(env.DB, "conseils"),
@@ -72,6 +77,8 @@ export async function readBundle(env: Env, now = new Date()): Promise<AdviceBund
     reports(env.DB),
     readMarket(env.DB),
     readSignals(env.DB, now),
+    readFlows(env.DB, now),
+    readContent(env.DB, "bilan"),
   ]);
   return {
     configured: Boolean(env.ANTHROPIC_API_KEY),
@@ -83,6 +90,8 @@ export async function readBundle(env: Env, now = new Date()): Promise<AdviceBund
     jobs,
     market: { configured: Boolean(env.EODHD_API_KEY), ...market },
     signals,
+    flows,
+    sentReview: review?.input ?? null,
   };
 }
 
@@ -101,6 +110,7 @@ const save =
       const fresh = body as Landmarks;
       return [writeContent(db, "reperes", { facts: mergeFacts(before?.body.facts ?? [], fresh.facts), news: fresh.news } satisfies Landmarks, now)];
     }
+    if (job.kind === "bilan") return [writeContent(db, "bilan", { month: job.cause, ...(body as object) }, now, job.input!)];
     if (job.kind !== "conseils") return [writeContent(db, job.kind, body, now)];
     const written = body as WrittenAdvice;
     const news = (await readContent<Landmarks>(db, "reperes"))?.body.news ?? [];
@@ -130,6 +140,7 @@ export async function assistantContext(db: D1Database, now: Date) {
   const news = landmarks?.body.news ?? [];
   const text = [
     situationOf(s),
+    ...describeFlows(s.flows),
     "",
     ...describeActive(s.progress, s.journey, s.trades, s.today),
     ...(facts.length > 0 ? ["", "Repères publics :", ...describeFacts(facts, s.today)] : []),
@@ -152,6 +163,7 @@ async function askAdvice(db: D1Database, s: State): Promise<string> {
   const news = (landmarks?.body.news ?? []).map((n) => `- ${n.id} : ${describeNews(n)}`);
   return [
     situationOf(s),
+    ...describeFlows(s.flows),
     "",
     `Étape en cours : ${now < 0 ? "toutes les étapes sont faites, continuer les versements" : step(now)}. Étape suivante : ${now < 0 ? "aucune" : step(now + 1)}.`,
     "Montants utilisables, par leur nom :",
@@ -170,10 +182,47 @@ async function askAdvice(db: D1Database, s: State): Promise<string> {
 const queueAdvice = async (db: D1Database, s: State, now: Date) => queue(db, "conseils", causeOf(s), await askAdvice(db, s), now);
 const createdOn = (job: Job) => parisDay(new Date(job.created_at));
 
+/** Le type des faits du mois, sans nom, montant ni date. Les autres ne disent rien des comptes. */
+const REVIEWED: Partial<Record<SignalKind, string>> = {
+  etape: "une étape du plan franchie",
+  reserve: "la réserve a passé un palier",
+  dort: "de l'argent dormait sur les comptes courants",
+  geste: "le virement d'épargne prévu a été fait",
+  retard: "la paie est arrivée en retard",
+  profil: "les dépenses ont dépassé celles déclarées",
+  regulier: "un nouveau prélèvement régulier est apparu",
+  frais: "des frais bancaires ont été payés",
+  creux: "le compte courant risquait d'être trop bas avant la paie",
+};
+/** Au début du mois, quand le mois précédent est entièrement lu. Après le 10, il n'intéresse plus. */
+async function planReview(db: D1Database, now: Date) {
+  const today = parisDay(now);
+  if (Number(today.slice(8)) > 10) return;
+  const month = new Date(Date.parse(`${today.slice(0, 7)}-01`) - 86_400_000).toISOString().slice(0, 7);
+  const latest = await latestJob(db, "bilan");
+  if (isActive(latest) || latest?.cause === month) return;
+  const s = await readState(db, now, await readRules(db));
+  if (!s.plan || !s.profile || !s.flows?.complete.includes(month)) return;
+  const gesture = monthlyGesture(s.plan);
+  const step = s.plan.steps.find((x) => x.state === "maintenant");
+  const kinds = new Set((await readSignals(db, now)).filter((x) => x.day.startsWith(month)).map((x) => x.kind));
+  const noticed = [...kinds].flatMap((k) => REVIEWED[k] ?? []);
+  const input = [
+    `Mois du bilan : ${month}.`,
+    ...describeFlows(s.flows),
+    `Déclaré par la personne : ${about(s.profile.income)} de revenus et ${about(s.profile.expenses)} de dépenses par mois.`,
+    gesture ? `Le plan prévoit de mettre de côté ${about(gesture.amount)} par mois, vers ${gesture.to === "réserve" ? "la réserve de sécurité" : "les placements et les livrets"}.` : "Le plan ne prévoit pas encore de versement mensuel.",
+    `Étape en cours : ${step ? STEPS[step.id] : "toutes les étapes sont faites, continuer les versements"}.`,
+    `Faits remarqués pendant le mois : ${noticed.length > 0 ? noticed.join(", ") : "aucun"}.`,
+  ].join("\n");
+  await queue(db, "bilan", month, input, now);
+}
+
 /** Une réponse valable un trimestre. Après un échec, on attend une semaine avant de repayer. */
 const isDue = (job: Job | null, today: string, days: number) => !isActive(job) && (!job || daysBetween(createdOn(job), today) >= (job.state === "échec" ? 7 : days));
 /** Décide ce qu'il faut demander à Claude. */
 async function plan(db: D1Database, now: Date) {
+  await planReview(db, now);
   const today = parisDay(now);
   // Les tarifs changent peu : un relevé par mois, au premier passage du mois.
   const compared = await latestJob(db, "comparatifs");

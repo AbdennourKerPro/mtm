@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Account, type BankConnection, bankSwitch, canConvert, computePortfolio, euroRate, parseEvent, parseExchange, switchSteps } from "../src/index.ts";
+import { type Account, type BankConnection, bankSwitch, canConvert, computePortfolio, euroRate, parseEvent, type FlowView, parseExchange, switchMoves, switchSteps } from "../src/index.ts";
 
 describe("cours des devises", () => {
   const xml = `<Cube><Cube time='2026-12-30'><Cube currency='USD' rate='1.25'/><Cube currency='TRY' rate='50'/></Cube></Cube>`;
@@ -16,7 +16,7 @@ describe("cours des devises", () => {
 
 describe("changement de banque", () => {
   const account = (id: string, envelope: Account["envelope"]): Account => ({ id, name: id, envelope, pocket: "reserve" });
-  const link = (bank: string, ...accounts: string[]): BankConnection => ({ id: bank, bank, accounts, validUntil: "2027-06-24T10:00:00Z", fetchedAt: null, error: null, skipped: [] });
+  const link = (bank: string, ...accounts: string[]): BankConnection => ({ id: bank, bank, accounts, validUntil: "2027-06-24T10:00:00Z", fetchedAt: null, error: null, skipped: [], moves: false, movesAt: null });
   const cash = (amounts: Record<string, string>) =>
     computePortfolio(
       Object.entries(amounts).map(([accountId, amount]) =>
@@ -34,6 +34,14 @@ describe("changement de banque", () => {
     expect(done({ ...change, done: ["mouvements", "epargne"] }, both, accounts, cash({ vieux: "-4" }))).toEqual(["connecter", "mouvements", "epargne"]);
     // Un solde jamais lu n'est pas un compte vide.
     expect(done(change, both, accounts, cash({}))).toEqual(["connecter"]);
+  });
+  it("dit ce qui se paie encore dans l'ancienne banque, et où arrive la paie", () => {
+    const regular = (key: string, on: string) => ({ key, name: key, account: on, amount: 10, first: "2026-10-05", last: "2026-12-05", next: "2027-01-05", count: 3 });
+    const flows = { regulars: [regular("EDF", "vieux"), regular("LOYER", "vieux")], pay: regular("PAIE", "neuf"), moves: [{ account: "neuf", key: "LOYER" }] } as unknown as FlowView;
+    const both = [link("Ancienne", "vieux"), link("Nouvelle", "neuf")];
+    const { left, payArrived } = switchMoves(change, both, flows);
+    expect([left.map((r) => r.key), payArrived]).toEqual([["EDF"], true]);
+    expect(switchMoves(change, both.slice(0, 1), flows)).toMatchObject({ left: [{}, {}], payArrived: false });
   });
   it("ne parle des livrets que s'il en reste ailleurs que dans la nouvelle banque", () => {
     const ids = (connection: BankConnection, list = accounts) => switchSteps(change, [connection], list, cash({})).map((s) => s.id);

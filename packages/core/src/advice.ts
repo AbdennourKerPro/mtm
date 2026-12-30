@@ -1,5 +1,6 @@
 import type { Closes } from "./active.ts";
 import type { Comparison } from "./comparison.ts";
+import type { FlowView } from "./flows.ts";
 import type { Plan, StepId } from "./plan.ts";
 import { daysBetween, type Fact } from "./rules.ts";
 import type { StoredSignal } from "./watch.ts";
@@ -61,7 +62,7 @@ export interface Advice {
   forLevel: number;
 }
 
-export const ADVICE_KINDS = ["reperes", "conseils", "comparatifs"] as const;
+export const ADVICE_KINDS = ["reperes", "conseils", "comparatifs", "bilan"] as const;
 export type AdviceKind = (typeof ADVICE_KINDS)[number];
 export interface JobReport {
   kind: AdviceKind;
@@ -85,6 +86,10 @@ export interface AdviceBundle {
   market: { configured: boolean; closes: Closes; error: string | null };
   /** Ce que MTM a remarqué depuis deux mois, du plus récent au plus ancien. */
   signals: StoredSignal[];
+  /** Absent d'une copie gardée avant la lecture des mouvements. */
+  flows?: FlowView | null;
+  /** Le texte exact envoyé à Claude pour le bilan du mois. */
+  sentReview?: string | null;
 }
 
 /** Le titre avec son montant calculé, ou null si ce montant n'a plus de sens. */

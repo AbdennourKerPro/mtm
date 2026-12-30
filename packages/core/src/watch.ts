@@ -3,16 +3,17 @@ import { LESSONS, lessonPassed, parisClock, type Progress } from "./active.ts";
 import { recentChanges, weekOf } from "./advice.ts";
 import { BANK_DEVICE, type BankConnection } from "./bank.ts";
 import { activeOperations, type LedgerEvent } from "./events.ts";
+import { cycleStart, type FlowView, monthlyGesture, type MonthReview, pendingTransfers, savedSince } from "./flows.ts";
 import { idleCash } from "./indicators.ts";
 import type { Plan, Profile, StepId } from "./plan.ts";
-import { type Account, computePortfolio, inEuros, isReserve, isSavings, sumTotals } from "./portfolio.ts";
+import { type Account, computePortfolio, inEuros, isReserve, isSavings, type Portfolio, sumTotals } from "./portfolio.ts";
 import { daysBetween, type Fact, FACTS, type FactId, type Rules } from "./rules.ts";
 
 /**
  * Ce que MTM remarque tout seul. Tout est calculé et rédigé ici, sans Claude :
  * un signal est un fait daté, avec une clé stable. Le même fait donne toujours la même clé.
  */
-export type SignalKind = "etape" | "reserve" | "taux" | "dort" | "conseils" | "accord" | "muette" | "pointage" | "lecon";
+export type SignalKind = "etape" | "reserve" | "taux" | "dort" | "conseils" | "accord" | "muette" | "pointage" | "lecon" | "paie" | "geste" | "retard" | "profil" | "regulier" | "frais" | "creux" | "virement" | "bilan";
 /** `action` : un geste est utile. `urgent` : MTM ne peut plus travailler sans ce geste. */
 export type Urgency = "info" | "action" | "urgent";
 export interface Signal {
@@ -47,6 +48,9 @@ export interface Watched {
   progress: Progress | null;
   /** Dernier jour où le parcours court terme a avancé. */
   progressOn: string | null;
+  /** Ce que les mouvements disent, si la personne a accepté leur lecture. */
+  flows: FlowView | null;
+  review: (MonthReview & { writtenOn: string }) | null;
 }
 
 export const WATCH = {
@@ -58,6 +62,16 @@ export const WATCH = {
   manualDays: 35,
   lessonDays: 7,
   lessonReminders: 3,
+  /** Jours après la paie où le geste du mois est proposé. */
+  payDays: 5,
+  /** Jours après la date habituelle avant de dire que la paie manque. */
+  lateDays: 5,
+  /** Part du montant prévu à partir de laquelle le geste du mois est fait. */
+  gestureShare: 0.8,
+  /** Dépenses observées au-delà des dépenses déclarées. */
+  overspending: 1.15,
+  /** En euros par mois : en dessous, un nouveau prélèvement ne change presque rien. */
+  regular: 10,
 } as const;
 const PALIERS = [75, 50, 25] as const;
 
@@ -86,7 +100,9 @@ export function watch(s: Watched, known: ReadonlySet<string> = new Set()): Signa
   if (s.profile && s.profile.expenses > 0 && !s.profile.costlyDebt) {
     const { idle, yearlyInterest } = idleCash(cash((a) => a.envelope === "Compte courant" && inEuros(a)), cash((a) => a.envelope === "Livret A"), s.profile.expenses, s.rules);
     const hasSavings = s.accounts.some((a) => isSavings(a.envelope));
-    if (hasSavings && idle.gte(WATCH.idle) && yearlyInterest.gt(0))
+    // Juste après la paie, le compte est plein : c'est le geste du mois qui compte.
+    const paid = s.flows?.pay && daysBetween(s.flows.pay.last, s.today) <= WATCH.payDays;
+    if (!paid && hasSavings && idle.gte(WATCH.idle) && yearlyInterest.gt(0))
       add("dort", month, "action", { amount: idle.toDecimalPlaces(0, Decimal.ROUND_DOWN).toNumber(), interest: yearlyInterest.toDecimalPlaces(0).toNumber() }, { verified: true });
   }
 
@@ -105,9 +121,11 @@ export function watch(s: Watched, known: ReadonlySet<string> = new Set()): Signa
 
   const balances = new Map<string, LedgerEvent>();
   for (const e of activeOperations(s.events)) if (e.type === "balance") balances.set(e.payload.accountId, e);
+  if (s.flows) watchFlows(s, s.flows, balances, portfolio, add);
+  const proposed = new Set(out.filter((x) => x.kind === "virement").map((x) => x.data.id));
   for (const a of s.accounts) {
     const last = balances.get(a.id);
-    if (!isReserve(a.envelope) || !last || last.deviceId === BANK_DEVICE || daysBetween(last.date, s.today) <= WATCH.manualDays) continue;
+    if (!isReserve(a.envelope) || !last || last.deviceId === BANK_DEVICE || proposed.has(a.id) || daysBetween(last.date, s.today) <= WATCH.manualDays) continue;
     add("pointage", `${a.id}:${month}`, "action", { id: a.id, account: a.name, since: last.date });
   }
 
@@ -116,11 +134,66 @@ export function watch(s: Watched, known: ReadonlySet<string> = new Set()): Signa
     const reminder = Math.floor(daysBetween(s.progressOn, s.today) / WATCH.lessonDays);
     if (next >= 0 && reminder >= 1 && reminder <= WATCH.lessonReminders) add("lecon", `${s.progressOn}:${reminder}`, "info", { number: next + 1, title: LESSONS[next]! });
   }
+
+  if (s.review) {
+    const { writtenOn, ...review } = s.review;
+    add("bilan", review.month, "info", { ...review }, { day: writtenOn });
+  }
   return out;
+}
+
+type Add = (kind: SignalKind, id: string, urgency: Urgency, data?: Signal["data"], more?: Partial<Signal>) => void;
+/** Ce que les mouvements ajoutent. Tout est constaté sur les comptes. */
+function watchFlows(s: Watched, flows: FlowView, balances: Map<string, LedgerEvent>, portfolio: Portfolio, add: Add) {
+  const seen = { verified: true };
+  const gesture = monthlyGesture(s.plan);
+  const start = cycleStart(flows, s.today);
+  const saved = savedSince(flows, start);
+  const done = gesture !== null && saved.amount >= WATCH.gestureShare * gesture.amount;
+  if (done && saved.last) add("geste", start.slice(0, 7), "info", { amount: Math.round(saved.amount) }, { ...seen, day: saved.last });
+
+  const { pay } = flows;
+  if (pay && gesture && !done && daysBetween(pay.last, s.today) <= WATCH.payDays)
+    add("paie", pay.last.slice(0, 7), "action", { amount: Math.round(gesture.amount - Math.max(0, saved.amount)), to: gesture.to }, seen);
+  // Sans lecture récente, une paie absente ne veut rien dire.
+  const late = pay ? daysBetween(pay.next, s.today) : 0;
+  if (pay && late >= WATCH.lateDays && late <= 20 && daysBetween(flows.readOn, s.today) <= WATCH.silentDays) add("retard", pay.next, "info", { expected: pay.next }, seen);
+
+  const lastTwo = flows.months.filter((m) => flows.complete.includes(m.month)).slice(-2);
+  const { profile } = s;
+  if (profile && profile.expenses > 0 && flows.observed && lastTwo.length === 2 && lastTwo.every((m) => m.out > WATCH.overspending * profile.expenses))
+    add("profil", lastTwo[1]!.month, "action", { expenses: Math.round(flows.observed.expenses / 10) * 10, declared: profile.expenses }, seen);
+
+  for (const r of flows.regulars)
+    // Trois échéances suffisent à le reconnaître. Plus ancien que l'historique, il n'est pas nouveau.
+    if (r.count === 3 && r.amount >= WATCH.regular && daysBetween(r.last, s.today) <= 10 && daysBetween(flows.since, r.first) >= 40)
+      add("regulier", `${r.key}:${r.first}`, "info", { name: r.name, amount: Math.round(r.amount) }, seen);
+
+  const month = flows.complete.at(-1);
+  if (month && (flows.fees[month] ?? 0) >= 1) add("frais", month, "info", { month, amount: Math.round(flows.fees[month]!) }, seen);
+
+  const account = pay && s.accounts.find((a) => a.id === pay.account);
+  if (account && balances.has(account.id) && pay.next > s.today) {
+    const expected = flows.regulars.filter((r) => r.account === account.id && r.next >= s.today && r.next < pay.next).reduce((sum, r) => sum + r.amount, 0);
+    const missing = expected - portfolio.accounts.get(account.id)!.cash.toNumber();
+    if (expected > 0 && missing > 0) add("creux", pay.next, "action", { missing: Math.ceil(missing), until: pay.next }, seen);
+  }
+
+  for (const a of s.accounts) {
+    const last = balances.get(a.id);
+    // Un livret que la banque transmet se met à jour tout seul.
+    if (!isSavings(a.envelope) || !last || last.type !== "balance" || last.deviceId === BANK_DEVICE) continue;
+    const moved = pendingTransfers(flows, a.id, last.date);
+    const balance = new Decimal(last.payload.amount).plus(moved.amount);
+    if (moved.last && moved.amount !== 0 && !balance.isNegative()) add("virement", `${a.id}:${moved.last}:${moved.amount}`, "action", { id: a.id, account: a.name, amount: moved.amount, balance: balance.toFixed(2) }, { ...seen, day: moved.last });
+  }
 }
 
 const number = (v: string | number | undefined) => Number(v).toLocaleString("fr-FR");
 const euros = (v: string | number | undefined) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(Number(v));
+const cents = (v: string | number | undefined) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(Number(v));
+const monthName = (v: string | number | undefined) => new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" }).format(new Date(`${v}-01`));
+const ofMonth = (v: string | number | undefined) => (/^[ao]/.test(monthName(v)) ? `d’${monthName(v)}` : `de ${monthName(v)}`);
 const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 const day = (v: string | number | undefined) => date.format(new Date(String(v))).replace(/^1 /, "1er ");
 
@@ -176,16 +249,73 @@ export function renderSignal({ kind, data: d }: Pick<Signal, "kind" | "data">, {
       return { title: `Mets à jour le solde de ${d.account}`, text: `Ce compte ne se met pas à jour tout seul. Son dernier solde date du ${day(d.since)}.`, link: "/comptes", label: "Mettre à jour" };
     case "lecon":
       return { title: `La leçon ${d.number} t’attend`, text: `${d.title}. Quelques minutes, puis un petit quiz.`, link: `/court-terme/lecon/${d.number}`, label: "Lire la leçon" };
+    case "paie":
+      return {
+        title: amounts ? `Ta paie est arrivée : mets ${euros(d.amount)} de côté` : "Ta paie est arrivée : c’est le moment de mettre de côté",
+        text: d.to === "réserve" ? "C’est ce que ton plan prévoit ce mois-ci pour ta réserve. Fait maintenant, tu n’y penses plus." : "C’est ce que ton plan prévoit ce mois-ci pour tes placements et tes livrets.",
+        link: "/long-terme",
+        label: "Voir mon plan",
+      };
+    case "geste":
+      return {
+        title: amounts ? `${euros(d.amount)} mis de côté : le geste du mois est fait` : "Le geste du mois est fait",
+        text: "MTM a vu le virement sur tes comptes.",
+        link: "/comptes",
+        label: "Voir mes comptes",
+      };
+    case "retard":
+      return { title: "Ta paie n’est pas encore arrivée", text: `MTM l’attendait vers le ${day(d.expected)}. Garde un œil sur ton solde.`, link: "/comptes", label: "Voir mes comptes" };
+    case "profil":
+      return {
+        title: "Tu dépenses plus que prévu dans ton plan",
+        text: amounts
+          ? `Environ ${euros(d.expenses)} par mois ces derniers temps, contre ${euros(d.declared)} déclarés. Si c’est durable, mets ta situation à jour : ton plan se recalcule.`
+          : "Deux mois de suite. Si c’est durable, mets ta situation à jour : ton plan se recalcule.",
+        link: "/comptes",
+        label: "Mettre à jour ma situation",
+      };
+    case "regulier":
+      return amounts
+        ? { title: `Nouveau paiement régulier : ${d.name}`, text: `Environ ${euros(d.amount)} par mois, depuis trois mois. Vérifie que tu le veux toujours.`, link: "/comptes", label: "Voir mes paiements" }
+        : { title: "Un nouveau paiement régulier", text: "Il revient depuis trois mois. Vérifie que tu le veux toujours.", link: "/comptes", label: "Voir mes paiements" };
+    case "frais":
+      return {
+        title: amounts ? `${euros(d.amount)} de frais bancaires en ${monthName(d.month)}` : "Tu as payé des frais bancaires",
+        text: "Demande à ta banque à quoi ils correspondent, et s’ils peuvent être évités.",
+        link: "/comptes",
+        label: "Voir mes comptes",
+      };
+    case "creux":
+      return {
+        title: amounts ? `Il pourrait manquer ${euros(d.missing)} avant ta paie` : "Ton compte courant pourrait être trop bas avant ta paie",
+        text: `Des paiements réguliers sont attendus d’ici le ${day(d.until)}. Garde de quoi les payer sur ton compte courant.`,
+        link: "/comptes",
+        label: "Voir mes paiements",
+      };
+    case "virement": {
+      const out = Number(d.amount) < 0;
+      return amounts
+        ? {
+            title: out ? `Tu as repris ${cents(-Number(d.amount))} sur ${d.account}` : `Tu as viré ${cents(d.amount)} vers ${d.account}`,
+            text: `La banque ne transmet pas ce compte à MTM. Son nouveau solde est-il de ${cents(d.balance)} ?`,
+            link: "/comptes",
+            label: `Oui, noter ${cents(d.balance)}`,
+          }
+        : { title: `Un virement a été vu ${out ? "depuis" : "vers"} ${d.account}`, text: "Confirme son nouveau solde dans MTM.", link: "/comptes", label: "Confirmer le solde" };
+    }
+    case "bilan":
+      return { title: `Ton bilan ${ofMonth(d.month)} est prêt`, text: amounts ? String(d.what) : "Ce qui s’est passé, ce que tu as bien fait, et un ajustement.", link: "/carnet", label: "Lire le bilan" };
   }
 }
 
 /** Ce que la personne peut couper séparément. */
 export const SIGNAL_GROUPS = {
-  gestes: { name: "Gestes utiles", hint: "Argent qui dort, solde à mettre à jour", kinds: ["dort", "pointage"] },
+  gestes: { name: "Gestes utiles", hint: "Paie arrivée, argent qui dort, solde à mettre à jour", kinds: ["paie", "dort", "virement", "pointage", "profil"] },
   banques: { name: "Connexions bancaires", hint: "Accord qui se termine, banque qui ne répond plus", kinds: ["accord", "muette"] },
-  plan: { name: "Étapes franchies", hint: "Réserve qui avance, étape terminée", kinds: ["etape", "reserve"] },
+  mouvements: { name: "Vie de tes comptes", hint: "Paiement régulier nouveau, frais, solde trop bas, paie en retard", kinds: ["creux", "retard", "regulier", "frais"] },
+  plan: { name: "Étapes franchies", hint: "Geste du mois fait, réserve qui avance, étape terminée", kinds: ["etape", "reserve", "geste"] },
   taux: { name: "Taux et plafonds", hint: "Quand une valeur utilisée par ton plan change", kinds: ["taux"] },
-  conseils: { name: "Conseils de la semaine", hint: "Quand Claude les a rédigés", kinds: ["conseils"] },
+  conseils: { name: "Conseils et bilans", hint: "Quand Claude a rédigé ta semaine ou ton mois", kinds: ["conseils", "bilan"] },
   lecons: { name: "Leçons", hint: "Un rappel par semaine, trois au plus", kinds: ["lecon"] },
 } as const satisfies Record<string, { name: string; hint: string; kinds: readonly SignalKind[] }>;
 export type SignalGroup = keyof typeof SIGNAL_GROUPS;
