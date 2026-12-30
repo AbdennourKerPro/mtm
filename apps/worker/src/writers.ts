@@ -4,6 +4,7 @@ import {
   type AdviceKind,
   AMOUNT_SLOT,
   AMOUNTS,
+  type AutoOffer,
   type Fact,
   FACTS,
   type FactId,
@@ -14,6 +15,7 @@ import {
   isFactId,
   isGesture,
   isPlausible,
+  type ManagedOffer,
   type Comparison,
   isIsin,
   PLATFORM_NAMES,
@@ -53,6 +55,8 @@ const string = { type: "string" };
 const optional = (schema: unknown) => ({ anyOf: [schema, { type: "null" }] });
 
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : refuse("objet attendu"));
+/** Pour un détail facultatif : illisible, il est ignoré sans rejeter le reste. */
+const loose = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 const array = (v: unknown, max: number): unknown[] => (Array.isArray(v) ? v.slice(0, max) : refuse("liste attendue"));
 /** Du texte brut, sans balise, sans mise en forme et sans lien : les liens ne viennent que des sources vérifiées. */
 export function text(v: unknown, max: number): string {
@@ -186,27 +190,33 @@ const FUND_SITES = ["amundietf.fr", "blackrock.com", "bnpparibas-am.com"];
 const platformIds = Object.keys(PLATFORM_NAMES) as PlatformId[];
 const within = (v: unknown, min: number, max: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 
+const managedSchema = object({ yearly: { type: "number" }, min: { type: "number" }, source: string });
+
 const comparatifs: Writer = {
   effort: "medium",
   domains: [...PLATFORM_SITES, ...FUND_SITES],
-  searches: 14,
+  searches: 30,
   system: `${COMMON}
 Exception pour cette tâche : tu relèves des faits sur les plateformes et les fonds nommés ci-dessous, sans jamais dire lequel préférer.
 
 Ta tâche : relever les tarifs publics en vigueur, sur les sites officiels. ${SEARCH}
 
-1. « platforms » : pour chacune de ces plateformes, ce que coûte un achat de 500 € d'ETF par mois dans un PEA.
+1. « platforms » : pour chacune de ces plateformes, ce que coûte un achat d'ETF par mois dans un PEA.
 ${platformIds.map((id) => `- ${id} : ${PLATFORM_NAMES[id]}`).join("\n")}
 - « pea » : faux si la plateforme n'en propose pas ; les frais valent alors 0.
-- « perOrder » : les frais de cet achat, en euros, avec la formule la moins chère ouverte à un débutant.
+- « at100 », « perOrder », « at1000 » : les frais d'un achat de 100 €, 500 € et 1 000 €, en euros, avec la formule la moins chère ouverte à un débutant, pour un ETF hors sélection à tarif réduit.
 - « perMonth » : les frais fixes d'un mois avec ce seul achat, en euros (abonnement, droits de garde, frais d'inactivité).
+- « account » : vrai si un compte bancaire y est obligatoire pour ouvrir le PEA, faux si la page dit le contraire, null si tu ne sais pas.
+- « auto » : l'achat automatique, chaque mois, d'un ETF choisi par le client dans le PEA. « min » : versement minimal en euros. « perOrder » : frais d'un achat automatique de 500 €. Null si tu n'en trouves pas.
+- « house » : le versement automatique dans un fonds de la plateforme, dans le PEA. « yearly » : tous frais annuels, en %. « min » : versement mensuel minimal. Null si tu n'en trouves pas.
+- « managed » : la gestion déléguée à un gérant dans le PEA. « yearly » : frais annuels, en %. « min » : somme de départ. Null si tu n'en trouves pas.
 - « how » : l'offre et sa condition principale, en une ou deux phrases.
 Omets une plateforme si sa page officielle ne donne pas le tarif.
 
-2. « funds » : au plus 6 fonds indiciels cotés à Paris, éligibles au PEA d'après leur émetteur, qui suivent un indice d'actions du monde entier ou des pays développés. « isin », « index » (nom court de l'indice), « fee » (frais annuels en %), « size » (taille en millions d'euros, ou null).`,
+2. « funds » : au plus 6 fonds indiciels cotés à Paris, éligibles au PEA d'après leur émetteur, qui suivent un indice d'actions du monde entier ou des pays développés. « isin », « index » (nom court de l'indice), « fee » (frais annuels en %), « size » (taille en millions d'euros, ou null), « reinvests » (vrai s'il réinvestit les dividendes, faux s'il les verse, null si tu ne sais pas). « deals » : les plateformes ci-dessus qui le vendent à tarif réduit dans un PEA, offre en vigueur aujourd'hui, avec « perOrder », les frais d'un achat de 500 €, « min », l'achat minimal en euros, et la page officielle lue. Liste vide si tu n'en trouves pas.`,
   schema: object({
-    platforms: list(object({ id: { type: "string", enum: platformIds }, pea: { type: "boolean" }, perOrder: { type: "number" }, perMonth: { type: "number" }, how: string, source: string })),
-    funds: list(object({ name: string, isin: string, index: string, fee: { type: "number" }, size: optional({ type: "number" }), source: string })),
+    platforms: list(object({ id: { type: "string", enum: platformIds }, pea: { type: "boolean" }, at100: { type: "number" }, perOrder: { type: "number" }, at1000: { type: "number" }, perMonth: { type: "number" }, account: optional({ type: "boolean" }), auto: optional(object({ min: { type: "number" }, perOrder: { type: "number" } })), house: optional(managedSchema), managed: optional(managedSchema), how: string, source: string })),
+    funds: list(object({ name: string, isin: string, index: string, fee: { type: "number" }, size: optional({ type: "number" }), reinvests: optional({ type: "boolean" }), deals: list(object({ platform: { type: "string", enum: platformIds }, perOrder: { type: "number" }, min: { type: "number" }, source: string })), source: string })),
   }),
   parse(answer, sources, today): Comparison {
     const a = record(answer);
@@ -215,13 +225,38 @@ Omets une plateforme si sa page officielle ne donne pas le tarif.
       const p = record(v);
       const source = read(p.source, PLATFORM_SITES);
       if (!source || !platformIds.includes(p.id as PlatformId) || typeof p.pea !== "boolean" || !within(p.perOrder, 0, 25) || !within(p.perMonth, 0, 25)) return [];
-      return [{ id: p.id as PlatformId, pea: p.pea, perOrder: p.perOrder, perMonth: p.perMonth, how: text(p.how, 320), source, readOn: today }];
+      /** Une offre annexe douteuse est laissée de côté : ce que MTM savait déjà reste affiché. */
+      const managed = (v: unknown): ManagedOffer | null | undefined => {
+        if (v === null) return null;
+        const m = loose(v);
+        const page = read(m.source, PLATFORM_SITES);
+        return page && within(m.yearly, 0.05, 4) && within(m.min, 0, 100_000) ? { yearly: m.yearly, min: m.min, source: page } : undefined;
+      };
+      const auto = (v: unknown): AutoOffer | null | undefined => {
+        if (v === null) return null;
+        const o = loose(v);
+        return within(o.min, 0, 5000) && within(o.perOrder, 0, 25) ? { min: o.min, perOrder: o.perOrder } : undefined;
+      };
+      const more = {
+        at100: within(p.at100, 0, 25) ? p.at100 : undefined,
+        at1000: within(p.at1000, 0, 25) ? p.at1000 : undefined,
+        account: typeof p.account === "boolean" ? p.account : undefined,
+        auto: auto(p.auto),
+        house: managed(p.house),
+        managed: managed(p.managed),
+      };
+      const known = Object.fromEntries(Object.entries(more).filter(([, value]) => value !== undefined));
+      return [{ id: p.id as PlatformId, pea: p.pea, perOrder: p.perOrder, perMonth: p.perMonth, ...known, how: text(p.how, 320), source, readOn: today }];
     });
     const funds = array(a.funds, 6).flatMap((v): WorldFund[] => {
       const f = record(v);
       const source = read(f.source, FUND_SITES);
       if (!source || !isIsin(f.isin) || !within(f.fee, 0.01, 1.5)) return [];
-      return [{ name: text(f.name, 120), isin: f.isin, index: text(f.index, 80), fee: f.fee, size: within(f.size, 1, 500_000) ? Math.round(f.size) : null, source, readOn: today }];
+      const deals = (Array.isArray(f.deals) ? f.deals.slice(0, 6) : []).flatMap((v: unknown) => {
+        const d = loose(v);
+        return read(d.source, PLATFORM_SITES) && platformIds.includes(d.platform as PlatformId) && within(d.perOrder, 0, 25) && within(d.min, 0, 5000) ? [{ platform: d.platform as PlatformId, perOrder: d.perOrder, min: d.min }] : [];
+      });
+      return [{ name: text(f.name, 120), isin: f.isin, index: text(f.index, 80), fee: f.fee, size: within(f.size, 1, 500_000) ? Math.round(f.size) : null, ...(typeof f.reinvests === "boolean" ? { reinvests: f.reinvests } : {}), ...(deals.length > 0 ? { deals } : {}), source, readOn: today }];
     });
     if (platforms.length === 0 && funds.length === 0) refuse("aucun tarif avec une source vérifiée");
     const once = <T>(items: T[], key: (item: T) => string) => [...new Map(items.map((i) => [key(i), i])).values()];

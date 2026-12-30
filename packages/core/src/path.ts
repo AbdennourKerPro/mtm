@@ -84,6 +84,10 @@ export interface Choices {
   done: Tick[];
   way: Way | null;
   platform: PlatformId | null;
+  /** « Ouvrir un compte dans une autre banque te convient ? » Null : pas encore répondu. */
+  newBank: boolean | null;
+  /** « Tu veux que l’achat se fasse tout seul chaque mois ? » */
+  auto: boolean | null;
   /** Code ISIN en gestion libre, sinon le nom du fonds ou du profil retenu. */
   fund: string | null;
   /** Jour du versement, de 1 à 28 pour exister tous les mois. */
@@ -102,6 +106,8 @@ export function pathChoices(body: unknown): Choices {
     done: TICKS.filter((t) => Array.isArray(b.done) && b.done.includes(t)),
     way: known(b.way, WAYS),
     platform: known(b.platform, PLATFORM_NAMES),
+    newBank: typeof b.newBank === "boolean" ? b.newBank : null,
+    auto: typeof b.auto === "boolean" ? b.auto : null,
     fund: typeof b.fund === "string" && b.fund.trim() ? b.fund.trim().slice(0, FUND_LIMIT) : null,
     day: Number.isInteger(b.day) && (b.day as number) >= 1 && (b.day as number) <= LAST_DAY ? (b.day as number) : null,
     openedOn: isDate(b.openedOn) ? b.openedOn : null,
@@ -219,7 +225,7 @@ export function gestureText(id: GestureId, { plan, reserves, rules, choices }: P
     case "facon":
       return { title: "Décide qui choisit tes placements", text: "Dans un PEA, tu peux choisir ton fonds toi-même, prendre un fonds de la plateforme, ou laisser faire un gérant. Le plan de MTM repose sur la première façon. Tu pourras changer plus tard." };
     case "plateforme":
-      return { title: "Choisis où ouvrir ton PEA", text: "On n’a droit qu’à un seul PEA. Compare les frais et les services, puis fixe ta plateforme : MTM s’en souviendra pour la suite. C’est toi qui choisis." };
+      return { title: "Choisis où ouvrir ton PEA", text: "On n’a droit qu’à un seul PEA. Réponds aux questions : MTM écarte ce qui ne va pas et trie le reste par frais. Puis fixe ta plateforme, il s’en souviendra. C’est toi qui choisis." };
     case "pieces":
       return { title: "Prépare tes papiers", text: "En général : une pièce d’identité, un justificatif de domicile récent, un RIB et ton numéro fiscal. La plateforme t’affiche sa liste exacte au début de la demande." };
     case "ouvrir":

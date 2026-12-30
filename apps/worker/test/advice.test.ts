@@ -270,6 +270,20 @@ describe("comparatifs", () => {
     await run(48 * 4);
     expect(claude.compared).toHaveLength(2);
   });
+  it("garde les offres annexes lisibles et laisse les autres de côté", async () => {
+    const managed = { yearly: 1.65, min: 10_000, source: FEES };
+    const deal = { platform: "lcl", perOrder: 0, min: 100, source: FEES };
+    claude.replyCompared = () =>
+      found({
+        platforms: [{ ...lcl, at100: 0.5, at1000: 500, account: null, auto: null, house: { ...managed, source: "https://comparateur.example.com/pea" }, managed }],
+        funds: [{ ...fund, reinvests: true, deals: [deal, { ...deal, platform: "inconnue" }, { ...deal, source: FUND }] }],
+      });
+    await run(0);
+    await run(1);
+    const { comparison } = await bundle();
+    expect(comparison!.platforms).toEqual([{ ...lcl, at100: 0.5, auto: null, managed, readOn: "2026-12-28" }]);
+    expect(comparison!.funds).toEqual([{ ...fund, size: 1851, reinvests: true, deals: [{ platform: "lcl", perOrder: 0, min: 100 }], readOn: "2026-12-28" }]);
+  });
   it("s'arrête après trois échecs, une semaine", async () => {
     for (let n = 0; n < 12; n++) await run(n);
     expect(claude.compared).toHaveLength(3);

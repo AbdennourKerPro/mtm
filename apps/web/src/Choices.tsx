@@ -64,6 +64,9 @@ export function MyChoices({ view, store }: { view: PlanView; store: Snapshot }) 
         ) : (
           <p>Avec un besoin d’argent dans moins de cinq ans, ton plan reste sur des livrets : il n’y a rien à choisir ici.</p>
         )}
+        {invests && choices.platform && (
+          <p className="hint">Changer de plateforme après l’ouverture passe par un transfert : il garde la date de ton PEA, et ses frais sont plafonnés à 150 €. Fermer un PEA pour en rouvrir un autre remet les cinq ans à zéro.</p>
+        )}
       </section>
       {open && <ProfileForm profile={profile} onClose={() => setOpen(false)} />}
     </div>
