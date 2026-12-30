@@ -9,6 +9,7 @@ import { useInstall } from "./install.ts";
 import { entriesOf, LogSection, Today, todaySignal } from "./Log.tsx";
 import { Ahead } from "./Projection.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
+import { MonthParts, monthText, monthTitle, useMonthCard } from "./Rhythm.tsx";
 import { follow } from "./router.ts";
 import { type Snapshot, toggleWeek } from "./store.ts";
 import { planTrail, Trail, type TrailData } from "./Trail.tsx";
@@ -171,6 +172,23 @@ function Lane({ name, trail, title, actions, children }: { name: string; trail?:
 function LongLane({ view, store }: { view: PlanView; store: Snapshot }) {
   const { path, plan, context, reserves } = view;
   const id = path.current?.gesture;
+  const card = useMonthCard(view, store);
+  // Une fois lancé, le long terme tient en un rendez-vous par mois.
+  if (card && id === "cap")
+    return (
+      <Lane
+        name="Long terme"
+        title={monthTitle(card)}
+        actions={
+          <a className="button" href="/long-terme" onClick={follow}>
+            {card.done ? "Voir mon parcours" : "Ouvrir"}
+          </a>
+        }
+      >
+        <p>{monthText(card)}</p>
+        <MonthParts card={card} />
+      </Lane>
+    );
   const text = id ? gestureText(id, context, round) : { title: "Ta réserve est complète", text: "Tu auras besoin de ton argent dans moins de cinq ans : garde-le sur des livrets, sans risque de perte." };
   const why = store.advice?.advice?.gestures?.find((g) => g.id === id)?.why;
   return (

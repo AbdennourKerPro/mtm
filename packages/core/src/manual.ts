@@ -1,3 +1,4 @@
+import { RHYTHM } from "./monthly.ts";
 import { ACTIVE, LESSONS, LEVELS } from "./active.ts";
 import { type Comparison, COST_YEARS, fundRows, PLATFORM_NAMES, type PlatformRow, platformRows, yearlyFees } from "./comparison.ts";
 import { courseOf } from "./course.ts";
@@ -41,7 +42,10 @@ ${(Object.keys(PATH) as StepId[]).map((s) => `  - ${STEPS[s]} : ${PATH[s].map((g
 - Papiers, ouverture et achat programmé : les démarches relevées sur le site de la plateforme choisie, avec leur source.
 - Un PEA ne se connecte pas à MTM : aucune connexion bancaire ne le transmet. MTM le suit par les virements vus sur le compte courant, les achats notés et les cours de Bourse.
 - Sous les gestes « Premier achat » et « Tenir le cap » : la date des cinq ans du PEA, le dernier achat noté, et « Vérifier avec mon relevé », une fois par trimestre. « Oui, c’est pareil » garde ce contrôle, « Comparer un fichier CSV » corrige les écarts. Un fonds sans cours public affiche « Mettre à jour la valeur ».
-- Mes choix [[/long-terme/choix]] : la situation, avec « Modifier ma situation », et les quatre choix, chacun avec « Changer ». Modifier la situation recalcule tout le plan. Le revenu fiscal et le nombre de parts, facultatifs, disent si la personne a droit au LEP.
+- Le versement du mois, sous ces deux gestes et sur l'accueil : la part vers le fonds, la part vers le livret à remplir, et leur état. Il passe au mois suivant une semaine avant le jour choisi. Un achat noté clôt la part du fonds. Sans lecture des mouvements, MTM ne peut pas voir le virement vers le livret et le dit.
+- « Et si ton fonds baisse beaucoup ? » : la personne écrit à froid ce qu'elle fera. MTM ressort sa phrase quand le fonds passe ${share(RHYTHM.fall)} sous son plus haut d'un an. Cette phrase n'est pas transmise à l'assistant.
+- « Ton bilan de l’année », à partir du premier anniversaire du premier achat : somme investie, mois avec un achat, frais notés, répartition, et où diriger les prochains versements. MTM ne propose jamais de vendre.
+- Mes choix [[/long-terme/choix]] : la situation, avec « Modifier ma situation », les quatre choix et la phrase en cas de forte baisse, chacun avec « Changer ». Modifier la situation recalcule tout le plan. Le revenu fiscal et le nombre de parts, facultatifs, disent si la personne a droit au LEP.
 - Projection [[/long-terme/projection]] : « Où ça peut te mener », à ${YEARS.join(", ")} ans ; « Ta répartition », une fois les placements commencés, avec leur part réelle dans l'épargne au-delà de la réserve à côté de la part visée ; « Les mots à connaître », le lexique.
 
 Court terme [[/court-terme]]

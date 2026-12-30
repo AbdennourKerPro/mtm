@@ -9,6 +9,7 @@ import { day, glued, round } from "./format.ts";
 import { Lexicon, Term } from "./Lexicon.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import { Future, Split } from "./Projection.tsx";
+import { FallPlan, MonthSection, YearSection } from "./Rhythm.tsx";
 import { follow } from "./router.ts";
 import { LadderList } from "./Savings.tsx";
 import { saveChoices, saveProfile, type Snapshot } from "./store.ts";
@@ -279,16 +280,27 @@ function Detail({ id, view, store, banks, choices }: { id: GestureId; view: Plan
         </>
       );
     case "fonds":
-      return <FundChoice choices={choices} comparison={comparison} plan={view.plan} />;
+      return (
+        <>
+          <FundChoice choices={choices} comparison={comparison} plan={view.plan} />
+          <FallPlan choices={choices} />
+        </>
+      );
     case "versement":
       return (
         <>
-          <PaymentDay choices={choices} />
+          <PaymentDay choices={choices} paidOn={store.advice?.flows?.pay?.last ?? null} />
           {choices.way !== "deleguee" && <PlatformHelp view={view} store={store} part="schedule" />}
         </>
       );
     case "achat":
-      return store.accounts.some((a) => a.pocket === "long") ? <PeaState view={view} store={store} /> : (
+      return store.accounts.some((a) => a.pocket === "long") ? (
+        <>
+          <MonthSection view={view} store={store} />
+          {!choices.fall && <FallPlan choices={choices} />}
+          <PeaState view={view} store={store} />
+        </>
+      ) : (
         <p>
           MTM a besoin de ton PEA pour y noter l’achat.{" "}
           <a href={gesturePath("pea")} onClick={follow}>
@@ -299,6 +311,9 @@ function Detail({ id, view, store, banks, choices }: { id: GestureId; view: Plan
     case "cap":
       return (
         <>
+          <MonthSection view={view} store={store} />
+          {!choices.fall && <FallPlan choices={choices} />}
+          <YearSection view={view} store={store} />
           <PeaState view={view} store={store} />
           <p>
             <a href="/long-terme/projection" onClick={follow}>

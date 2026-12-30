@@ -1,3 +1,4 @@
+import type { Highs } from "./monthly.ts";
 import type { Closes } from "./active.ts";
 import type { Comparison } from "./comparison.ts";
 import type { Procedure } from "./procedures.ts";
@@ -97,6 +98,8 @@ export interface AdviceBundle {
     held?: Closes;
     /** Titres détenus sans cours en euros chez le fournisseur. */
     unpriced?: string[];
+    /** Plus haut d'un an de chaque titre détenu. */
+    highs?: Highs;
   };
   /** Ce que MTM a remarqué depuis deux mois, du plus récent au plus ancien. */
   signals: StoredSignal[];

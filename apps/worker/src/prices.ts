@@ -1,4 +1,4 @@
-import { type Account, ACTIVE, activeOperations, type Bar, type Closes, computePortfolio, daysBetween, type Fill, isIsin, isOpen, isWaiting, KEY_REFUSED, paperCash, parisClock, pathChoices, REFERENCE, SECURITIES, settle, trackedAssets, tradesOf } from "@mtm/core";
+import { type Account, ACTIVE, activeOperations, type Bar, type Closes, computePortfolio, daysBetween, type Fill, type Highs, isIsin, isOpen, isWaiting, KEY_REFUSED, paperCash, parisClock, pathChoices, REFERENCE, SECURITIES, settle, trackedAssets, tradesOf } from "@mtm/core";
 import { readContent, writeContent } from "./contents.ts";
 import { type EventRow, toEvent } from "./sync.ts";
 
@@ -236,23 +236,27 @@ async function readCloses(db: D1Database, assets: string[], from: string): Promi
 }
 
 /** Clôtures de chaque titre réel depuis son premier achat, par titre du journal. */
-async function readHeldCloses(db: D1Database) {
+async function readHeldCloses(db: D1Database, now: Date) {
   const all = Object.entries(await readListings(db));
   const found = all.flatMap(([id, l]) => (l.code ? [{ id, code: l.code, from: before(l.since, 10) }] : []));
   const held: Closes = {};
+  const highs: Highs = {};
   if (found.length > 0) {
-    const closes = await readCloses(db, found.map((f) => f.code), found.map((f) => f.from).sort()[0]!);
+    const year = before(parisClock(now).day, 365);
+    const closes = await readCloses(db, found.map((f) => f.code), [year, ...found.map((f) => f.from)].sort()[0]!);
     for (const f of found) {
       const list = closes[f.code]?.filter(([day]) => day >= f.from);
       if (list?.length) held[f.id] = list;
+      const high = closes[f.code]?.filter(([day]) => day >= year).toSorted((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0];
+      if (high) highs[f.id] = high;
     }
   }
-  return { held, unpriced: all.flatMap(([id, l]) => (l.code ? [] : [id])) };
+  return { held, highs, unpriced: all.flatMap(([id, l]) => (l.code ? [] : [id])) };
 }
 
 /** Clôtures des titres détenus, et depuis le début de la simulation pour tous ceux passés par le portefeuille fictif. */
-export async function readMarket(db: D1Database) {
-  const [{ progress, trades }, content, real] = await Promise.all([readTrades(db), readContent<Log>(db, "cours"), readHeldCloses(db)]);
+export async function readMarket(db: D1Database, now: Date) {
+  const [{ progress, trades }, content, real] = await Promise.all([readTrades(db), readContent<Log>(db, "cours"), readHeldCloses(db, now)]);
   const error = content?.body.error ?? null;
   if (!progress?.simulationOn) return { closes: {}, error, ...real };
   const assets = [...new Set([REFERENCE, ...trades.map((t) => t.order.asset)])];

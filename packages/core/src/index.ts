@@ -28,3 +28,4 @@ export * from "./whatif.ts";
 export * from "./tracking.ts";
 export * from "./procedures.ts";
 export * from "./manual.ts";
+export * from "./monthly.ts";
