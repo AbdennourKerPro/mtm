@@ -29,6 +29,7 @@ npm run dev:web   # http://localhost:5173, rechargement à chaud
 
 - **Montants masqués** (`apps/web/src/amounts.tsx`) : réglage propre à chaque appareil. Les montants sont repérés dans le texte affiché par `findAmounts` et recouverts par un surlignage CSS, sans modifier la page. Les textes généraux (leçons, lexique, comparatifs) restent lisibles. Un lecteur d'écran lit toujours les montants. Le bouton n'apparaît pas si le navigateur ne connaît pas `CSS.highlights`.
 - **Parcours à long terme** (`packages/core/src/path.ts`) : chaque étape du plan se découpe en gestes, et un seul est montré à la fois. `pathOf` en déduit l'avancement : ce que les comptes prouvent d'abord, puis ce que la personne a coché ou choisi (réglage « parcours »). Chaque geste a son adresse, `/long-terme/geste/<geste>`, et un texte écrit dans le code.
+- **Comparatifs du PEA** (`packages/core/src/comparison.ts`, `Decide.tsx`) : `rankPlatforms`, `rankFunds` et `wayCost` trient par frais cumulés sur dix ans, d'après deux réponses. Tarifs relevés à la main dans `BY_HAND`, puis chaque mois par Claude.
 - **Ordre des livrets** (`packages/core/src/savings.ts`) : `savingsLadder` range la réserve du livret garanti le mieux payé au suivant, dans la limite des plafonds relevés.
 - **Sentier** (`Trail.tsx`) : l'appareil retient les étapes déjà vues comme franchies ; une nouvelle étape franchie remplit son point une seule fois, sauf si le système demande moins de mouvement.
 - **Raccourcis de l'icône** : déclarés dans le manifeste (`vite.config.ts`).

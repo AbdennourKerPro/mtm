@@ -1936,3 +1936,12 @@ textarea {
   padding-inline: 0;
   font-weight: 450;
 }
+/* Une question à deux réponses, au-dessus des comparatifs. */
+.question {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.question legend {
+  padding: 0 0 0.5rem;
+}

@@ -102,7 +102,7 @@ export function App() {
         ) : screen === "/comptes" ? (
           <Accounts store={store} banks={banks} />
         ) : isLong(path) ? (
-          <LongTerm store={store} path={path} askAbout={askAbout} />
+          <LongTerm store={store} path={path} banks={banks.status?.connections.map((c) => c.bank) ?? []} askAbout={askAbout} />
         ) : screen === "/court-terme" ? (
           <Active store={store} askAbout={askAbout} />
         ) : screen === "/assistant" ? (

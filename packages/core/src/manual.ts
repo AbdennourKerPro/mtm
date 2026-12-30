@@ -1,5 +1,5 @@
 import { ACTIVE, LESSONS, LEVELS } from "./active.ts";
-import { type Comparison, fundRows, PLATFORM_NAMES, platformRows, yearlyFees } from "./comparison.ts";
+import { type Comparison, COST_YEARS, fundRows, PLATFORM_NAMES, type PlatformRow, platformRows, yearlyFees } from "./comparison.ts";
 import { courseOf } from "./course.ts";
 import { FLOWS } from "./flows.ts";
 import { LEXICON, type Word } from "./lexicon.ts";
@@ -34,6 +34,9 @@ Long terme [[/long-terme]]
 ${(Object.keys(PATH) as StepId[]).map((s) => `  - ${STEPS[s]} : ${PATH[s].map((g) => `${GESTURE_NAMES[g]} [[${gesturePath(g)}]]`).join(", ")}`).join("\n")}
 - Ordre des livrets, dans le geste « Range ta réserve sur des livrets » et dans Comptes, sous « Quel livret remplir en premier » : le livret garanti au taux le plus haut d'abord, jusqu'à son plafond. Le LEP n'y figure que si la personne y a droit ou en a un. À taux égal, le Livret A passe avant le LDDS. MTM dit aussi quelle somme déplacer vers un livret déjà ouvert et mieux payé.
 - Quatre choix se fixent dans ces gestes : qui choisit les placements, la plateforme, le fonds et le jour du versement. MTM compare et trie par frais, la personne choisit. Il n'ouvre aucun compte.
+- Les frais y sont cumulés sur ${COST_YEARS} ans : frais d'achat, frais fixes, droits de garde et frais annuels, pour le versement en actions du plan, avec des placements à ${HYPOTHESES.mid} % par an. Sans versement prévu, le calcul prend 100 € par mois et le dit.
+- Plateforme : deux questions, « Ouvrir un compte dans une autre banque te convient ? » et « Tu veux que l’achat se fasse tout seul chaque mois ? ». Celles qui ne conviennent pas sont écartées, avec la raison. « La moins chère avec tes réponses » est un calcul de frais, pas un avis sur le service. À quelques euros près, elles sont à égalité.
+- Changer de plateforme après l'ouverture passe par un transfert, plafonné à 150 €, qui garde la date du PEA.
 - « J’ai un LEP » et « J’ai un PEA » ajoutent ce compte et font avancer le parcours. « Noter un achat » enregistre un achat passé chez la plateforme.
 - Mes choix [[/long-terme/choix]] : la situation, avec « Modifier ma situation », et les quatre choix, chacun avec « Changer ». Modifier la situation recalcule tout le plan. Le revenu fiscal et le nombre de parts, facultatifs, disent si la personne a droit au LEP.
 - Projection [[/long-terme/projection]] : « Où ça peut te mener », à ${YEARS.join(", ")} ans ; « Ta répartition », une fois les placements commencés, avec leur part réelle dans l'épargne au-delà de la réserve à côté de la part visée ; « Les mots à connaître », le lexique.
@@ -83,6 +86,19 @@ Ce que MTM ne sait pas faire
 
 const words = (Object.keys(LEXICON) as Word[]).map((w) => `- ${w} : ${LEXICON[w]}`);
 
+/** Les offres annexes d'une plateforme, pour l'assistant. */
+const offers = (p: PlatformRow): string =>
+  [
+    p.at100 !== undefined && p.at1000 !== undefined ? `Achat de 100 € : ${n(p.at100)} €. Achat de 1 000 € : ${n(p.at1000)} €.` : "",
+    p.account === undefined ? "" : p.account ? "Compte bancaire obligatoire." : "Compte bancaire non obligatoire.",
+    p.auto === undefined ? "" : p.auto ? `Achat automatique d'un ETF : ${n(p.auto.perOrder)} € pour 500 €.` : "Aucun achat automatique d'ETF trouvé.",
+    p.house ? `Fonds maison en automatique : ${n(p.house.yearly)} % par an, dès ${n(p.house.min)} € par mois.` : "",
+    p.managed ? `Gestion déléguée : ${n(p.managed.yearly)} % par an, dès ${n(p.managed.min)} €.` : "",
+  ]
+    .filter(Boolean)
+    .map((t) => ` ${t}`)
+    .join("");
+
 /** Tout le contenu public des écrans. Rien n'y dépend de la personne, à part ce que ses propres écrans affichent à tous. */
 export const describeSite = (facts: Fact[], comparison: Comparison | null): string =>
   [
@@ -95,8 +111,8 @@ export const describeSite = (facts: Fact[], comparison: Comparison | null): stri
     "TROIS FAÇONS D'INVESTIR DANS UN PEA",
     ...Object.values(WAYS).map((w) => `- ${w.name}. Qui choisit : ${w.who} Ce qui reste à faire : ${w.work} Frais : ${w.fees} Lu le ${w.readOn}.`),
     "",
-    "COMPARATIF DES PLATEFORMES (frais de douze achats de 500 € dans un PEA, un par mois, du moins cher au plus cher)",
-    ...platformRows(comparison).map((p) => `- ${PLATFORM_NAMES[p.id]} : ${p.monthly === null ? "" : `${n(yearlyFees({ perOrder: p.monthly, perMonth: 0 }))} € par an. `}${p.how} Lu le ${p.readOn}.`),
+    "COMPARATIF DES PLATEFORMES (PEA, triées par frais d'un achat de 500 € par mois)",
+    ...platformRows(comparison).map((p) => `- ${PLATFORM_NAMES[p.id]} : ${p.monthly === null ? "" : `${n(yearlyFees({ perOrder: p.monthly, perMonth: 0 }))} € par an, hors droits de garde. `}${p.how}${offers(p)} Lu le ${p.readOn}.`),
     "",
     "COMPARATIF DES FONDS MONDE (triés par frais)",
     ...fundRows(comparison).map((f) => `- ${f.name}, ${f.isin}, indice ${f.index}, ${n(f.fee)} % de frais par an${f.size === null ? "" : `, ${n(f.size)} millions d'euros`}. Lu le ${f.readOn}.`),

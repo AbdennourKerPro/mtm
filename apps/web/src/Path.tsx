@@ -22,7 +22,7 @@ const VIEWS = [
   { path: "/long-terme/projection", name: "Projection" },
 ] as const;
 
-export function LongTerm({ store, path, askAbout }: { store: Snapshot; path: string; askAbout: (question: string) => void }) {
+export function LongTerm({ store, path, banks, askAbout }: { store: Snapshot; path: string; banks: string[]; askAbout: (question: string) => void }) {
   const [open, setOpen] = useState(false);
   const view = usePlan(store);
   if (!view)
@@ -62,7 +62,7 @@ export function LongTerm({ store, path, askAbout }: { store: Snapshot; path: str
           <Lexicon />
         </div>
       ) : (
-        <Journey view={view} store={store} asked={gestureOf(path)} askAbout={askAbout} />
+        <Journey view={view} store={store} banks={banks} asked={gestureOf(path)} askAbout={askAbout} />
       )}
       <p className="hint">
         MTM applique des règles générales à tes chiffres, ce n’est pas un conseil personnalisé d’un professionnel agréé. Taux relevés le {day(store.rules.checkedOn)}.
@@ -72,7 +72,7 @@ export function LongTerm({ store, path, askAbout }: { store: Snapshot; path: str
   );
 }
 
-function Journey({ view, store, asked, askAbout }: { view: PlanView; store: Snapshot; asked: GestureId | null; askAbout: (question: string) => void }) {
+function Journey({ view, store, banks, asked, askAbout }: { view: PlanView; store: Snapshot; banks: string[]; asked: GestureId | null; askAbout: (question: string) => void }) {
   const { path } = view;
   const known = asked !== null && path.steps.some((s) => s.gestures.some((g) => g.id === asked));
   const shown = known ? asked : (path.current?.gesture ?? null);
@@ -87,7 +87,7 @@ function Journey({ view, store, asked, askAbout }: { view: PlanView; store: Snap
   }, [shown]);
   return (
     <div className="layout guided">
-      <div className="side">{shown ? <GestureScreen key={shown} id={shown} heading={heading} view={view} store={store} askAbout={askAbout} /> : <AllDone />}</div>
+      <div className="side">{shown ? <GestureScreen key={shown} id={shown} heading={heading} view={view} store={store} banks={banks} askAbout={askAbout} /> : <AllDone />}</div>
       <section className="journey">
         <h2>Ton parcours</h2>
         <ol className="steps">
@@ -147,7 +147,7 @@ function StepLine({ step, index, view, shown }: { step: PathStep; index: number;
 
 const TICK_LABELS = { liste: "C’est fait", demander: "Je l’ai demandé", ranger: "J’ai compris", virement: "C’est programmé", pieces: "Mes papiers sont prêts" } as const;
 
-function GestureScreen({ id, heading, view, store, askAbout }: { id: GestureId; heading: RefObject<HTMLHeadingElement | null>; view: PlanView; store: Snapshot; askAbout: (question: string) => void }) {
+function GestureScreen({ id, heading, view, store, banks, askAbout }: { id: GestureId; heading: RefObject<HTMLHeadingElement | null>; view: PlanView; store: Snapshot; banks: string[]; askAbout: (question: string) => void }) {
   const { path, context, choices } = view;
   const { title, text } = gestureText(id, context, round);
   const step = path.steps.find((s) => s.gestures.some((g) => g.id === id))!;
@@ -175,7 +175,7 @@ function GestureScreen({ id, heading, view, store, askAbout }: { id: GestureId; 
           </a>
         </p>
       )}
-      <Detail id={id} view={view} store={store} choices={choices} />
+      <Detail id={id} view={view} store={store} banks={banks} choices={choices} />
       <GestureGuide advice={store.advice?.advice ?? null} id={id} />
       {id === "objectif" && current && path.ahead.length > 0 && <Ahead view={view} path={path} />}
       <button type="button" className="link" onClick={() => askAbout(`J’ai une question sur le geste « ${title} » : `)}>
@@ -237,7 +237,7 @@ const external = (href: string, text: string) => (
 const service = (page: string) => external(`https://www.service-public.gouv.fr/particuliers/vosdroits/${page}`, "service-public.gouv.fr");
 
 /** Ce qu'il faut sous la main pour ce geste, et rien d'autre. */
-function Detail({ id, view, store, choices }: { id: GestureId; view: PlanView; store: Snapshot; choices: Choices }): ReactNode {
+function Detail({ id, view, store, banks, choices }: { id: GestureId; view: PlanView; store: Snapshot; banks: string[]; choices: Choices }): ReactNode {
   const comparison = store.advice?.comparison ?? null;
   switch (id) {
     case "droit":
@@ -265,9 +265,9 @@ function Detail({ id, view, store, choices }: { id: GestureId; view: PlanView; s
         </p>
       );
     case "facon":
-      return <WayChoice choices={choices} />;
+      return <WayChoice choices={choices} comparison={comparison} plan={view.plan} />;
     case "plateforme":
-      return <PlatformChoice choices={choices} comparison={comparison} opened={view.reserves.hasPea || choices.openedOn !== null} />;
+      return <PlatformChoice choices={choices} comparison={comparison} opened={view.reserves.hasPea || choices.openedOn !== null} plan={view.plan} banks={banks} nextBank={store.change?.to ?? null} />;
     case "ouvrir":
       return (
         <>
@@ -278,7 +278,7 @@ function Detail({ id, view, store, choices }: { id: GestureId; view: PlanView; s
         </>
       );
     case "fonds":
-      return <FundChoice choices={choices} comparison={comparison} />;
+      return <FundChoice choices={choices} comparison={comparison} plan={view.plan} />;
     case "versement":
       return <PaymentDay choices={choices} />;
     case "achat":
