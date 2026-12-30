@@ -35,6 +35,7 @@ export interface State {
   /** Avancement du parcours court terme. */
   journey: Journey;
   flows: FlowView | null;
+  market: Awaited<ReturnType<typeof readMarket>>;
 }
 
 export async function readState(db: D1Database, now: Date, rules: Rules): Promise<State> {
@@ -50,8 +51,8 @@ export async function readState(db: D1Database, now: Date, rules: Rules): Promis
     const plan = profile && buildPlan(profile, reservesOf(accounts, computePortfolio(events)), rules);
     const today = parisDay(now);
     const { progress, trades } = tradesOf(documents);
-    const [{ closes }, flows] = await Promise.all([readMarket(db), readFlows(db, now)]);
-    return { flows, today, events, documents, accounts, profile, rules, plan, progress, trades, journey: journeyOf({ accounts, events, progress, trades, closes, plan, today }) };
+    const [market, flows] = await Promise.all([readMarket(db), readFlows(db, now)]);
+    return { flows, market, today, events, documents, accounts, profile, rules, plan, progress, trades, journey: journeyOf({ accounts, events, progress, trades, closes: market.closes, plan, today }) };
   }
 }
 

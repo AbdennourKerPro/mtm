@@ -1,10 +1,12 @@
 import { Decimal } from "decimal.js";
-import { LESSONS, lessonPassed, parisClock, type Progress } from "./active.ts";
+import { ACTIVE, canGoReal, type Closes, exitOn, LESSONS, lessonPassed, parisClock, type Progress, trackedAssets, type Trade, tradeResult } from "./active.ts";
 import { type News, recentChanges, weekOf } from "./advice.ts";
 import { BANK_DEVICE, type BankConnection } from "./bank.ts";
 import { activeOperations, type LedgerEvent } from "./events.ts";
 import { cycleStart, type FlowView, investedStreak, monthlyGesture, type MonthReview, pendingTransfers, savedSince } from "./flows.ts";
 import { idleCash } from "./indicators.ts";
+import type { Journey } from "./journey.ts";
+import { KEY_REFUSED, REFERENCE, securityName } from "./market.ts";
 import type { Plan, Profile, StepId } from "./plan.ts";
 import { type Account, computePortfolio, inEuros, isReserve, isSavings, type Portfolio, sumTotals } from "./portfolio.ts";
 import { addMonths, splitOf } from "./projection.ts";
@@ -15,7 +17,7 @@ import { reservesOf } from "./situation.ts";
  * Ce que MTM remarque tout seul. Tout est calculé et rédigé ici, sans Claude :
  * un signal est un fait daté, avec une clé stable. Le même fait donne toujours la même clé.
  */
-export type SignalKind = "etape" | "reserve" | "taux" | "dort" | "conseils" | "accord" | "muette" | "pointage" | "lecon" | "paie" | "geste" | "retard" | "profil" | "regulier" | "frais" | "creux" | "virement" | "bilan" | "versement" | "oubli" | "ecart" | "pea" | "plafond" | "lep" | "date";
+export type SignalKind = "etape" | "reserve" | "taux" | "dort" | "conseils" | "accord" | "muette" | "pointage" | "lecon" | "paie" | "geste" | "retard" | "profil" | "regulier" | "frais" | "creux" | "virement" | "bilan" | "versement" | "oubli" | "ecart" | "pea" | "plafond" | "lep" | "date" | "ordre" | "cloture" | "caduc" | "niveau" | "cours";
 /** `action` : un geste est utile. `urgent` : MTM ne peut plus travailler sans ce geste. */
 export type Urgency = "info" | "action" | "urgent";
 export interface Signal {
@@ -48,10 +50,16 @@ export interface Watched {
   news: News[];
   /** Jour de rédaction des derniers conseils. */
   advisedOn: string | null;
+  /** Ils contiennent un bilan des ordres fictifs. */
+  tradesReviewed: boolean;
   banks: BankConnection[];
   progress: Progress | null;
   /** Dernier jour où le parcours court terme a avancé. */
   progressOn: string | null;
+  trades: Trade[];
+  journey: Journey | null;
+  /** Les cours de la simulation, et ce qui a empêché de les lire. */
+  market: { closes: Closes; error: string | null };
   /** Ce que les mouvements disent, si la personne a accepté leur lecture. */
   flows: FlowView | null;
   review: (MonthReview & { writtenOn: string }) | null;
@@ -86,6 +94,10 @@ export const WATCH = {
   newsDays: 3,
   /** Jours depuis le dernier versement vers les placements avant de le rappeler. */
   investDays: 36,
+  /** Un ordre fictif plus ancien n'est plus une nouvelle. */
+  tradeDays: 14,
+  /** Jours sans cours avant de le dire : un long week-end de Bourse fermée en compte cinq. */
+  priceDays: 5,
 } as const;
 const PALIERS = [75, 50, 25] as const;
 
@@ -122,7 +134,7 @@ export function watch(s: Watched, known: ReadonlySet<string> = new Set()): Signa
 
   watchDates(s, portfolio, add);
 
-  if (s.advisedOn) add("conseils", weekOf(s.advisedOn), "info", {}, { day: s.advisedOn });
+  if (s.advisedOn) add("conseils", weekOf(s.advisedOn), "info", s.tradesReviewed ? { review: 1 } : {}, { day: s.advisedOn });
 
   for (const b of s.banks) {
     const end = parisClock(b.validUntil).day;
@@ -150,6 +162,8 @@ export function watch(s: Watched, known: ReadonlySet<string> = new Set()): Signa
     const reminder = Math.floor(daysBetween(s.progressOn, s.today) / WATCH.lessonDays);
     if (next >= 0 && reminder >= 1 && reminder <= WATCH.lessonReminders) add("lecon", `${s.progressOn}:${reminder}`, "info", { number: next + 1, title: LESSONS[next]! });
   }
+
+  watchActive(s, known, add);
 
   if (s.review) {
     const { writtenOn, ...review } = s.review;
@@ -185,6 +199,41 @@ function watchDates(s: Watched, portfolio: Portfolio, add: Add) {
     const quarter = `${s.today.slice(0, 4)}-T${Math.ceil(Number(s.today.slice(5, 7)) / 3)}`;
     add("ecart", `${split.actual > split.target ? "haut" : "bas"}:${quarter}`, "info", { ...split }, { verified: true });
   }
+}
+
+/** La simulation : ce que la dernière séance a changé, et les paliers du parcours. Tout y est fictif, sauf les cours. */
+function watchActive(s: Watched, known: ReadonlySet<string>, add: Add) {
+  const { progress, journey } = s;
+  if (!progress || !journey) return;
+  const recent = (d: string) => daysBetween(d, s.today) <= WATCH.tradeDays;
+  for (const t of s.trades) {
+    const { order, fill } = t;
+    const name = securityName(order.asset);
+    if (fill?.bought && recent(fill.bought.day)) add("ordre", order.id, "info", { name, quantity: order.quantity, price: fill.bought.price, exit: order.exits.at(-1)!.price }, { day: fill.bought.day });
+    if (fill?.sold && recent(fill.sold.day)) {
+      const { day: on, price, by } = fill.sold;
+      add("cloture", order.id, "info", { name, by, price, result: tradeResult(t)!, below: by === "sortie" && price < exitOn(order, on) ? 1 : 0 }, { day: on });
+    }
+    if ((fill?.state === "expiré" || fill?.state === "refusé") && daysBetween(parisClock(order.placedAt).day, s.today) <= ACTIVE.orderDays + WATCH.tradeDays) add("caduc", order.id, "info", { name, state: fill.state });
+  }
+
+  const { status, paper } = journey;
+  if (!progress.simulationOn) {
+    if (status.gates.length > 0 && status.gates.every((g) => g.done)) add("niveau", "simulation", "info", { step: "simulation" });
+    return;
+  }
+  if (canGoReal(status)) add("niveau", "pret", "info", { step: "pret" });
+  // Une fois toutes les conditions annoncées, chacune n'est plus une nouvelle.
+  else if (status.level === 2 && !known.has("niveau:pret")) {
+    if ((paper?.closed ?? 0) >= ACTIVE.closed) add("niveau", "ordres", "info", { step: "ordres" });
+    if (daysBetween(progress.simulationOn, s.today) >= 7 * ACTIVE.weeks) add("niveau", "semaines", "info", { step: "semaines" });
+  } else if (status.level > 3) add("niveau", String(status.level), "info", { step: String(status.level) });
+
+  const refused = s.market.error === KEY_REFUSED;
+  // Le titre le plus en retard décide : c'est son ordre qui attend.
+  const last = trackedAssets(s.trades, REFERENCE).map((a) => s.market.closes[a]?.at(-1)?.[0] ?? "").sort()[0]!;
+  const late = last ? daysBetween(last, s.today) > WATCH.priceDays : s.market.error !== null || daysBetween(progress.simulationOn, s.today) > WATCH.priceDays;
+  if (refused || late) add("cours", `${last || "aucun"}:${refused ? "clé" : "lecture"}`, refused ? "action" : "info", { refused: refused ? 1 : 0, why: s.market.error ?? "EODHD n’a renvoyé aucun cours", ...(last ? { since: last } : {}) });
 }
 
 type Add = (kind: SignalKind, id: string, urgency: Urgency, data?: Signal["data"], more?: Partial<Signal>) => void;
@@ -264,6 +313,16 @@ const STEP_DONE: Record<StepId, { title: string; text: string }> = {
   investir: { title: "Ton premier placement à long terme est fait", text: "Le plus dur est passé. La régularité fait le reste." },
 };
 
+const SIMULATION = { link: "/court-terme", label: "Voir la simulation" };
+const LEVEL_REACHED: Record<string, { title: string; text: string }> = {
+  simulation: { title: "Tes 8 leçons sont réussies", text: "La simulation est ouverte : de l’argent fictif, sur les vrais cours de la Bourse de Paris." },
+  ordres: { title: `${ACTIVE.closed} ordres fictifs clôturés`, text: "Une condition de plus est remplie. Regarde surtout si tu as suivi tes règles, pas si tu as gagné." },
+  semaines: { title: `${ACTIVE.weeks} semaines de simulation`, text: "Une condition de plus est remplie. La régularité compte plus que le résultat." },
+  pret: { title: "Toutes les conditions de la simulation sont remplies", text: "Tu peux passer aux petites mises, si tu le veux. Rien ne t’y oblige : la plupart des particuliers y perdent de l’argent." },
+  4: { title: "Tu passes aux mises limitées", text: `Ton plafond monte à ${number(100 * ACTIVE.realShare[1])} % de ce que tu as placé à long terme. C’est une limite, pas un objectif.` },
+  5: { title: "Tu atteins le dernier niveau", text: `Ton plafond monte à ${number(100 * ACTIVE.realShare[2])} % de ce que tu as placé à long terme. Il ne montera plus.` },
+};
+
 export interface SignalText {
   title: string;
   text: string;
@@ -297,6 +356,7 @@ export function renderSignal({ kind, data: d }: Pick<Signal, "kind" | "data">, {
         label: "Voir mon plan",
       };
     case "conseils":
+      if (d.review) return { title: "Tes conseils et ton bilan de la semaine sont prêts", text: "Une action par chemin, et ce que tes derniers ordres fictifs t’apprennent.", link: "/court-terme", label: "Lire mon bilan" };
       return { title: "Tes conseils de la semaine sont prêts", text: "Une action par chemin, et ce qui a changé autour de ton argent.", link: "/", label: "Lire mes conseils" };
     case "accord":
       return Number(d.left) === 0
@@ -410,6 +470,35 @@ export function renderSignal({ kind, data: d }: Pick<Signal, "kind" | "data">, {
       };
     case "date":
       return { title: `Le ${day(d.on)} : ${d.title}`, text: String(d.summary), link: "/carnet", label: "Voir le carnet" };
+    case "ordre":
+      return {
+        title: `Ton ordre fictif sur ${d.name} est passé`,
+        text: amounts ? `${number(d.quantity)} ${Number(d.quantity) > 1 ? "titres achetés" : "titre acheté"} à ${cents(d.price)}. MTM vendra si le cours descend à ${cents(d.exit)}.` : "Le titre est dans ton portefeuille fictif, avec son cours de sortie.",
+        ...SIMULATION,
+      };
+    case "cloture": {
+      const won = Number(d.result) >= 0;
+      const result = amounts ? ` Vendu ${cents(d.price)}, soit ${won ? "un gain fictif" : "une perte fictive"} de ${cents(Math.abs(Number(d.result)))}, frais compris.` : "";
+      return d.by === "sortie"
+        ? {
+            title: `${d.name} a touché ton cours de sortie`,
+            text: `MTM a vendu, comme tu l’avais décidé à froid.${result}${d.below ? " Le titre a ouvert plus bas que ce cours : un seuil ne garantit pas le prix." : ""} Relis ta raison d’achat dans le journal.`,
+            ...SIMULATION,
+          }
+        : { title: `Ta vente fictive de ${d.name} est passée`, text: `${result.trim()} Compare ce résultat à ta raison d’achat, dans le journal.`.trim(), ...SIMULATION };
+    }
+    case "caduc":
+      return d.state === "expiré"
+        ? { title: `Ton ordre fictif sur ${d.name} a expiré`, text: `Le cours n’est pas descendu à ta limite en ${ACTIVE.orderDays} jours. Tu n’as rien perdu : ce prix ne te convenait pas.`, ...SIMULATION }
+        : { title: `Ton ordre fictif sur ${d.name} n’est pas passé`, text: "Il ne restait pas assez de liquidités fictives au moment de l’exécuter.", ...SIMULATION };
+    case "niveau":
+      return { ...LEVEL_REACHED[String(d.step)]!, link: "/court-terme", label: "Voir mon parcours" };
+    case "cours":
+      return {
+        title: d.refused ? "MTM ne peut plus lire les cours de Bourse" : "Les cours de Bourse n’arrivent pas",
+        text: `${d.refused ? "EODHD refuse la clé. Vérifie le secret EODHD_API_KEY dans Cloudflare." : `${d.why}. MTM continue d’essayer.`} ${d.since ? `Derniers cours lus : ${day(d.since)}. ` : ""}En attendant, tes ordres fictifs ne bougent pas.`,
+        ...SIMULATION,
+      };
     case "bilan":
       return { title: `Ton bilan ${ofMonth(d.month)} est prêt`, text: amounts ? String(d.what) : "Ce qui s’est passé, ce que tu as bien fait, et un ajustement.", link: "/carnet", label: "Lire le bilan" };
   }
@@ -423,6 +512,7 @@ export const SIGNAL_GROUPS = {
   plan: { name: "Étapes franchies", hint: "Geste du mois fait, réserve qui avance, étape terminée, répartition", kinds: ["etape", "reserve", "geste", "versement", "ecart"] },
   taux: { name: "Taux, plafonds et dates", hint: "Taux qui change, livret presque plein, date qui approche", kinds: ["taux", "plafond", "pea", "date"] },
   conseils: { name: "Conseils et bilans", hint: "Quand Claude a rédigé ta semaine ou ton mois", kinds: ["conseils", "bilan"] },
+  simulation: { name: "Simulation", hint: "Ordre fictif passé ou expiré, cours de sortie touché, condition remplie, cours non lus", kinds: ["ordre", "cloture", "caduc", "niveau", "cours"] },
   lecons: { name: "Leçons", hint: "Un rappel par semaine, trois au plus", kinds: ["lecon"] },
 } as const satisfies Record<string, { name: string; hint: string; kinds: readonly SignalKind[] }>;
 export type SignalGroup = keyof typeof SIGNAL_GROUPS;

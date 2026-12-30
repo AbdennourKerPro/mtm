@@ -1,4 +1,4 @@
-import { ACTIVE, type Bar, type Closes, daysBetween, type Fill, isOpen, isWaiting, paperCash, parisClock, REFERENCE, settle, trackedAssets, tradesOf } from "@mtm/core";
+import { ACTIVE, type Bar, type Closes, daysBetween, type Fill, isOpen, isWaiting, KEY_REFUSED, paperCash, parisClock, REFERENCE, settle, trackedAssets, tradesOf } from "@mtm/core";
 import { readContent, writeContent } from "./contents.ts";
 
 /** Offre gratuite d'EODHD : 20 lectures par jour, remises à zéro à minuit GMT. */
@@ -45,7 +45,7 @@ async function download(request: typeof fetch, key: string, asset: string, from:
   const res = await request(`https://eodhd.com/api/eod/${asset}.PA?${query}`, { signal: AbortSignal.timeout(15_000) }).catch(() => {
     throw new PriceError("EODHD ne répond pas", false);
   });
-  if (res.status === 401) throw new PriceError("EODHD refuse la clé de MTM", true);
+  if (res.status === 401) throw new PriceError(KEY_REFUSED, true);
   if (res.status === 402 || res.status === 429) throw new PriceError("Limite de lectures d’EODHD atteinte pour aujourd’hui", true);
   if (res.status === 403) throw new PriceError(`L’offre EODHD ne couvre pas ${asset}`, false);
   if (!res.ok) throw new PriceError(`EODHD a répondu ${res.status} pour ${asset}`, false);

@@ -75,6 +75,8 @@ Le même calcul donne la part visée et la part réelle des placements. MTM sign
 
 À la fin de chaque passage planifié, `watch` (`packages/core/src/watch.ts`) relit l'état du moment et en tire des signaux : étape franchie, taux qui change, argent qui dort, accord bancaire qui se termine. Tout est calculé et rédigé par le code, sans Claude. Chaque signal a une clé stable, donc n'est enregistré qu'une fois (table `signals`). Ils forment le carnet de route de l'application.
 
+La simulation a les siens : ordre fictif passé ou expiré, vente ou cours de sortie touché, condition du parcours remplie. Un signal `cours` apparaît si EODHD refuse la clé, ou si aucun cours n'arrive pendant plus de cinq jours.
+
 Les notifications passent par Web Push, sans service payant (`apps/worker/src/push.ts`) : contenu chiffré pour l'appareil, une par jour au plus sauf urgence, rien pendant les heures calmes, aucun montant sauf réglage contraire. Le Worker crée lui-même ses clés de signature au premier besoin et les garde dans la base (`advice`, clé `vapid`). Effacer cette ligne oblige à réactiver les notifications sur chaque appareil.
 
 ## Leçons

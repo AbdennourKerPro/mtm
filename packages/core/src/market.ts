@@ -65,3 +65,5 @@ export const securityName = (id: string) => byId.get(id)?.name ?? id;
 
 /** Fonds monde auquel la simulation se compare. Ce n'est pas une recommandation. */
 export const REFERENCE = "WPEA";
+/** Le fournisseur de cours n'accepte plus la clé : sans un geste, la simulation ne bouge plus. */
+export const KEY_REFUSED = "EODHD refuse la clé de MTM";

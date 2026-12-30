@@ -13,7 +13,7 @@ const state = (more: Partial<Watched> = {}): Watched => {
   const events = more.events ?? [balance("c", "1000"), balance("a", "1000")];
   const p = more.profile === undefined ? profile : more.profile;
   const plan = p && buildPlan(p, reservesOf(accounts, computePortfolio(events)), RULES);
-  return { today, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, flows: null, review: null, news: [], rules: RULES, ...more, accounts, events, profile: p, plan };
+  return { today, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, flows: null, review: null, news: [], tradesReviewed: false, trades: [], journey: null, market: { closes: {}, error: null }, rules: RULES, ...more, accounts, events, profile: p, plan };
 };
 const keys = (s: Watched, known?: Set<string>) => watch(s, known).map((x) => x.key);
 
