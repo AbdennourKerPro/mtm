@@ -6,6 +6,7 @@ const WRITTEN_ON = "2026-12-27";
 const FINANCE = "https://www.lafinancepourtous.com";
 const ACTION = `${FINANCE}/pratique/placements/actions-3/qu-est-ce-qu-une-action/`;
 const ORDERS = `${FINANCE}/pratique/placements/actions-3/actions-comment-les-acquerir/les-ordres-de-bourse/`;
+const TRIGGER = "https://www.amf-france.org/fr/le-mediateur/journal-de-bord-du-mediateur/dossiers-du-mois/un-ordre-seuil-de-declenchement-ne-permet-pas-de-maitriser-le-prix-dexecution";
 const RISK = `${FINANCE}/decryptages/finance-perso/epargne-et-placement/rendement-et-risque-des-placements-en-actions/`;
 const DIVERSIFY = `${FINANCE}/pratique/placements/les-questions-clefs-avant-d-investir/le-parcours-de-linvestissement-de-long-terme/pourquoi-diversifier-en-actions/`;
 const STUDY = "https://econpapers.repec.org/RePEc:bla:jfinan:v:55:y:2000:i:2:p:773-806";
@@ -136,7 +137,7 @@ const orders: Lesson = {
       "Quand l’action ouvre déjà sous ton cours de sortie, le premier prix possible est celui de l’ouverture. C’est pareil avec de l’argent réel.",
     ),
   ],
-  sources: [page(ORDERS)],
+  sources: [page(ORDERS), { url: TRIGGER, readOn: "2026-12-30" }],
 };
 
 function costs(facts: Fact[]): Lesson {

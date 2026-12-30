@@ -5,6 +5,7 @@ import { actionOf, Review } from "./Advice.tsx";
 import { Dialog } from "./Form.tsx";
 import { day, gain, percent, price, round, roundGain } from "./format.ts";
 import { activeStep, levelTrail, useJourney } from "./journey.ts";
+import { useSimulationSeen } from "./Log.tsx";
 import { Term } from "./Lexicon.tsx";
 import { OrderForm, RULE_TEXT, TradeDialog } from "./OrderForm.tsx";
 import { PaperChart } from "./PaperChart.tsx";
@@ -64,6 +65,7 @@ function Entry() {
 
 function Path({ store, journey, askAbout }: { store: Snapshot; journey: Journey; askAbout: (question: string) => void }) {
   const [open, setOpen] = useState<"ordre" | "réel" | null>(null);
+  useSimulationSeen(store);
   const plan = usePlan(store)?.plan ?? null;
   const { status, paper } = journey;
   const market = store.advice?.market;
@@ -264,14 +266,14 @@ function Journal({ trades }: { trades: Trade[] }) {
   const past = trades.filter((t) => !isOpen(t) && !isWaiting(t)).sort((a, b) => endOf(b).localeCompare(endOf(a)));
   if (past.length === 0) return null;
   const list = (items: Trade[]) => (
-    <ul>
+    <ol>
       {items.map((t) => (
         <PastOrder key={t.order.id} trade={t} />
       ))}
-    </ul>
+    </ol>
   );
   return (
-    <section className="changes">
+    <section className="log">
       <h2>Journal</h2>
       {list(past.slice(0, RECENT))}
       {past.length > RECENT && (

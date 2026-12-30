@@ -101,3 +101,36 @@ describe("cours de Bourse", () => {
     }
   });
 });
+
+describe("signaux de la simulation", () => {
+  const signals = async () => ((await (await createApp().request("http://localhost/api/advice", {}, env)).json()) as AdviceBundle).signals.filter((s) => ["ordre", "cloture", "cours"].includes(s.kind));
+  beforeEach(() => vi.useFakeTimers({ now: new Date("2027-01-06T10:00:00Z"), toFake: ["Date"] }));
+  afterEach(() => vi.useRealTimers());
+
+  it("annonce l'achat puis la sortie, une seule fois chacun", async () => {
+    bars.AI = [flat("2027-01-04", 100)];
+    await save("order:a", order("a"));
+    await at("2027-01-04T20:00:00Z");
+    expect(await signals()).toMatchObject([{ key: "ordre:a", day: "2027-01-04", data: { name: "Air Liquide", price: 100, exit: 90 } }]);
+    // La séance ouvre sous le cours de sortie.
+    bars.AI.push({ date: "2027-01-05", open: 85, high: 89, low: 84, close: 88 });
+    await at("2027-01-05T20:00:00Z");
+    await at("2027-01-05T20:30:00Z");
+    expect(await signals()).toMatchObject([{ key: "cloture:a", day: "2027-01-05", data: { by: "sortie", price: 85, result: -77, below: 1 } }, { key: "ordre:a" }]);
+  });
+  it("demande un geste quand la clé est refusée, puis le classe quand les cours reviennent", async () => {
+    status = 401;
+    await at("2027-01-04T20:00:00Z");
+    expect(await signals()).toMatchObject([{ key: "cours:aucun:clé", urgency: "action", readAt: null }]);
+    status = 200;
+    await at("2027-01-05T20:00:00Z");
+    const [s] = await signals();
+    expect(s!.readAt).not.toBeNull();
+  });
+  it("laisse passer une panne d'un jour sans déranger", async () => {
+    await at("2027-01-04T20:00:00Z");
+    status = 500;
+    await at("2027-01-05T20:00:00Z");
+    expect(await signals()).toEqual([]);
+  });
+});

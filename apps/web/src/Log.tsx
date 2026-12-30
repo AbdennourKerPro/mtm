@@ -1,4 +1,4 @@
-import { type AdviceBundle, daysBetween, pressing, renderSignal, type StoredSignal } from "@mtm/core";
+import { type AdviceBundle, daysBetween, pressing, renderSignal, SIGNAL_GROUPS, type SignalKind, type StoredSignal } from "@mtm/core";
 import { type ReactNode, useEffect, useState } from "react";
 import { BalanceForm } from "./AccountForm.tsx";
 import { Source } from "./Advice.tsx";
@@ -26,6 +26,15 @@ const when = (date: string) => {
   return ago === 0 ? "Aujourd’hui" : ago === 1 ? "Hier" : capital(named(date));
 };
 const isTodo = (s: StoredSignal | undefined) => s !== undefined && s.urgency !== "info" && !s.readAt;
+
+const SIMULATION: readonly SignalKind[] = SIGNAL_GROUPS.simulation.kinds;
+/** L'écran du court terme montre déjà ces faits : les y voir suffit. */
+export function useSimulationSeen({ advice }: Snapshot) {
+  const seen = (advice?.signals ?? []).flatMap((s) => (SIMULATION.includes(s.kind) && s.urgency === "info" && !s.readAt ? [s.key] : [])).join("\n");
+  useEffect(() => {
+    if (seen) void markRead(seen.split("\n"));
+  }, [seen]);
+}
 
 /** Les signaux de MTM et les nouveautés de la semaine, du plus récent au plus ancien. */
 export function entriesOf(bundle: AdviceBundle | null): Entry[] {
@@ -128,6 +137,11 @@ function Entries({ entries, store, brief }: { entries: Entry[]; store: Snapshot;
                 <small>Rédigé par Claude à partir de tes totaux du mois, arrondis.</small>
               </>
             ))}
+          {e.signal?.urgency === "info" && SIMULATION.includes(e.signal.kind) && (
+            <a href="/court-terme" onClick={follow}>
+              {renderSignal(e.signal, { amounts: true }).label}
+            </a>
+          )}
           {e.source && <Source url={e.source.url} readOn={e.source.readOn} />}
           {isTodo(e.signal) && (
             <div className="actions">
