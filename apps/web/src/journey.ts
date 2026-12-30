@@ -2,7 +2,7 @@ import { ACTIVE, canGoReal, type Journey, journeyOf, lessonPassed, LESSONS, LEVE
 import { useMemo } from "react";
 import { round } from "./format.ts";
 import type { Snapshot } from "./store.ts";
-import type { TrailPoint } from "./Trail.tsx";
+import type { TrailData } from "./Trail.tsx";
 import { usePlan } from "./usePlan.ts";
 
 export function useJourney(store: Snapshot): Journey {
@@ -14,8 +14,10 @@ export function useJourney(store: Snapshot): Journey {
   );
 }
 
-export const levelTrail = (level: number): TrailPoint[] =>
-  LEVELS.map((name, i) => ({ name, state: i + 1 < level ? "fait" : i + 1 === level ? "maintenant" : "ensuite" }));
+export const levelTrail = (level: number): TrailData => ({
+  id: "court",
+  points: LEVELS.map((name, i) => ({ name, state: i + 1 < level ? "fait" : i + 1 === level ? "maintenant" : "ensuite" })),
+});
 
 export type ActiveAction = "commencer" | "leçon" | "simuler" | "ordre" | "réel" | null;
 export interface ActiveStep {

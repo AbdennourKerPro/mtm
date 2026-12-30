@@ -20,6 +20,14 @@ export default defineConfig({
         display: "standalone",
         background_color: "#edf1e7",
         theme_color: "#edf1e7",
+        // Un appui long sur l'icône ouvre directement un écran.
+        shortcuts: (
+          [
+            ["Accueil", "/", "accueil"],
+            ["Carnet de route", "/carnet", "carnet"],
+            ["Comptes", "/comptes", "comptes"],
+          ] as const
+        ).map(([name, url, icon]) => ({ name, url, icons: [{ src: `/raccourci-${icon}.png`, sizes: "192x192", type: "image/png" }] })),
         icons: [
           { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "/icon-512.png", sizes: "512x512", type: "image/png" },

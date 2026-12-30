@@ -78,7 +78,7 @@ export function WealthChart({ days, names }: { days: WealthDay[]; names: (ids: s
           {ticks.map((t) => (
             <g key={t}>
               <line className={t === 0 ? "axis" : "grid"} x1={LEFT} x2={width - RIGHT} y1={y(t)} y2={y(t)} />
-              <text x={LEFT - 8} y={y(t)} dy="0.32em" textAnchor="end">
+              <text className="amount" x={LEFT - 8} y={y(t)} dy="0.32em" textAnchor="end">
                 {compact(t)}
               </text>
             </g>

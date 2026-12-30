@@ -83,7 +83,7 @@ function Path({ store, journey, askAbout }: { store: Snapshot; journey: Journey;
   return (
     <>
       <section className="beacon">
-        <Trail points={levelTrail(status.level)} />
+        <Trail {...levelTrail(status.level)} />
         <div className="beacon-text">
           <h2>{missingKey ? "Ajoute la clé des cours de Bourse" : (advised?.title ?? step.title)}</h2>
           <p>{missingKey ? "La simulation utilise les vrais cours de Paris, lus chez EODHD. Il te faut un compte gratuit et sa clé." : (advised?.why ?? step.text)}</p>
