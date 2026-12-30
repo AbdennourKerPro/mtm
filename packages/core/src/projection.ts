@@ -44,11 +44,19 @@ export function observedPace(flows: FlowView | null): number | null {
   return known.length < 2 ? null : Math.round(median(known.map((m) => m.saved)) / 10) * 10;
 }
 
+/** Une somme déplacée ou reçue en une fois, avant le premier mois. */
+export interface Lump {
+  amount: number;
+  to: "livrets" | "placements";
+  /** Prise sur les comptes courants. Sinon c'est de l'argent nouveau. */
+  fromCurrent: boolean;
+}
+
 /**
  * Où mène le même versement répété chaque mois : la réserve d'abord, puis la répartition du plan.
  * Seuls les livrets et les placements bougent. Ni impôts, ni frais, ni inflation.
  */
-export function project(s: { accounts: Account[]; portfolio: Portfolio; plan: Plan; rules: Rules }, monthly: number): Projection | null {
+export function project(s: { accounts: Account[]; portfolio: Portfolio; plan: Plan; rules: Rules }, monthly: number, lump?: Lump): Projection | null {
   const { plan, rules } = s;
   // Tant qu'un crédit cher court, l'argent mis de côté sert à le rembourser.
   if (monthly <= 0 || plan.steps.some((x) => x.id === "dettes" && x.state !== "fait")) return null;
@@ -58,13 +66,28 @@ export function project(s: { accounts: Account[]; portfolio: Portfolio; plan: Pl
       return t ? sum + t.cash.plus(t.value).toNumber() : sum;
     }, 0);
   const savings = (envelope: Account["envelope"]) => value((a) => a.envelope === envelope && inEuros(a));
-  const placed = value((a) => a.pocket === "long");
-  const other = value((a) => a.pocket !== "long" && !(isSavings(a.envelope) && inEuros(a)));
+  const placed = value((a) => a.pocket === "long") + (lump?.to === "placements" ? lump.amount : 0);
+  const other = value((a) => a.pocket !== "long" && !(isSavings(a.envelope) && inEuros(a))) - (lump?.fromCurrent ? lump.amount : 0);
   const hasLep = s.accounts.some((a) => a.envelope === "LEP");
 
   // Le LDDS suit par la loi le taux du Livret A. Le taux d'un autre livret n'est pas connu : il ne rapporte rien ici.
   let [lep, livretA, ldds, idle] = [savings("LEP"), savings("Livret A"), savings("LDDS"), savings("Autre livret")];
   const saved = () => lep + livretA + ldds + idle;
+  let capped = false;
+  /** Remplit les livrets dans l'ordre, sans dépasser leur plafond. */
+  const store = (amount: number) => {
+    let left = amount;
+    const pour = (room: number) => {
+      const part = Math.min(left, Math.max(0, room));
+      left -= part;
+      return part;
+    };
+    if (hasLep) lep += pour(rules.lep.ceiling - lep);
+    livretA += pour(rules.livretA.ceiling - livretA);
+    if (left > 0) capped = true;
+    idle += left;
+  };
+  if (lump?.to === "livrets") store(lump.amount);
   const equity = { low: placed, mid: placed, high: placed };
   const growth = (h: Hypothesis) => (1 + HYPOTHESES[h] / 100) ** (1 / 12);
   const point = (month: number): ProjectionPoint => ({ month, low: other + saved() + equity.low, mid: other + saved() + equity.mid, high: other + saved() + equity.high, placed: equity.mid });
@@ -73,7 +96,6 @@ export function project(s: { accounts: Account[]; portfolio: Portfolio; plan: Pl
   let cushion: number | null = saved() >= plan.cushionTarget ? 0 : null;
   const started = s.accounts.some((a) => a.pocket === "long" && s.portfolio.accounts.get(a.id)?.cost.gt(0));
   let invest: number | null = placed > 0 || started ? 0 : null;
-  let capped = false;
   const interest = { lep: 0, livretA: 0, ldds: 0 };
   for (let month = 1; month <= MONTHS; month++) {
     interest.lep += (lep * rules.lep.rate) / 1200;
@@ -85,16 +107,7 @@ export function project(s: { accounts: Account[]; portfolio: Portfolio; plan: Pl
     const invested = Math.max(0, monthly - missing) * plan.equityShare;
     for (const h of ["low", "mid", "high"] as const) equity[h] += invested;
     if (invested > 0) invest ??= month;
-    let left = monthly - invested;
-    const pour = (room: number) => {
-      const part = Math.min(left, Math.max(0, room));
-      left -= part;
-      return part;
-    };
-    if (hasLep) lep += pour(rules.lep.ceiling - lep);
-    livretA += pour(rules.livretA.ceiling - livretA);
-    if (left > 0) capped = true;
-    idle += left;
+    store(monthly - invested);
     // Un livret verse ses intérêts une fois par an.
     if (month % 12 === 0) {
       [lep, livretA, ldds] = [lep + interest.lep, livretA + interest.livretA, ldds + interest.ldds];

@@ -8,13 +8,18 @@ import {
   type Comparison,
   type AmountRef,
   amountOf,
+  computePortfolio,
   currentRules,
   daysBetween,
   describeActive,
   describeFlows,
+  describeOutlook,
   describeRules,
+  describeSignals,
+  describeSite,
   type Fact,
   FACTS,
+  type Inputs,
   type Landmarks,
   mergeFacts,
   monthlyGesture,
@@ -24,6 +29,7 @@ import {
   weekOf,
   type WeekLog,
 } from "@mtm/core";
+import type { Knowledge } from "./assistant.ts";
 import { bankClient, refresh } from "./bank.ts";
 import { parisDay, readContent, writeContent } from "./contents.ts";
 import type { Env } from "./index.ts";
@@ -129,18 +135,31 @@ const describeFacts = (facts: Fact[], today: string) =>
   });
 const describeNews = (n: News) => `${n.title} ${n.summary}${n.day ? ` (${n.day})` : ""}`;
 
-/** Tout ce que l'assistant reçoit, affiché tel quel dans son écran : la situation, le parcours fictif, et les mêmes faits et conseils que les autres écrans. */
+/**
+ * Ce que l'assistant sait. `situation` est affiché tel quel dans son écran : tout ce qui parle de la personne y est.
+ * `site` ne contient que des textes publics de l'application.
+ */
 export async function assistantContext(db: D1Database, now: Date) {
-  const [facts, landmarks, advice] = await Promise.all([readFacts(db), readContent<Landmarks>(db, "reperes"), readContent<Advice>(db, "conseils")]);
+  const [facts, landmarks, advice, comparison, signals] = await Promise.all([
+    readFacts(db),
+    readContent<Landmarks>(db, "reperes"),
+    readContent<Advice>(db, "conseils"),
+    readContent<Comparison>(db, "comparatifs"),
+    readSignals(db, now),
+  ]);
   const s = await readState(db, now, currentRules(facts));
+  const inputs: Inputs | null = s.profile && { accounts: s.accounts, portfolio: computePortfolio(s.events, s.market.held), profile: s.profile, rules: s.rules, flows: s.flows, today: s.today };
   const current = advice?.body;
   const action = (a: Action | null) => (a && s.plan ? actionTitle(a, s.plan, about) : null);
   const long = current && action(current.long);
   const court = current && action(current.court);
   const news = landmarks?.body.news ?? [];
-  const text = [
+  const guides = current?.guides.filter((g) => s.plan?.steps.some((x) => x.id === g.step && x.state !== "fait")) ?? [];
+  const recent = describeSignals(signals, s.accounts);
+  const situation = [
     situationOf(s),
     ...describeFlows(s.flows),
+    ...(inputs && s.accounts.length > 0 ? ["", ...describeOutlook(inputs)] : []),
     "",
     ...describeActive(s.progress, s.journey, s.trades, s.today),
     ...(facts.length > 0 ? ["", "Repères publics :", ...describeFacts(facts, s.today)] : []),
@@ -149,8 +168,10 @@ export async function assistantContext(db: D1Database, now: Date) {
     ...(long ? [`- Long terme : ${long}. ${current!.long!.why}`] : []),
     ...(court ? [`- Court terme : ${court}. ${current!.court!.why}`] : []),
     ...(current?.review ? [`- Bilan de la semaine. Bien fait : ${current.review.good} À corriger : ${current.review.fix} À travailler : ${current.review.next}`] : []),
+    ...guides.map((g) => `- Mode d'emploi de l'étape « ${STEPS[g.step]} » : ${g.how.join(" ")}${g.watch ? ` À surveiller : ${g.watch}` : ""}`),
+    ...(recent.length > 0 ? ["", ...recent] : []),
   ].join("\n");
-  return { text, rules: s.rules };
+  return { situation, rules: s.rules, site: describeSite(facts, comparison?.body ?? null), inputs } satisfies Knowledge;
 }
 
 async function askAdvice(db: D1Database, s: State): Promise<string> {

@@ -141,15 +141,14 @@ export function createApp(keys?: JWTVerifyGetKey, request?: typeof fetch) {
   });
 
   app.get("/api/assistant", async (c) =>
-    c.json({ configured: Boolean(c.env.ANTHROPIC_API_KEY), situation: (await assistantContext(c.env.DB, new Date())).text } satisfies AssistantStatus),
+    c.json({ configured: Boolean(c.env.ANTHROPIC_API_KEY), situation: (await assistantContext(c.env.DB, new Date())).situation } satisfies AssistantStatus),
   );
 
   app.post("/api/assistant", async (c) => {
     if (!c.env.ANTHROPIC_API_KEY) return c.json({ error: "Assistant non configuré" }, 409);
     try {
       const conversation = parseConversation(await c.req.json().catch(() => null));
-      const { text, rules } = await assistantContext(c.env.DB, new Date());
-      const body = answer(c.env.ANTHROPIC_API_KEY, conversation, text, rules, request);
+      const body = answer(c.env.ANTHROPIC_API_KEY, conversation, await assistantContext(c.env.DB, new Date()), request);
       return c.body(body, 200, { "Content-Type": "application/x-ndjson; charset=utf-8" });
     } catch (error) {
       if (error instanceof InvalidQuestion) return c.json({ error: error.message }, 400);

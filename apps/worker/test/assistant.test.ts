@@ -1,4 +1,5 @@
-import { type AssistantChunk, QUESTION_LIMIT, QUESTIONS_PER_CHAT } from "@mtm/core";
+import { readdirSync, readFileSync } from "node:fs";
+import { type AssistantChunk, MANUAL, QUESTION_LIMIT, QUESTIONS_PER_CHAT } from "@mtm/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/index.ts";
 import { testDatabase } from "./d1.ts";
@@ -9,16 +10,24 @@ let reply: () => Response;
 let logged: unknown[][];
 let signal: AbortSignal | null | undefined;
 
-/** Imite l'API Messages en flux. */
-const sse = (texts: string[], stop: string) => {
+/** Imite l'API Messages en flux, avec au besoin une demande de calcul à la fin. */
+const sse = (texts: string[], stop: string, tool?: unknown) => {
   const events = [
     { type: "message_start", message: { id: "m1", type: "message", role: "assistant", model: "claude-opus-5-6", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } },
     { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "", signature: "" } },
     { type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "réflexion cachée" } },
+    { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "sceau" } },
     { type: "content_block_stop", index: 0 },
     { type: "content_block_start", index: 1, content_block: { type: "text", text: "" } },
     ...texts.map((text) => ({ type: "content_block_delta", index: 1, delta: { type: "text_delta", text } })),
     { type: "content_block_stop", index: 1 },
+    ...(tool === undefined
+      ? []
+      : [
+          { type: "content_block_start", index: 2, content_block: { type: "tool_use", id: "t1", name: "simuler", input: {} } },
+          { type: "content_block_delta", index: 2, delta: { type: "input_json_delta", partial_json: JSON.stringify(tool) } },
+          { type: "content_block_stop", index: 2 },
+        ]),
     { type: "message_delta", delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 5 } },
     { type: "message_stop" },
   ];
@@ -65,7 +74,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("assistant", () => {
   it("transmet le texte au fil de l'eau, sans la réflexion", async () => {
-    expect(await chunks(await ask("Où en suis-je ?"))).toEqual([{ text: "Ta réserve " }, { text: "est complète." }, { done: true }]);
+    expect(await chunks(await ask("Où en suis-je ?"))).toEqual([{ text: "Ta réserve " }, { text: "est complète." }, { done: true, cost: expect.closeTo((4 + 5 * 20) / 1e6) }]);
   });
 
   it("envoie exactement la situation montrée à l'écran, sans nom ni e-mail", async () => {
@@ -76,11 +85,14 @@ describe("assistant", () => {
     expect(new URL(url).hostname).toBe("api.anthropic.com");
     expect(body).toMatchObject({ model: "claude-opus-5-6", stream: true, fallbacks: "default", messages: [{ role: "user", content: "Où en suis-je ?" }] });
     expect(headers.get("anthropic-beta")).toContain("server-side-fallback-2026-07-01");
-    expect(body.system.endsWith(situation)).toBe(true);
+    expect(body.system).toHaveLength(2);
+    expect(body.system[1].text.endsWith(situation)).toBe(true);
     expect(situation).toMatch(/Compte courant : 1\s230 €/);
     // Un compte qui n'est plus suivi ne compte pas.
     expect(situation).not.toContain("PEA :");
-    for (const word of ["LCL", "Ancien", "moi@example.com", "1234"]) expect(JSON.stringify(body)).not.toContain(word);
+    // « LCL » figure dans le comparatif public des plateformes, jamais dans ce qui parle de la personne.
+    expect(JSON.stringify([body.system[1], body.messages])).not.toContain("LCL");
+    for (const word of ["Ancien", "moi@example.com", "1234"]) expect(JSON.stringify(body)).not.toContain(word);
   });
 
   it("connaît les mêmes repères et conseils que les écrans", async () => {
@@ -91,6 +103,61 @@ describe("assistant", () => {
     await send("/sync", { cursor: 0, events: [], documents: [{ key: "profile", updatedAt: "2026-12-01T10:00:00.000Z", body: { income: 2000, expenses: 1500, steady: true, costlyDebt: false, horizon: "long", reaction: "attendre" } }] });
     const { situation } = (await (await send("/assistant")).json()) as any;
     for (const words of ["1,9 %, lu le 2026-12-28", "Le plafond change. En février.", "Long terme : Relis ton budget. C'est la base.", "Court terme : parcours pas encore commencé."]) expect(situation).toContain(words);
+  });
+
+  const describeMe = (more = {}) =>
+    send("/sync", { cursor: 0, events: [], documents: [{ key: "profile", updatedAt: "2026-12-01T10:00:00.000Z", body: { income: 2000, expenses: 1500, steady: true, costlyDebt: false, horizon: "long", reaction: "attendre", ...more } }] });
+
+  it("connaît le site, dans un texte commun gardé en cache et sans rien de personnel", async () => {
+    await chunks(await ask("Où changer mes revenus ?"));
+    await describeMe();
+    await chunks(await ask("Et maintenant ?"));
+    const [first, second] = calls.map((c) => c.body.system[0]);
+    expect(first.cache_control).toEqual({ type: "ephemeral" });
+    expect(calls[0]!.body.cache_control).toEqual({ type: "ephemeral" });
+    for (const words of ["Modifier ma situation", "LEXIQUE", "Leçon 8", "COMPARATIF DES PLATEFORMES"]) expect(first.text).toContain(words);
+    // Le même texte quelle que soit la situation : sinon le cache ne servirait jamais.
+    expect(second.text).toBe(first.text);
+  });
+
+  it("reçoit la projection, le carnet et l'écran d'où vient la question", async () => {
+    await describeMe();
+    base.sqlite.prepare("INSERT INTO signals (key, kind, day, urgency, verified, data, silent, created_at) VALUES ('accord:LCL:x:3', 'accord', ?, 'action', 0, ?, 0, '2026-12-28T06:00:00.000Z')").run(new Date().toISOString().slice(0, 10), JSON.stringify({ bank: "LCL", until: "2026-12-31", left: 3 }));
+    const { situation } = (await (await send("/assistant")).json()) as any;
+    expect(situation).toContain("Projection de MTM, en mettant 500 €");
+    expect(situation).toContain("Ton accord avec une de tes banques se termine");
+    expect(situation).not.toContain("LCL");
+    await chunks(await send("/assistant", { messages: [{ role: "user", text: "C'est quoi ce chiffre ?", from: "/comptes" }] }));
+    expect(calls[0]!.body.messages[0].content).toBe("Écran ouvert : Comptes.\n\nC'est quoi ce chiffre ?");
+    expect((await send("/assistant", { messages: [{ role: "user", text: "x", from: "/admin" }] })).status).toBe(400);
+  });
+
+  it("calcule un « et si », le montre, et renvoie la réflexion inchangée", async () => {
+    await describeMe();
+    const replies = [sse(["Je calcule."], "tool_use", { versement_mensuel: 300 }), sse(["Voilà."], "end_turn")];
+    reply = () => replies.shift()!;
+    const out = await chunks(await ask("Et si je mets 300 € ?"));
+    expect(out).toMatchObject([{ text: "Je calcule." }, { calculation: expect.stringContaining("Mis de côté chaque mois : 300 €, contre 500 €") }, { text: "\n\nVoilà." }, { done: true }]);
+    const [question, assistant, result] = calls[1]!.body.messages;
+    expect(question).toEqual(calls[0]!.body.messages[0]);
+    expect(assistant.content).toMatchObject([{ type: "thinking", signature: "sceau" }, { type: "text", text: "Je calcule." }, { type: "tool_use", id: "t1", input: { versement_mensuel: 300 } }]);
+    // Ce qui est montré est exactement ce qui part.
+    expect(result.content).toEqual([{ type: "tool_result", tool_use_id: "t1", content: (out[1] as { calculation: string }).calculation }]);
+    expect(calls[1]!.body.system).toEqual(calls[0]!.body.system);
+  });
+
+  it("explique à Claude une demande impossible, et s'arrête s'il insiste", async () => {
+    reply = () => sse([], "tool_use", { versement_mensuel: 300 });
+    const out = await chunks(await ask("Et si ?"));
+    expect(calls[1]!.body.messages.at(-1).content[0]).toMatchObject({ is_error: true, content: expect.stringContaining("pas encore décrit sa situation") });
+    expect(out).toEqual([{ error: expect.stringContaining("trop de calculs"), cost: expect.any(Number) }]);
+    expect(calls).toHaveLength(5);
+    await describeMe();
+    calls = [];
+    const replies = [sse([], "tool_use", { salaire: 1 }), sse(["Bon."], "end_turn")];
+    reply = () => replies.shift()!;
+    expect(await chunks(await ask("Et si ?"))).toMatchObject([{ text: "Bon." }, { done: true }]);
+    expect(calls[1]!.body.messages.at(-1).content[0]).toMatchObject({ is_error: true, content: "Champ inconnu : salaire." });
   });
 
   it("n'appelle personne sans clé", async () => {
@@ -140,4 +207,13 @@ describe("assistant", () => {
     expect(logged).toHaveLength(1);
     expect(JSON.stringify(logged)).not.toMatch(/privé|cle-de-test|230/);
   });
+});
+
+it("ne cite à l'assistant que des boutons et des titres qui existent", () => {
+  const sources = [new URL("../../web/src/", import.meta.url), new URL("../../../packages/core/src/", import.meta.url)]
+    .flatMap((dir) => readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && f !== "manual.ts").map((f) => readFileSync(new URL(f, dir), "utf8")))
+    .join("\n");
+  const quoted = [...MANUAL.matchAll(/« (.+?) »/g)].map((m) => m[1]!);
+  expect(quoted.length).toBeGreaterThan(40);
+  expect(quoted.filter((label) => !sources.includes(label))).toEqual([]);
 });

@@ -71,9 +71,18 @@ Les consignes et le contrôle des réponses sont dans `apps/worker/src/writers.t
 
 Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis par type de compte, placements au prix d'achat et à la valeur du jour, revenus et dépenses, résultats du plan), `describeActive` (niveau et journal fictif) et `describeFlows` (entrées, sorties et épargne des trois derniers mois complets, arrondies). Le bilan du mois reçoit aussi le type des faits remarqués, sans nom, montant ni date. Le texte exact est affiché dans l'application. Ni nom de banque ou de compte, ni revenu fiscal, ni journal réel, ni libellé d'un mouvement. Rien de tout cela n'est écrit dans les journaux de Cloudflare.
 
+### Assistant
+
+`apps/worker/src/assistant.ts` envoie à chaque question deux textes :
+
+- **Le site**, le même pour tous et gardé cinq minutes en cache chez Anthropic : mode d'emploi, lexique, leçons sans les réponses des quiz, comparatifs (`packages/core/src/manual.ts`). Quand un écran change, relire `MANUAL` : un test vérifie que chaque bouton ou titre cité entre « » existe encore dans le code.
+- **La situation**, affichée telle quelle dans l'écran : totaux arrondis, projection, conseils en cours, nouvelles du carnet sans montant ni nom.
+
+Pour un « et si », Claude appelle l'outil `simuler`. MTM refait le plan et la projection (`packages/core/src/whatif.ts`), affiche le texte rendu à Claude et n'enregistre rien. Quatre calculs au plus par question. Claude désigne un écran par `[[/comptes]]`, que l'application change en lien si l'adresse est connue. Le coût affiché est estimé d'après les jetons consommés et les tarifs inscrits dans `PRICES`.
+
 ## Projection
 
-`packages/core/src/projection.ts` répète le même versement chaque mois pendant dix ans : la réserve d'abord, puis la répartition du plan. Le versement est la médiane de ce qui a été mis de côté les trois derniers mois complets, sinon celui du plan. Les livrets suivent leur taux du jour dans la limite de leur plafond, les placements trois hypothèses nommées (`HYPOTHESES`). Ni impôts, ni frais, ni inflation, et rien n'est envoyé à Claude.
+`packages/core/src/projection.ts` répète le même versement chaque mois pendant dix ans : la réserve d'abord, puis la répartition du plan. Le versement est la médiane de ce qui a été mis de côté les trois derniers mois complets, sinon celui du plan. Les livrets suivent leur taux du jour dans la limite de leur plafond, les placements trois hypothèses nommées (`HYPOTHESES`). Ni impôts, ni frais, ni inflation. Le calcul se fait sans Claude ; l'assistant en reçoit seulement les résultats arrondis à la centaine.
 
 Le même calcul donne la part visée et la part réelle des placements. MTM signale aussi un écart de plus de dix points, un livret presque plein, les cinq ans d'un PEA (`openedOn`), le droit au LEP en janvier, un versement mensuel fait ou oublié, et les dates publiques trois jours avant.
 

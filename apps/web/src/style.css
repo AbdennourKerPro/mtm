@@ -62,7 +62,7 @@ main {
   display: grid;
   gap: 1.5rem;
   max-width: 66rem;
-  padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem calc(var(--nav) + 2rem + env(safe-area-inset-bottom));
+  padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem calc(var(--nav) + 5rem + env(safe-area-inset-bottom));
 }
 nav {
   position: fixed;
@@ -104,6 +104,36 @@ nav a[aria-current] svg {
 }
 nav .brand {
   display: none;
+}
+/* Toujours sous le pouce, au-dessus des onglets. Son texte n'apparaît que sur ordinateur. */
+.ask {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(var(--nav) + 0.75rem + env(safe-area-inset-bottom));
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  background: var(--encre);
+  color: var(--carte);
+  border-radius: 50%;
+}
+.ask svg {
+  width: 1.625rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ask span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 dl {
   display: grid;
@@ -1455,12 +1485,22 @@ dialog form + form {
 .thinking {
   color: var(--discret);
 }
+.calculation p {
+  padding-top: 0.5rem;
+  color: var(--discret);
+  font-size: 0.875rem;
+}
 textarea {
   resize: vertical;
 }
 .sent {
   display: grid;
   gap: 0.75rem;
+}
+.sent ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: disc;
 }
 .sent pre {
   max-height: 20rem;
@@ -1582,6 +1622,35 @@ textarea {
   }
   .lane h3 {
     font-size: 2.125rem;
+  }
+  /* En bas du menu, à gauche. */
+  .ask {
+    right: auto;
+    bottom: 2.5rem;
+    left: 1rem;
+    display: flex;
+    justify-content: start;
+    gap: 0.75rem;
+    width: calc(14rem - 2rem - 1px);
+    height: 2.75rem;
+    padding: 0 0.5rem 0 0.75rem;
+    background: none;
+    border: 1px solid var(--trait);
+    border-radius: var(--rond);
+    color: var(--encre);
+    text-decoration: none;
+  }
+  .ask svg {
+    width: 1.375rem;
+  }
+  .ask span {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font-size: 0.9375rem;
+    font-weight: 550;
   }
 }
 
