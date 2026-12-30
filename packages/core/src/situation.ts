@@ -5,6 +5,7 @@ import { idleCash, wealthChange, wealthHistory } from "./indicators.ts";
 import { buildPlan, type Plan, type Profile, type Reserves, type StepId } from "./plan.ts";
 import type { Rules } from "./rules.ts";
 import { type Account, computePortfolio, inEuros, isSavings, type Portfolio, sumTotals } from "./portfolio.ts";
+import { renderSignal, type StoredSignal } from "./watch.ts";
 
 const totalsOf = (accounts: Account[], portfolio: Portfolio, keep: (a: Account) => boolean) =>
   sumTotals(accounts.filter(keep).flatMap((a) => portfolio.accounts.get(a.id) ?? []));
@@ -94,6 +95,28 @@ function describePlan(plan: Plan, reserves: Reserves): string[] {
     ...(plan.shortTermCap > 0 ? [`Plafond de la poche court terme en argent réel : ${about(plan.shortTermCap)}.`] : []),
     "Étapes du plan à long terme, dans l'ordre :",
     ...plan.steps.map((s) => `- ${STEPS[s.id]} : ${STATES[s.state]}`),
+  ];
+}
+
+/** Assez pour répondre à « que s'est-il passé ? », sans tout renvoyer à chaque question. */
+const RECENT = 12;
+/**
+ * Le carnet de route tel que l'assistant le reçoit : la version sans montant, celle de l'écran verrouillé.
+ * Un compte y porte son type et une banque aucun nom.
+ */
+export function describeSignals(signals: StoredSignal[], accounts: Account[]): string[] {
+  if (signals.length === 0) return [];
+  const kindOf = (s: StoredSignal) => {
+    const a = accounts.find((x) => x.id === (s.data.id ?? s.key.split(":")[1]));
+    return a ? `ton compte « ${a.envelope} »` : "un de tes comptes";
+  };
+  return [
+    "Carnet de route, du plus récent au plus ancien :",
+    ...signals.slice(0, RECENT).map((s) => {
+      const data = { ...s.data, ...(s.data.bank === undefined ? {} : { bank: "une de tes banques" }), ...(s.data.account === undefined ? {} : { account: kindOf(s) }) };
+      const { title, text } = renderSignal({ kind: s.kind, data }, { amounts: false });
+      return `- ${s.day}${s.urgency !== "info" && !s.readAt ? ", geste à faire" : ""} : ${title}. ${text}`;
+    }),
   ];
 }
 

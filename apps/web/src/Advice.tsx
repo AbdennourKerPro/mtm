@@ -2,7 +2,6 @@ import { actionTitle, type AdviceBundle, daysBetween, type JobReport, type Plan,
 import { type ReactNode, useState } from "react";
 import { Dialog } from "./Form.tsx";
 import { day, round } from "./format.ts";
-import { follow } from "./router.ts";
 import { refreshAdvice } from "./store.ts";
 
 const today = () => new Date().toLocaleDateString("sv-SE");
@@ -107,9 +106,6 @@ export function AdviceByline({ bundle }: { bundle: AdviceBundle | null }) {
       <button type="button" className="link" onClick={() => setOpen("state")}>
         État des conseils
       </button>
-      <a href="/assistant" onClick={follow}>
-        Poser une question
-      </a>
       {open === "sent" && (
         <Dialog title="Ce qui a été envoyé à Claude" onClose={() => setOpen(null)}>
           <div className="sent">

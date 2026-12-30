@@ -21,3 +21,6 @@ export * from "./exchange.ts";
 export * from "./switch.ts";
 export * from "./flows.ts";
 export * from "./amounts.ts";
+export * from "./lexicon.ts";
+export * from "./whatif.ts";
+export * from "./manual.ts";

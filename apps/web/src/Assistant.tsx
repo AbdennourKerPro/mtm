@@ -1,9 +1,20 @@
-import { type AssistantStatus, QUESTION_LIMIT, QUESTIONS_PER_CHAT } from "@mtm/core";
+import { answerParts, type AssistantStatus, lessonNumber, QUESTION_LIMIT, QUESTIONS_PER_CHAT } from "@mtm/core";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { follow } from "./router.ts";
 import type { Snapshot } from "./store.ts";
-import type { Chat } from "./useAssistant.ts";
+import type { Chat, Shown } from "./useAssistant.ts";
 
-const IDEAS = ["Explique-moi où j’en suis, simplement.", "Pourquoi garder une réserve avant d’investir ?", "Que fait-on de l’argent qui dort sur un compte courant ?", "C’est quoi un ETF, et qu’est-ce que je risque ?"];
+/** Des questions qui partent de l'écran qu'on vient de quitter. */
+const IDEAS: Record<string, string[]> = {
+  "/": ["Explique-moi où j’en suis, simplement.", "Que dois-je faire en premier cette semaine ?", "Et si je mettais 100 € de plus de côté chaque mois ?", "À quoi sert chaque écran de MTM ?"],
+  "/long-terme": ["Pourquoi mon plan est dans cet ordre ?", "Et si je mettais 100 € de plus de côté chaque mois ?", "Et si j’avais besoin de cet argent dans 6 ans ?", "Comment est calculée la projection ?"],
+  "/court-terme": ["Où j’en suis dans le parcours ?", "Pourquoi m’entraîner avant d’utiliser de l’argent réel ?", "Comment choisir un cours de sortie ?", "Pourquoi le gain ne compte pas pour changer de niveau ?"],
+  "/comptes": ["Que faire de l’argent qui dort sur mes comptes ?", "Que se passe-t-il si je change de banque ?", "Et si je plaçais 1 000 € sur un livret dès aujourd’hui ?", "Pourquoi un de mes comptes n’apparaît pas ?"],
+  "/historique": ["Que dois-je noter dans l’historique ?", "Comment importer un relevé ?", "C’est quoi le prix de revient ?"],
+  "/carnet": ["Qu’est-ce qui compte le plus dans mes dernières nouvelles ?", "Un taux qui change, ça a quel effet pour moi ?", "Quels gestes m’attendent ?"],
+  "/reglages": ["Quelles notifications me conseilles-tu de garder ?", "Quand MTM peut-il me prévenir ?"],
+};
+const LESSON_IDEAS = ["Explique-moi cette leçon plus simplement.", "Donne-moi un autre exemple chiffré.", "Quel lien avec ma situation ?"];
 
 /** Relu après chaque synchronisation : le résumé montré est celui que le serveur enverrait maintenant. */
 function useStatus(sync: string) {
@@ -32,6 +43,7 @@ export function Assistant({ store, chat }: { store: Snapshot; chat: Chat }) {
   const { status, failed } = useStatus(store.sync);
   const { messages, draft, partial, error } = chat;
   const busy = partial !== null;
+  const ideas = lessonNumber(chat.from) > 0 ? LESSON_IDEAS : (IDEAS[chat.from] ?? IDEAS["/"]!);
   const full = messages.length >= QUESTIONS_PER_CHAT * 2;
   const last = useRef<HTMLLIElement>(null);
   // La question posée remonte en haut de l'écran, la réponse s'écrit dessous sans faire défiler la page.
@@ -79,9 +91,9 @@ export function Assistant({ store, chat }: { store: Snapshot; chat: Chat }) {
         {messages.length === 0 ? (
           <section className="empty">
             <h2>Pose ta question, même la plus simple</h2>
-            <p>Claude explique tes chiffres et les mots de la finance. Il ne choisit pas de placement à ta place et ne passe aucun ordre.</p>
+            <p>Claude connaît tes chiffres arrondis, tes écrans et tes leçons. Il peut aussi calculer un « et si ». Il ne choisit pas de placement à ta place et ne change rien dans MTM.</p>
             <div className="ideas">
-              {IDEAS.map((idea) => (
+              {ideas.map((idea) => (
                 <button key={idea} type="button" className="quiet" onClick={() => void chat.ask(idea)}>
                   {idea}
                 </button>
@@ -93,13 +105,13 @@ export function Assistant({ store, chat }: { store: Snapshot; chat: Chat }) {
             {messages.map((m, i) => (
               <li key={i} className={m.role} ref={i === messages.length - 1 ? last : undefined}>
                 <span className="who">{m.role === "user" ? "Toi" : "Claude"}</span>
-                <p>{m.text}</p>
+                {m.role === "user" ? <p>{m.text}</p> : <Answer message={m} />}
               </li>
             ))}
             {busy && (
               <li className="assistant">
                 <span className="who">Claude</span>
-                <p>{partial || <span className="thinking">Claude réfléchit…</span>}</p>
+                {partial.text || partial.calculations?.length ? <Answer message={partial} /> : <p className="thinking">Claude réfléchit…</p>}
               </li>
             )}
           </ol>
@@ -153,12 +165,43 @@ export function Assistant({ store, chat }: { store: Snapshot; chat: Chat }) {
             </button>
           </div>
         )}
+        {chat.cost > 0 && !busy && <p className="hint">Coût de cette conversation : {dollars(chat.cost)}, pris sur tes crédits Claude.</p>}
       </div>
       <div className="side">
         <Sent situation={status.situation} />
         <p className="hint">Claude peut se tromper. Ses réponses sont des explications générales, pas le conseil d’un professionnel agréé.</p>
       </div>
     </div>
+  );
+}
+
+/** Un coût estimé : au centime près, il n'y a rien de plus à en dire. */
+const dollars = (v: number) => (v < 0.01 ? "moins d’un centime de dollar" : `environ ${v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`);
+
+/** Le texte de Claude, ses liens vers les écrans, et le détail des calculs faits par MTM. */
+function Answer({ message: { text, calculations = [] } }: { message: Shown }) {
+  return (
+    <>
+      {text && (
+        <p>
+          {answerParts(text).map((part, i) =>
+            typeof part === "string" ? (
+              part
+            ) : (
+              <a key={i} href={part.path} onClick={follow}>
+                {part.name}
+              </a>
+            ),
+          )}
+        </p>
+      )}
+      {calculations.map((c) => (
+        <details key={c} className="calculation">
+          <summary>Calcul de MTM</summary>
+          <p>{c}</p>
+        </details>
+      ))}
+    </>
   );
 }
 
@@ -173,10 +216,16 @@ function Sent({ situation }: { situation: string }) {
   const beside = useSyncExternalStore(onWide, () => wide.matches);
   const content = (
     <>
+      <p>Ta question part telle que tu l’écris : n’y mets ni nom, ni numéro de compte. MTM y joint :</p>
+      <ul>
+        <li>la conversation en cours et l’écran d’où tu viens ;</li>
+        <li>les textes de l’application, les mêmes pour tous : mode d’emploi, lexique, leçons, comparatifs ;</li>
+        <li>le résultat arrondi des calculs que Claude demande, à ouvrir sous sa réponse ;</li>
+        <li>le résumé ci-dessous.</li>
+      </ul>
       <p>
-        Ta question part telle que tu l’écris : n’y mets ni nom, ni numéro de compte. MTM y joint la conversation en cours et ce résumé. Ton argent
-        réel y est arrondi à la dizaine d’euros, ta simulation y figure en entier. Tes placements y figurent par leur total, au prix d’achat et à la valeur du jour, sans le nom des titres. De
-        tes mouvements, il n’y a que des totaux par mois :
+        Dans ce résumé, ton argent réel est arrondi, et tes placements et tes mouvements ne sont que des totaux. Ta simulation y figure en entier. Les nouvelles de ton
+        carnet y sont sans montant ni nom de banque.
       </p>
       <pre tabIndex={0}>{situation}</pre>
       <p>

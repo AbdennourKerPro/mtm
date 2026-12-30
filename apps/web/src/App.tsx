@@ -1,5 +1,5 @@
-import { LESSONS } from "@mtm/core";
-import { useEffect } from "react";
+import { LESSONS, lessonNumber, SCREENS, type ScreenPath } from "@mtm/core";
+import { useEffect, useRef } from "react";
 import { Accounts } from "./Accounts.tsx";
 import { Active } from "./Active.tsx";
 import { Assistant } from "./Assistant.tsx";
@@ -16,36 +16,52 @@ import { Settings } from "./Settings.tsx";
 import { type Snapshot, synchronize, useStore } from "./store.ts";
 
 const tabs = [
-  { path: "/", name: "Accueil", icon: "M4.5 11.6a2 2 0 0 1 .7-1.5l5.5-4.8a2 2 0 0 1 2.6 0l5.5 4.8a2 2 0 0 1 .7 1.5V17a2.5 2.5 0 0 1-2.5 2.5h-2v-3a2.5 2.5 0 0 0-5 0v3H7A2.5 2.5 0 0 1 4.5 17z" },
-  { path: "/long-terme", name: "Long terme", icon: "M6 20V5.2c3.7-1.8 7 1.8 11.2.3.5-.2.8 0 .8.5v6.2c0 .5-.2.8-.7 1C13 14.6 9.7 11.2 6 13" },
-  { path: "/court-terme", name: "Court terme", icon: "M4 16.5l4.2-5.2a1 1 0 0 1 1.5-.1l2.4 2.3a1 1 0 0 0 1.5-.2L17 8M14 7.5h3.5V11" },
-  { path: "/comptes", name: "Comptes", icon: "M16.5 5H7a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3H7.5M15.5 13.75h.5" },
+  { path: "/", icon: "M4.5 11.6a2 2 0 0 1 .7-1.5l5.5-4.8a2 2 0 0 1 2.6 0l5.5 4.8a2 2 0 0 1 .7 1.5V17a2.5 2.5 0 0 1-2.5 2.5h-2v-3a2.5 2.5 0 0 0-5 0v3H7A2.5 2.5 0 0 1 4.5 17z" },
+  { path: "/long-terme", icon: "M6 20V5.2c3.7-1.8 7 1.8 11.2.3.5-.2.8 0 .8.5v6.2c0 .5-.2.8-.7 1C13 14.6 9.7 11.2 6 13" },
+  { path: "/court-terme", icon: "M4 16.5l4.2-5.2a1 1 0 0 1 1.5-.1l2.4 2.3a1 1 0 0 0 1.5-.2L17 8M14 7.5h3.5V11" },
+  { path: "/comptes", icon: "M16.5 5H7a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3H7.5M15.5 13.75h.5" },
 ] as const;
+const BUBBLE = "M12 4.5c4.7 0 8 3 8 7s-3.3 7-8 7c-1 0-2-.1-2.9-.4L5 19.5l.9-3.3C4.7 15 4 13.3 4 11.5c0-4 3.3-7 8-7M9 11.5h.01M12 11.5h.01M15 11.5h.01";
 /** Sans onglet : ouverts depuis un autre écran, dont l'onglet reste allumé. */
-const inner = [
-  { path: "/historique", name: "Historique", tab: "/comptes", back: "Retour aux comptes" },
-  { path: "/assistant", name: "Assistant", tab: "/", back: "Retour à l’accueil" },
-  { path: "/carnet", name: "Carnet de route", tab: "/", back: "Retour à l’accueil" },
-  { path: "/reglages", name: "Notifications", tab: "/", back: "Retour à l’accueil" },
-] as const;
+const PARENTS: Partial<Record<ScreenPath, ScreenPath>> = { "/historique": "/comptes", "/carnet": "/", "/reglages": "/" };
+const BACK: Record<ScreenPath, string> = {
+  "/": "Retour à l’accueil",
+  "/long-terme": "Retour au long terme",
+  "/court-terme": "Retour au court terme",
+  "/comptes": "Retour aux comptes",
+  "/historique": "Retour à l’historique",
+  "/carnet": "Retour au carnet",
+  "/reglages": "Retour aux notifications",
+  "/assistant": "",
+};
+const known = (path: string): ScreenPath => (Object.hasOwn(SCREENS, path) ? (path as ScreenPath) : "/");
+const tabOf = (path: string): ScreenPath => (lessonNumber(path) > 0 ? "/court-terme" : (PARENTS[known(path)] ?? known(path)));
 
 export function App() {
   const path = usePath();
   const store = useStore();
   const banks = useBanks(store.sync);
-  const chat = useAssistant();
+  // L'assistant s'ouvre depuis partout : il garde l'écran d'où l'on vient, et y ramène.
+  const last = useRef("/");
+  useEffect(() => {
+    if (path !== "/assistant") last.current = path;
+  }, [path]);
+  const asking = path === "/assistant";
+  const origin = asking ? last.current : path;
+  const chat = useAssistant(origin);
   const askAbout = (question: string) => {
     chat.setDraft(question);
     go("/assistant");
   };
-  const number = Number(path.match(/^\/court-terme\/lecon\/([1-8])$/)?.[1] ?? 0);
-  const within = number > 0 ? { path, name: LESSONS[number - 1]!, tab: "/court-terme", back: "Retour au court terme" } : inner.find((s) => s.path === path);
-  const screen = within ?? tabs.find((t) => t.path === path) ?? tabs[0];
-  const tab = within?.tab ?? screen.path;
+  const number = lessonNumber(path);
+  const screen = known(path);
+  const name = number > 0 ? LESSONS[number - 1]! : SCREENS[screen];
+  const tab = tabOf(origin);
+  const back = asking ? origin : number > 0 || PARENTS[screen] ? tab : null;
 
   useEffect(() => {
-    document.title = screen.path === "/" ? "MTM" : `${screen.name}, MTM`;
-  }, [screen.path, screen.name]);
+    document.title = name === SCREENS["/"] ? "MTM" : `${name}, MTM`;
+  }, [name]);
 
   return (
     <div className="shell">
@@ -56,33 +72,41 @@ export function App() {
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d={t.icon} />
             </svg>
-            <span>{t.name}</span>
+            <span>{SCREENS[t.path]}</span>
           </a>
         ))}
       </nav>
+      {!asking && store.ready && (
+        <a className="ask" href="/assistant" onClick={follow}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={BUBBLE} />
+          </svg>
+          <span>Poser une question</span>
+        </a>
+      )}
       <main>
         <SyncNotice store={store} />
-        {within && (
-          <a className="back" href={within.tab} onClick={follow}>
-            {within.back}
+        {back && (
+          <a className="back" href={back} onClick={follow}>
+            {lessonNumber(back) > 0 ? "Retour à la leçon" : BACK[known(back)]}
           </a>
         )}
-        <h1 className={screen.path === "/" ? "visually-hidden" : undefined}>{screen.name}</h1>
+        <h1 className={number === 0 && screen === "/" ? "visually-hidden" : undefined}>{name}</h1>
         {!store.ready ? null : number > 0 ? (
           <LessonScreen key={number} number={number} store={store} askAbout={askAbout} />
-        ) : screen.path === "/historique" ? (
+        ) : screen === "/historique" ? (
           <History store={store} />
-        ) : screen.path === "/comptes" ? (
+        ) : screen === "/comptes" ? (
           <Accounts store={store} banks={banks} />
-        ) : screen.path === "/long-terme" ? (
+        ) : screen === "/long-terme" ? (
           <Plan store={store} askAbout={askAbout} />
-        ) : screen.path === "/court-terme" ? (
+        ) : screen === "/court-terme" ? (
           <Active store={store} askAbout={askAbout} />
-        ) : screen.path === "/assistant" ? (
+        ) : screen === "/assistant" ? (
           <Assistant store={store} chat={chat} />
-        ) : screen.path === "/carnet" ? (
+        ) : screen === "/carnet" ? (
           <LogScreen store={store} />
-        ) : screen.path === "/reglages" ? (
+        ) : screen === "/reglages" ? (
           <Settings store={store} />
         ) : (
           <Home store={store} />

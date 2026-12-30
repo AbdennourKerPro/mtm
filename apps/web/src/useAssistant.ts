@@ -1,4 +1,4 @@
-import type { AssistantChunk, ChatMessage } from "@mtm/core";
+import { type AssistantChunk, type ChatMessage, screenName } from "@mtm/core";
 import { useRef, useState } from "react";
 
 const EXPIRED = "Ta session a expiré. Reconnecte-toi, puis repose ta question.";
@@ -17,12 +17,19 @@ async function* read(body: ReadableStream<Uint8Array>): AsyncGenerator<Assistant
   }
 }
 
+/** Un message affiché. Les calculs de MTM restent ici : Claude les redemande s'il en a besoin. */
+export interface Shown extends ChatMessage {
+  calculations?: string[];
+}
+
 /** La conversation vit en mémoire : elle survit au changement d'écran, pas à la fermeture de l'application. */
-export function useAssistant() {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+export function useAssistant(from: string) {
+  const [messages, setMessages] = useState<Shown[]>([]);
   const [draft, setDraft] = useState("");
   /** Réponse en cours d'écriture, null quand rien n'est en route. */
-  const [partial, setPartial] = useState<string | null>(null);
+  const [partial, setPartial] = useState<Shown | null>(null);
+  /** En dollars, depuis le début de la conversation. */
+  const [cost, setCost] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const running = useRef<AbortController | null>(null);
 
@@ -31,19 +38,19 @@ export function useAssistant() {
     if (!text || running.current) return;
     const abort = new AbortController();
     running.current = abort;
-    const conversation: ChatMessage[] = [...messages, { role: "user", text }];
+    const conversation: Shown[] = [...messages, { role: "user", text, ...(screenName(from) ? { from } : {}) }];
     setMessages(conversation);
     setDraft("");
     setError(null);
-    setPartial("");
 
-    let answer = "";
+    let answer: Shown & { calculations: string[] } = { role: "assistant", text: "", calculations: [] };
+    setPartial(answer);
     let failure: string | null = CUT;
     try {
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: conversation }),
+        body: JSON.stringify({ messages: conversation.map(({ calculations: _, ...m }) => m) }),
         redirect: "manual",
         signal: abort.signal,
       });
@@ -51,8 +58,13 @@ export function useAssistant() {
       else if (!res.ok || !res.body) failure = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? CUT;
       else
         for await (const chunk of read(res.body)) {
-          if ("text" in chunk) setPartial((answer += chunk.text));
-          else failure = "error" in chunk ? chunk.error : null;
+          if ("text" in chunk) setPartial((answer = { ...answer, text: answer.text + chunk.text }));
+          else if ("calculation" in chunk) setPartial((answer = { ...answer, calculations: [...answer.calculations, chunk.calculation] }));
+          else {
+            const spent = chunk.cost ?? 0;
+            setCost((c) => c + spent);
+            failure = "error" in chunk ? chunk.error : null;
+          }
         }
     } catch {
       if (abort.signal.aborted) failure = null;
@@ -61,7 +73,7 @@ export function useAssistant() {
 
     running.current = null;
     setPartial(null);
-    if (failure === null && answer.trim()) setMessages([...conversation, { role: "assistant", text: answer }]);
+    if (failure === null && answer.text.trim()) setMessages([...conversation, answer]);
     else {
       // Une question sans réponse complète sort de la conversation et revient dans le champ.
       setMessages(messages);
@@ -76,11 +88,15 @@ export function useAssistant() {
     setDraft,
     partial,
     error,
+    cost,
+    /** Écran d'où l'assistant a été ouvert. */
+    from,
     ask,
     stop: () => running.current?.abort(),
     clear: () => {
       setMessages([]);
       setError(null);
+      setCost(0);
     },
   };
 }
