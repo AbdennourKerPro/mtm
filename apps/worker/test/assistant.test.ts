@@ -144,6 +144,15 @@ describe("assistant", () => {
     expect(JSON.stringify(calls[0]!.body)).not.toContain("Je garde tout");
   });
 
+  it("sait quelle étape est de côté, et part du geste suivant", async () => {
+    await describeMe();
+    await send("/sync", { cursor: 0, events: [], documents: [{ key: "parcours", updatedAt: "2026-12-01T10:00:00.000Z", body: { done: [], aside: { lep: null } } }] });
+    const { situation } = (await (await send("/assistant")).json()) as any;
+    expect(situation).toContain("vérifier si on y a droit : mise de côté par la personne pour l'instant");
+    expect(situation).toContain("LEP (sans date de retour)");
+    expect(situation).toContain("[[/long-terme/geste/ranger]]");
+  });
+
   it("calcule un « et si », le montre, et renvoie la réflexion inchangée", async () => {
     await describeMe();
     const replies = [sse(["Je calcule."], "tool_use", { versement_mensuel: 300 }), sse(["Voilà."], "end_turn")];

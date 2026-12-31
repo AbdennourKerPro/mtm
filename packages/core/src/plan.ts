@@ -36,7 +36,8 @@ export interface Reserves {
 export type StepId = "dettes" | "reserve" | "lep" | "pea" | "investir";
 export interface Step {
   id: StepId;
-  state: "fait" | "maintenant" | "ensuite";
+  /** « de côté » : la personne ne peut pas s'en occuper pour l'instant, le plan passe à la suite. */
+  state: "fait" | "maintenant" | "ensuite" | "de côté";
 }
 export interface Plan {
   /** Ce qui reste chaque mois, jamais négatif. */
@@ -59,7 +60,10 @@ export interface Plan {
 
 const EQUITY = { vendre: 0.5, attendre: 0.7, racheter: 0.9 } as const;
 
-export function buildPlan(p: Profile, r: Reserves, rules: Rules = RULES): Plan {
+/** Investir s'appuie sur ces étapes : mises de côté, elles le font attendre. */
+const BEFORE_INVESTING: readonly StepId[] = ["dettes", "reserve", "pea"];
+
+export function buildPlan(p: Profile, r: Reserves, rules: Rules = RULES, aside: readonly StepId[] = []): Plan {
   const capacity = Math.max(0, p.income - p.expenses);
   const cushionMonths = p.steady ? 3 : 6;
   const cushionTarget = cushionMonths * p.expenses;
@@ -75,7 +79,7 @@ export function buildPlan(p: Profile, r: Reserves, rules: Rules = RULES): Plan {
   const shortTermOpen = ready && r.invested > 0;
 
   const steps: Step[] = [];
-  const add = (id: StepId, done: boolean) => steps.push({ id, state: done ? "fait" : "ensuite" });
+  const add = (id: StepId, done: boolean) => steps.push({ id, state: done ? "fait" : aside.includes(id) ? "de côté" : "ensuite" });
   if (p.costlyDebt) add("dettes", false);
   // Le LEP passe avant : c'est le meilleur endroit où ranger la réserve.
   if (lep !== "non éligible" || r.hasLep) add("lep", r.hasLep);
@@ -84,7 +88,8 @@ export function buildPlan(p: Profile, r: Reserves, rules: Rules = RULES): Plan {
     add("pea", r.hasPea);
     add("investir", ready && r.hasPea && r.invested > 0);
   }
-  const next = steps.find((s) => s.state === "ensuite");
+  const waits = steps.some((s) => s.state === "de côté" && BEFORE_INVESTING.includes(s.id));
+  const next = steps.find((s) => s.state === "ensuite" && !(s.id === "investir" && waits));
   if (next) next.state = "maintenant";
 
   return {
@@ -102,3 +107,7 @@ export function buildPlan(p: Profile, r: Reserves, rules: Rules = RULES): Plan {
     steps,
   };
 }
+
+/** L'étape où en est la personne. Quand tout est franchi, il reste à verser chaque mois. Null quand le reste attend. */
+export const currentStep = (plan: Plan): Step | null => plan.steps.find((s) => s.state === "maintenant") ?? plan.steps.find((s) => s.id === "investir" && s.state === "fait") ?? null;
+export const isAside = (plan: Pick<Plan, "steps">, id: StepId) => plan.steps.some((s) => s.id === id && s.state === "de côté");

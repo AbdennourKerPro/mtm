@@ -251,7 +251,7 @@ function Sent({ situation }: { situation: string }) {
         carnet y sont sans montant ni nom de banque.
       </p>
       <p>
-        Pour t’aider dans ton parcours à long terme, il contient aussi le geste où tu en es, tes réponses, ta façon d’investir, <strong>le nom de la plateforme et du fonds que tu as choisis</strong>, ton jour de versement et où il en est ce mois-ci. Ces choix
+        Pour t’aider dans ton parcours à long terme, il contient aussi le geste où tu en es, les étapes que tu as mises de côté et leur date de retour, tes réponses, ta façon d’investir, <strong>le nom de la plateforme et du fonds que tu as choisis</strong>, ton jour de versement et où il en est ce mois-ci. Ces choix
         ne partent que lorsque tu poses une question.
       </p>
       <pre tabIndex={0}>{situation}</pre>

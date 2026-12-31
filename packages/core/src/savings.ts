@@ -1,4 +1,4 @@
-import type { Plan, Reserves } from "./plan.ts";
+import { isAside, type Plan, type Reserves } from "./plan.ts";
 import type { SAVINGS } from "./portfolio.ts";
 import type { Rules } from "./rules.ts";
 
@@ -29,11 +29,12 @@ export interface Ladder {
 const LEAST_GAIN = 5;
 
 /** Où ranger l'argent sûr : le livret garanti qui rapporte le plus d'abord, jusqu'à son plafond, puis le suivant. */
-export function savingsLadder(plan: Pick<Plan, "cushionTarget" | "lep">, reserves: Reserves, rules: Rules): Ladder {
+export function savingsLadder(plan: Pick<Plan, "cushionTarget" | "lep" | "steps">, reserves: Reserves, rules: Rules): Ladder {
   const books = reserves.books ?? {};
   const rung = (envelope: Book, rate: number | null, ceiling: number | null): Rung => ({ envelope, rate, ceiling, open: books[envelope] !== undefined, held: Math.max(0, books[envelope] ?? 0), target: 0 });
   const guaranteed = [
-    ...(plan.lep === "éligible" || reserves.hasLep ? [rung("LEP", rules.lep.rate, rules.lep.ceiling)] : []),
+    // Un LEP mis de côté ne reçoit rien : l'argent va au livret suivant en attendant.
+    ...((plan.lep === "éligible" && !isAside(plan, "lep")) || reserves.hasLep ? [rung("LEP", rules.lep.rate, rules.lep.ceiling)] : []),
     rung("Livret A", rules.livretA.rate, rules.livretA.ceiling),
     rung("LDDS", rules.livretA.rate, rules.ldds.ceiling),
   ].sort((a, b) => b.rate! - a.rate!);

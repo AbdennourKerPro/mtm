@@ -11,6 +11,7 @@ import {
   manualValues,
   type Path,
   type PathContext,
+  asideSteps,
   pathChoices,
   pathOf,
   type Plan,
@@ -67,11 +68,11 @@ export async function readState(db: D1Database, now: Date, rules: Rules): Promis
     const values = manualValues(documents.find((d) => d.key === "valeurs")?.body);
     const market = { ...quoted, held: withValues(quoted.held, values) };
     const reserves = reservesOf(accounts, computePortfolio(events, market.held));
-    const plan = profile && buildPlan(profile, reserves, rules);
     const choices = pathChoices(documents.find((d) => d.key === "parcours")?.body);
+    const plan = profile && buildPlan(profile, reserves, rules, asideSteps(choices, today));
     const long = plan && { path: pathOf(plan, choices, reserves, flows), context: { plan, reserves, rules, choices } };
     return { choices, values, long, flows, market, today, events, documents, accounts, profile, rules, plan, progress, trades, journey: journeyOf({ accounts, events, progress, trades, closes: market.closes, plan, today }) };
   }
 }
 
-export const situationOf = (s: State) => describeSituation(s.accounts, s.events, s.profile, s.today, s.rules, s.market.held);
+export const situationOf = (s: State) => describeSituation(s.accounts, s.events, s.profile, s.today, s.rules, s.market.held, asideSteps(s.choices, s.today));

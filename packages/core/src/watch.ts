@@ -8,8 +8,8 @@ import { idleCash } from "./indicators.ts";
 import type { Journey } from "./journey.ts";
 import { KEY_REFUSED, REFERENCE, securityName } from "./market.ts";
 import { fallOf, type Highs, monthCard, monthDue, RHYTHM, splitAdvice, yearReview } from "./monthly.ts";
-import type { Choices } from "./path.ts";
-import type { Plan, Profile, StepId } from "./plan.ts";
+import { type Choices, PATH, STEP_NAMES } from "./path.ts";
+import { isAside, type Plan, type Profile, type StepId } from "./plan.ts";
 import { type Account, computePortfolio, inEuros, isReserve, isSavings, type Portfolio, sumTotals } from "./portfolio.ts";
 import { addMonths, BAD_YEAR, splitOf } from "./projection.ts";
 import { daysBetween, type Fact, FACTS, type FactId, type Rules } from "./rules.ts";
@@ -20,7 +20,7 @@ import { fiveYears, isManual, statementDue, unknownTransfer, type Values, valueD
  * Ce que MTM remarque tout seul. Tout est calculé et rédigé ici, sans Claude :
  * un signal est un fait daté, avec une clé stable. Le même fait donne toujours la même clé.
  */
-export type SignalKind = "etape" | "reserve" | "taux" | "dort" | "conseils" | "accord" | "muette" | "pointage" | "lecon" | "paie" | "geste" | "retard" | "profil" | "regulier" | "frais" | "creux" | "virement" | "bilan" | "versement" | "oubli" | "ecart" | "pea" | "plafond" | "lep" | "date" | "ordre" | "cloture" | "caduc" | "niveau" | "cours" | "achat" | "destination" | "releve" | "valeur" | "mois" | "annee" | "baisse";
+export type SignalKind = "etape" | "reserve" | "taux" | "dort" | "conseils" | "accord" | "muette" | "pointage" | "lecon" | "paie" | "geste" | "retard" | "profil" | "regulier" | "frais" | "creux" | "virement" | "bilan" | "versement" | "oubli" | "ecart" | "pea" | "plafond" | "lep" | "date" | "ordre" | "cloture" | "caduc" | "niveau" | "cours" | "achat" | "destination" | "releve" | "valeur" | "mois" | "annee" | "baisse" | "reprise";
 /** `action` : un geste est utile. `urgent` : MTM ne peut plus travailler sans ce geste. */
 export type Urgency = "info" | "action" | "urgent";
 export interface Signal {
@@ -104,6 +104,8 @@ export const WATCH = {
   investDays: 36,
   /** Un ordre fictif plus ancien n'est plus une nouvelle. */
   tradeDays: 14,
+  /** Jours où le retour d'une étape mise de côté reste une nouvelle. */
+  returnDays: 14,
   /** Jours sans cours avant de le dire : un long week-end de Bourse fermée en compte cinq. */
   priceDays: 5,
 } as const;
@@ -198,8 +200,14 @@ function watchDates(s: Watched, portfolio: Portfolio, add: Add) {
     }
   }
 
-  // Le plafond de revenu est révisé en début d'année.
-  if (s.profile && s.today.slice(5, 7) === "01") add("lep", s.today.slice(0, 4), "action");
+  for (const id of Object.keys(PATH) as StepId[]) {
+    const back = s.choices?.aside[id];
+    const left = back ? daysBetween(back, s.today) : -1;
+    if (left >= 0 && left <= WATCH.returnDays && s.plan?.steps.some((x) => x.id === id && x.state !== "fait")) add("reprise", `${id}:${back}`, "action", { step: id }, { day: back! });
+  }
+
+  // Le plafond de revenu est révisé en début d'année. Une étape de côté n'est pas rappelée.
+  if (s.profile && !(s.plan && isAside(s.plan, "lep")) && s.today.slice(5, 7) === "01") add("lep", s.today.slice(0, 4), "action");
 
   for (const n of s.news) {
     const left = n.day ? daysBetween(s.today, n.day) : -1;
@@ -520,6 +528,8 @@ export function renderSignal({ kind, data: d }: Pick<Signal, "kind" | "data">, {
             link: "/comptes",
             label: "Voir mes comptes",
           };
+    case "reprise":
+      return { title: `Une étape revient : ${STEP_NAMES[d.step as StepId]}`, text: "Tu l’avais mise de côté jusqu’à maintenant, et elle reprend sa place dans ton parcours. Toujours pas possible ? Tu peux la remettre de côté.", link: "/long-terme", label: "Voir l’étape" };
     case "lep":
       return {
         title: "Nouvelle année : vérifie ton droit au LEP",
@@ -611,7 +621,7 @@ export function renderSignal({ kind, data: d }: Pick<Signal, "kind" | "data">, {
 
 /** Ce que la personne peut couper séparément. */
 export const SIGNAL_GROUPS = {
-  gestes: { name: "Gestes utiles", hint: "Paie arrivée, argent qui dort, solde ou relevé à vérifier", kinds: ["paie", "dort", "virement", "pointage", "releve", "valeur", "profil", "lep"] },
+  gestes: { name: "Gestes utiles", hint: "Paie arrivée, argent qui dort, étape qui revient, solde ou relevé à vérifier", kinds: ["paie", "dort", "virement", "pointage", "releve", "valeur", "profil", "lep", "reprise"] },
   versement: { name: "Versement du mois", hint: "Jour choisi, virement vu, achat à noter, versement oublié", kinds: ["mois", "achat", "destination", "versement", "oubli"] },
   banques: { name: "Connexions bancaires", hint: "Accord qui se termine, banque qui ne répond plus", kinds: ["accord", "muette"] },
   mouvements: { name: "Vie de tes comptes", hint: "Paiement régulier nouveau, frais, solde trop bas, paie en retard", kinds: ["creux", "retard", "regulier", "frais"] },

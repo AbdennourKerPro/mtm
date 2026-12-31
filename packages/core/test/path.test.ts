@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildPlan, type Choices, describePath, type FlowView, gestureOf, type GestureId, gestureText, nextGestures, PATH, pathChoices, pathOf, placeOf, type Profile, type Reserves, RULES, screenName, type StepId,
+  asideSteps, buildPlan, type Choices, describePath, type FlowView, gestureOf, type GestureId, gestureText, monthlyGesture, nextGestures, PATH, pathChoices, pathOf, placeOf, type Profile, type Reserves, RULES, savingsLadder, screenName, type StepId,
 } from "../src/index.ts";
 
 const profile: Profile = { income: 2400, expenses: 1800, steady: true, costlyDebt: false, horizon: "long", reaction: "attendre", taxIncome: 40_000, taxParts: 1 };
@@ -90,8 +90,8 @@ describe("parcours à long terme", () => {
   });
 
   it("écarte un réglage illisible sans perdre le reste", () => {
-    expect(pathChoices(undefined)).toEqual({ done: [], way: null, platform: null, newBank: null, auto: null, fund: null, day: null, openedOn: null, statementOn: null, fall: null });
-    expect(pathChoices({ done: ["ranger", "cap", 3], way: "toString", platform: "fortuneo", fund: "  ", day: 31, openedOn: "hier" })).toEqual({ done: ["ranger"], way: null, platform: "fortuneo", newBank: null, auto: null, fund: null, day: null, openedOn: null, statementOn: null, fall: null });
+    expect(pathChoices(undefined)).toEqual({ done: [], way: null, platform: null, newBank: null, auto: null, fund: null, day: null, openedOn: null, statementOn: null, aside: {}, fall: null });
+    expect(pathChoices({ done: ["ranger", "cap", 3], way: "toString", platform: "fortuneo", fund: "  ", day: 31, openedOn: "hier" })).toEqual({ done: ["ranger"], way: null, platform: "fortuneo", newBank: null, auto: null, fund: null, day: null, openedOn: null, statementOn: null, aside: {}, fall: null });
   });
 
   it("décrit le parcours sans nommer la plateforme ni le fonds", () => {
@@ -107,5 +107,65 @@ describe("parcours à long terme", () => {
     for (const path of ["/long-terme/geste/constructor", "/long-terme/geste/", "/long-terme"]) expect(gestureOf(path)).toBeNull();
     const all: GestureId[] = (Object.keys(PATH) as StepId[]).flatMap((s) => [...PATH[s]]);
     expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+describe("étapes mises de côté", () => {
+  const day = "2027-01-02";
+  const aside = (p: Partial<Profile>, r: Reserves, list: Choices["aside"], c: Partial<Choices> = {}) => {
+    const choices = pathChoices({ ...c, aside: list });
+    const plan = buildPlan({ ...profile, ...p }, r, RULES, asideSteps(choices, day));
+    return { plan, path: pathOf(plan, choices, r, null), context: { plan, reserves: r, rules: RULES, choices } };
+  };
+  const unknown = { taxIncome: undefined };
+
+  it("passe à la suite, puis reprend l'étape à la date choisie", () => {
+    expect(aside(unknown, none, {}).path.current?.step).toBe("lep");
+    expect(aside(unknown, none, { lep: null }).path.current).toEqual({ step: "reserve", gesture: "ranger" });
+    expect(aside(unknown, none, { lep: "2027-01-03" }).path.current?.step).toBe("reserve");
+    expect(aside(unknown, none, { lep: day }).path.current?.step).toBe("lep");
+  });
+
+  it("n'oublie pas une étape franchie entre-temps", () => {
+    expect(aside(unknown, { ...none, hasLep: true }, { lep: null }).plan.steps[0]).toEqual({ id: "lep", state: "fait" });
+  });
+
+  it("ne propose pas d'investir quand les dettes, la réserve ou le PEA attendent", () => {
+    expect(aside({}, none, { reserve: null }).path.current?.step).toBe("pea");
+    expect(aside({}, full, { pea: null }).path.current).toBeNull();
+    expect(aside({}, open, { investir: null }).path.current).toBeNull();
+    expect(aside({}, { ...none, hasPea: true }, { reserve: null }).path.current).toBeNull();
+    expect(aside({ costlyDebt: true }, open, { dettes: null }).path.current).toBeNull();
+    // Un LEP qui attend n'empêche rien.
+    expect(aside(unknown, open, { lep: null }).path.current?.step).toBe("investir");
+    expect(aside(unknown, { ...open, invested: 500 }, { lep: null }, { fund: "FR001400U5Q4", day: 5 }).path.current?.gesture).toBe("cap");
+  });
+
+  it("ne rappelle pas chaque mois une étape de côté", () => {
+    expect(monthlyGesture(aside({}, none, {}).plan)).toMatchObject({ to: "réserve" });
+    expect(monthlyGesture(aside({}, none, { reserve: null }).plan)).toBeNull();
+    expect(monthlyGesture(aside({}, full, { pea: null }).plan)).toBeNull();
+    expect(monthlyGesture(aside(unknown, none, { lep: null }).plan)).toMatchObject({ to: "réserve" });
+  });
+
+  it("range l'argent sur un autre livret quand le LEP attend", () => {
+    const modest = { taxIncome: 20_000 };
+    const next = (list: Choices["aside"], r = none) => savingsLadder(aside(modest, r, list).plan, r, RULES).next;
+    expect(next({})).toBe("LEP");
+    expect(next({ lep: null })).toBe("Livret A");
+    expect(next({ lep: null }, { ...none, hasLep: true, books: { LEP: 0 } })).toBe("LEP");
+  });
+
+  it("écarte ce qu'il ne reconnaît pas", () => {
+    expect(pathChoices({ aside: { lep: "bientôt", pea: null, reserve: "2027-09-30", autre: null } }).aside).toEqual({ pea: null, reserve: "2027-09-30" });
+    expect(pathChoices({ aside: "lep" }).aside).toEqual({});
+  });
+
+  it("le dit à l'assistant", () => {
+    const say = (list: Choices["aside"], r = none) => { const { path, context } = aside(unknown, r, list); return describePath(path, context, euros).join("\n"); };
+    expect(say({ lep: "2027-09-30" })).toContain("LEP (jusqu'au 2027-09-30)");
+    expect(say({ lep: null })).toContain("LEP (sans date de retour)");
+    expect(say({})).not.toContain("de côté, parce");
+    expect(say({ lep: null, pea: null }, full)).toContain("aucun geste en cours, le reste attend");
   });
 });

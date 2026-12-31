@@ -1,5 +1,6 @@
 import { addMonths, BAD_YEAR, computePortfolio, HYPOTHESES, observedPace, project, type Projection, splitOf, YEARS } from "@mtm/core";
 import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { holdsInvesting } from "./Aside.tsx";
 import { compact, monthOf, percent, round } from "./format.ts";
 import { follow } from "./router.ts";
 import type { Snapshot } from "./store.ts";
@@ -27,7 +28,9 @@ function useProjections(store: Snapshot) {
 export function Ahead({ store }: { store: Snapshot }) {
   const both = useProjections(store);
   const p = both?.observed ?? both?.plan;
+  const view = usePlan(store);
   if (!both || !p) return null;
+  const waits = view !== null && holdsInvesting(view.plan);
   const five = p.points[60]!;
   const range = five.high - five.low >= 100;
   return (
@@ -40,7 +43,7 @@ export function Ahead({ store }: { store: Snapshot }) {
             <dd>Réserve complète</dd>
           </div>
         )}
-        {p.invest !== null && p.invest > 0 && (
+        {!waits && p.invest !== null && p.invest > 0 && (
           <div>
             <dt>{inMonth(p.invest)}</dt>
             <dd>Premier versement à long terme</dd>
@@ -52,7 +55,7 @@ export function Ahead({ store }: { store: Snapshot }) {
         </div>
       </dl>
       <p className="hint">
-        En mettant {round(p.monthly)} de côté chaque mois{both.observed ? ", comme ces derniers temps" : ""}. C’est un calcul, pas une prévision.{" "}
+        En mettant {round(p.monthly)} de côté chaque mois{both.observed ? ", comme ces derniers temps" : ""}{waits ? ", et en reprenant dès maintenant ce que tu as mis de côté dans ton parcours" : ""}. C’est un calcul, pas une prévision.{" "}
         <a href="/long-terme/projection" onClick={follow}>
           Voir les hypothèses
         </a>

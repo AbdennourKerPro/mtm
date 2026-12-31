@@ -1,7 +1,7 @@
 import { PLATFORM_NAMES, type PlatformId } from "./comparison.ts";
 import { isDate } from "./events.ts";
 import type { FlowView } from "./flows.ts";
-import type { Plan, Reserves, StepId } from "./plan.ts";
+import { currentStep, type Plan, type Reserves, type StepId } from "./plan.ts";
 import type { Rules } from "./rules.ts";
 import { bookPhrase, savingsLadder } from "./savings.ts";
 
@@ -14,6 +14,9 @@ export const PATH = {
   investir: ["fonds", "versement", "achat", "cap"],
 } as const satisfies Record<StepId, readonly string[]>;
 export type GestureId = (typeof PATH)[StepId][number];
+
+/** Le nom court d'une étape. */
+export const STEP_NAMES: Record<StepId, string> = { dettes: "Dettes", lep: "LEP", reserve: "Réserve", pea: "PEA", investir: "Investir" };
 
 /** Le nom court d'un geste : sentier et liens. */
 export const GESTURE_NAMES: Record<GestureId, string> = {
@@ -96,12 +99,22 @@ export interface Choices {
   openedOn: string | null;
   /** Jour où le journal a été comparé à un relevé de la plateforme. */
   statementOn: string | null;
+  /** Étapes mises de côté, avec leur date de retour, AAAA-MM-JJ. Null : la personne la reprendra elle-même. */
+  aside: Partial<Record<StepId, string | null>>;
   /** Ce que la personne se promet de faire en cas de forte baisse, avec ses mots. Ne part jamais chez Claude. */
   fall: string | null;
 }
 export const FUND_LIMIT = 80;
 export const FALL_LIMIT = 200;
 export const LAST_DAY = 28;
+
+const asideOf = (body: unknown): Choices["aside"] => {
+  const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  return Object.fromEntries((Object.keys(PATH) as StepId[]).flatMap((id) => (Object.hasOwn(b, id) && (b[id] === null || isDate(b[id])) ? [[id, b[id]]] : [])));
+};
+/** Les étapes encore de côté ce jour-là : à sa date de retour, une étape reprend sa place toute seule. */
+export const asideSteps = ({ aside }: Pick<Choices, "aside">, today: string): StepId[] =>
+  (Object.keys(PATH) as StepId[]).filter((id) => aside[id] === null || (aside[id] !== undefined && aside[id] > today));
 
 /** Une valeur illisible redevient « pas encore choisi », sans perdre les autres. */
 export function pathChoices(body: unknown): Choices {
@@ -117,6 +130,7 @@ export function pathChoices(body: unknown): Choices {
     day: Number.isInteger(b.day) && (b.day as number) >= 1 && (b.day as number) <= LAST_DAY ? (b.day as number) : null,
     openedOn: isDate(b.openedOn) ? b.openedOn : null,
     statementOn: isDate(b.statementOn) ? b.statementOn : null,
+    aside: asideOf(b.aside),
     fall: typeof b.fall === "string" && b.fall.trim() ? b.fall.trim().slice(0, FALL_LIMIT) : null,
   };
 }
@@ -134,7 +148,7 @@ export interface PathStep {
 }
 export interface Path {
   steps: PathStep[];
-  /** Null quand tout est fait et que le plan ne prévoit pas de placement. */
+  /** Null quand tout est fait et que le plan ne prévoit pas de placement, ou quand le reste est de côté. */
   current: { step: StepId; gesture: GestureId } | null;
   /** Choix à préparer pendant que la réserve se remplit. */
   ahead: GestureId[];
@@ -175,8 +189,8 @@ export function pathOf(plan: Plan, choices: Choices, reserves: Reserves, flows: 
       return { id: g, seen: bySelf, done: bySelf || crossed || (set[g] ?? false) || (isTick(g) && choices.done.includes(g)) };
     }),
   }));
-  // Quand tout est franchi, il reste à verser chaque mois.
-  const step = steps.find((s) => s.state === "maintenant") ?? steps.find((s) => s.id === "investir");
+  const now = currentStep(plan)?.id;
+  const step = steps.find((s) => s.id === now);
   const gesture = step?.gestures.find((g) => !g.done);
   const waiting = gesture?.id === "objectif";
   const undecided = steps.flatMap((s) => s.gestures).filter((g) => !g.done && ["facon", "plateforme", "fonds"].includes(g.id));
@@ -257,12 +271,16 @@ export function gestureText(id: GestureId, { plan, reserves, rules, choices }: P
 
 /** Où en est la personne dans le parcours, pour l'assistant. Ses choix sont décrits par `describeDecisions`. */
 export function describePath(path: Path, context: PathContext, format: (v: number) => string): string[] {
-  if (!path.current) return ["Parcours à long terme : toutes les étapes sont faites."];
+  const aside = path.steps.filter((s) => s.state === "de côté");
+  const until = (id: StepId) => (context.choices.aside[id] ? `jusqu'au ${context.choices.aside[id]}` : "sans date de retour");
+  const paused = aside.length > 0 ? [`Étapes que la personne a mises de côté, parce qu'elle ne peut pas s'en occuper pour l'instant : ${aside.map((s) => `${STEP_NAMES[s.id]} (${until(s.id)})`).join(", ")}. MTM continue avec la suite.`] : [];
+  if (!path.current) return [paused.length > 0 ? "Parcours à long terme : aucun geste en cours, le reste attend une étape mise de côté." : "Parcours à long terme : toutes les étapes sont faites.", ...paused];
   const { step, gesture } = path.current;
   const { title, text } = gestureText(gesture, context, format);
   return [
     `Parcours à long terme. ${placeOf(path, gesture)}, celui que MTM montre maintenant : « ${title} » [[${gesturePath(gesture)}]]. ${text}`,
     "Gestes de cette étape :",
     ...path.steps.find((s) => s.id === step)!.gestures.map((g) => `- ${GESTURE_NAMES[g.id]} : ${g.done ? "fait" : g.id === gesture ? "en cours" : "ensuite"}`),
+    ...paused,
   ];
 }

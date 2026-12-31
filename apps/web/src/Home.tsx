@@ -2,6 +2,7 @@ import { type Account, computePortfolio, gestureText, idleCash, inEuros, isSavin
 import { Decimal } from "decimal.js";
 import { type ReactNode, useMemo, useState } from "react";
 import { AmountsToggle } from "./amounts.tsx";
+import { PAUSED } from "./Aside.tsx";
 import { activeStep, levelTrail, useJourney } from "./journey.ts";
 import { actionOf, AdviceByline } from "./Advice.tsx";
 import { POCKETS, accountName, day, gain, glued, money, percent, round } from "./format.ts";
@@ -189,7 +190,8 @@ function LongLane({ view, store }: { view: PlanView; store: Snapshot }) {
         <MonthParts card={card} />
       </Lane>
     );
-  const text = id ? gestureText(id, context, round) : { title: "Ta réserve est complète", text: "Tu auras besoin de ton argent dans moins de cinq ans : garde-le sur des livrets, sans risque de perte." };
+  const paused = plan.steps.some((s) => s.state === "de côté");
+  const text = id ? gestureText(id, context, round) : paused ? PAUSED : { title: "Ta réserve est complète", text: "Tu auras besoin de ton argent dans moins de cinq ans : garde-le sur des livrets, sans risque de perte." };
   const why = store.advice?.advice?.gestures?.find((g) => g.id === id)?.why;
   return (
     <Lane

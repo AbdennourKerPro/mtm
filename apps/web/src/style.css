@@ -903,6 +903,8 @@ main > .hint {
   outline: none;
 }
 .steps {
+  /* Ses points restent sous la barre d'onglets. */
+  isolation: isolate;
   --point: 0.875rem;
   display: grid;
   margin: 0;
@@ -1107,6 +1109,11 @@ code {
   background: var(--sur-balise);
   color: var(--balise);
 }
+.beacon button.link {
+  padding-inline: 0;
+  background: none;
+  color: inherit;
+}
 .beacon :focus-visible {
   outline-color: var(--sur-balise);
 }
@@ -1158,6 +1165,11 @@ code {
 }
 .trail .done::before {
   background: currentColor;
+}
+/* De côté : le point reste vide, en pointillé. */
+.trail .aside::before,
+.steps .aside::before {
+  border-style: dashed;
 }
 .trail .now {
   --point: 1.375rem;
@@ -1449,6 +1461,18 @@ code {
 }
 .today p {
   max-width: 30rem;
+}
+.waiting {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.waiting li {
+  display: grid;
+  gap: 0.5rem;
+  font-weight: 650;
 }
 
 /* Carnet de route : le sentier, à la verticale. Un point plein = vérifié par MTM. */
