@@ -13,6 +13,7 @@ import { FallPlan, MonthSection, YearSection } from "./Rhythm.tsx";
 import { follow } from "./router.ts";
 import { LadderList } from "./Savings.tsx";
 import { saveChoices, saveProfile, type Snapshot } from "./store.ts";
+import { AsideButton, Paused, Resume, untilText } from "./Aside.tsx";
 import { gestureTrail, Trail } from "./Trail.tsx";
 import { type PlanView, usePlan } from "./usePlan.ts";
 
@@ -87,7 +88,7 @@ function Journey({ view, store, banks, asked, askAbout }: { view: PlanView; stor
   }, [shown]);
   return (
     <div className="layout guided">
-      <div className="side">{shown ? <GestureScreen key={shown} id={shown} heading={heading} view={view} store={store} banks={banks} askAbout={askAbout} /> : <AllDone />}</div>
+      <div className="side">{shown ? <GestureScreen key={shown} id={shown} heading={heading} view={view} store={store} banks={banks} askAbout={askAbout} /> : path.steps.some((s) => s.state === "de côté") ? <Paused view={view} /> : <AllDone />}</div>
       <section className="journey">
         <h2>Ton parcours</h2>
         <ol className="steps">
@@ -107,7 +108,7 @@ const AllDone = () => (
   </section>
 );
 
-const stepTitle = ({ plan }: PlanView, id: StepId): string =>
+export const stepTitle = ({ plan }: PlanView, id: StepId): string =>
   ({
     dettes: "Rembourse tes crédits chers",
     lep: plan.lep === "éligible" ? "Ouvre un LEP" : "Vérifie si tu as droit au LEP",
@@ -122,12 +123,12 @@ function StepLine({ step, index, view, shown }: { step: PathStep; index: number;
   const at = path.steps.findIndex((s) => s.id === path.current?.step);
   const position = step.gestures.findIndex((g) => g.id === path.current?.gesture) + 1;
   return (
-    <li className={[step.state === "fait" && !current ? "done" : current ? "now" : "", index < at || at < 0 ? "walked" : ""].join(" ").trim() || undefined}>
+    <li className={[step.state === "fait" && !current ? "done" : current ? "now" : step.state === "de côté" ? "aside" : "", index < at || (at < 0 && step.state === "fait") ? "walked" : ""].join(" ").trim() || undefined}>
       <details open={step.gestures.some((g) => g.id === shown)}>
         <summary>
           <div>
             <h3>{stepTitle(view, step.id)}</h3>
-            <span className="state">{current ? `Geste ${position} sur ${step.gestures.length}` : step.state === "fait" ? "Fait" : "Ensuite"}</span>
+            <span className="state">{current ? `Geste ${position} sur ${step.gestures.length}` : step.state === "fait" ? "Fait" : step.state === "de côté" ? `De côté ${untilText(view.choices, step.id)}` : "Ensuite"}</span>
           </div>
         </summary>
         <ol className="gestures">
@@ -140,6 +141,7 @@ function StepLine({ step, index, view, shown }: { step: PathStep; index: number;
             </li>
           ))}
         </ol>
+        {step.state === "de côté" && !step.gestures.some((g) => g.id === shown) && <Resume view={view} id={step.id} />}
       </details>
     </li>
   );
@@ -159,6 +161,7 @@ function GestureScreen({ id, heading, view, store, banks, askAbout }: { id: Gest
         <p className="day">
           {placeOf(path, id)}
           {gesture.done && (gesture.seen ? ", vu par MTM" : ", fait")}
+          {step.state === "de côté" && `, de côté ${untilText(choices, step.id)}`}
         </p>
         <h2 ref={heading} tabIndex={-1}>
           {title}
@@ -166,6 +169,7 @@ function GestureScreen({ id, heading, view, store, banks, askAbout }: { id: Gest
         <p>{glued(text)}</p>
         {id === "objectif" && <progress value={Math.min(Math.max(0, view.reserves.savings), view.plan.cushionTarget)} max={view.plan.cushionTarget || 1} aria-label="Réserve constituée" />}
         <Actions id={id} done={gesture.done} seen={gesture.seen} view={view} store={store} />
+        {step.state === "de côté" ? <Resume view={view} id={step.id} /> : step.state === "maintenant" && <AsideButton view={view} store={store} id={step.id} />}
         <Trail {...gestureTrail(step, id)} />
       </section>
       {!current && path.current && (
@@ -242,9 +246,16 @@ function Detail({ id, view, store, banks, choices }: { id: GestureId; view: Plan
     case "droit":
     case "demander":
       return (
-        <p className="hint">
-          Un seul <Term word="LEP" /> par personne. Plafonds de revenus en métropole : {service("F2367")}.
-        </p>
+        <>
+          {id === "droit" && (
+            <p>
+              Pas encore d’avis d’imposition à ton nom ? Pour une toute première déclaration, la banque peut accepter une déclaration sur l’honneur, puis ton avis dès que tu le reçois. Tant que tes parents te déclarent avec eux, tu ne peux pas avoir de LEP.
+            </p>
+          )}
+          <p className="hint">
+            Un seul <Term word="LEP" /> par personne. Règles et plafonds de revenus en métropole : {service("F2367")}.
+          </p>
+        </>
       );
     case "ranger":
       return (

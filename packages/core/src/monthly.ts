@@ -2,7 +2,7 @@ import { Decimal } from "decimal.js";
 import { activeOperations, type LedgerEvent } from "./events.ts";
 import type { FlowView } from "./flows.ts";
 import type { Choices } from "./path.ts";
-import type { Plan, Reserves } from "./plan.ts";
+import { currentStep, type Plan, type Reserves } from "./plan.ts";
 import { type Account, isSavings } from "./portfolio.ts";
 import { addMonths, splitOf } from "./projection.ts";
 import { daysBetween, type Rules } from "./rules.ts";
@@ -70,8 +70,7 @@ const longBuys = (accounts: Account[], events: Iterable<LedgerEvent>) => {
 
 /** Le versement du mois, une fois le fonds et le jour fixés. Null avant. */
 export function monthCard({ plan, reserves, rules, choices, accounts, events, flows, today }: MonthInput): MonthCard | null {
-  const investing = plan.steps.find((s) => s.state === "maintenant") ?? plan.steps.find((s) => s.id === "investir");
-  if (investing?.id !== "investir" || !longIds(accounts).size || !choices.fund || !choices.day || plan.capacity <= 0 || plan.cushionMissing > 0) return null;
+  if (currentStep(plan)?.id !== "investir" || !longIds(accounts).size || !choices.fund || !choices.day || plan.capacity <= 0 || plan.cushionMissing > 0) return null;
 
   const buys = longBuys(accounts, events);
   const now = today.slice(0, 7);

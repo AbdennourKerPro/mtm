@@ -1,7 +1,7 @@
 import { costOver } from "./comparison.ts";
 import { SAMPLE } from "./decisions.ts";
 import type { FlowView } from "./flows.ts";
-import { buildPlan, type Plan, type Profile, type Reserves } from "./plan.ts";
+import { buildPlan, type Plan, type Profile, type Reserves, type StepId } from "./plan.ts";
 import { type Account, inEuros, type Portfolio } from "./portfolio.ts";
 import { addMonths, HYPOTHESES, type Hypothesis, type Lump, observedPace, project, type Projection, YEARS } from "./projection.ts";
 import type { Rules } from "./rules.ts";
@@ -15,6 +15,8 @@ export interface Inputs {
   rules: Rules;
   flows: FlowView | null;
   today: string;
+  /** Étapes mises de côté. */
+  aside?: readonly StepId[];
 }
 
 /** Un « et si ». Rien n'est enregistré : tout ce qui n'est pas dit reste comme aujourd'hui. */
@@ -159,8 +161,8 @@ interface View {
 }
 
 /** Comme les écrans : le rythme constaté s'il est positif, sinon celui du plan. */
-function today({ accounts, portfolio, profile, rules, flows }: Inputs): View {
-  const plan = buildPlan(profile, reservesOf(accounts, portfolio), rules);
+function today({ accounts, portfolio, profile, rules, flows, aside }: Inputs): View {
+  const plan = buildPlan(profile, reservesOf(accounts, portfolio), rules, aside);
   const pace = observedPace(flows) ?? 0;
   const at = (monthly: number) => project({ accounts, portfolio, plan, rules }, monthly);
   const monthly = pace > 0 ? pace : plan.capacity;
@@ -176,7 +178,7 @@ function changed(i: Inputs, change: Change, now: View): View {
     : lump.to === "livrets"
       ? { ...r, savings: r.savings + lump.amount }
       : { ...r, invested: r.invested + lump.amount, placed: (r.placed ?? r.invested) + lump.amount };
-  const plan = buildPlan({ ...i.profile, ...change.profile }, reserves, rules);
+  const plan = buildPlan({ ...i.profile, ...change.profile }, reserves, rules, i.aside);
   const at = (monthly: number) => project({ accounts, portfolio, plan, rules }, monthly, lump);
   // Un revenu ou une dépense qui change déplace d'autant ce qui est mis de côté.
   const monthly = change.monthly ?? Math.max(0, now.monthly + plan.capacity - now.plan.capacity);
@@ -194,7 +196,7 @@ const total = (p: Projection | null, year: number) => {
 };
 const step = (plan: Plan) => {
   const s = plan.steps.find((x) => x.state === "maintenant");
-  return s ? STEPS[s.id] : "aucune, le plan est suivi";
+  return s ? STEPS[s.id] : plan.steps.some((x) => x.state === "de côté") ? "aucune, le reste est mis de côté" : "aucune, le plan est suivi";
 };
 const RATES = `${HYPOTHESES.low} %, ${HYPOTHESES.mid} % ou ${HYPOTHESES.high} %`;
 const NOTES = `Quand trois totaux sont donnés, les actions rapportent ${RATES} par an : ce sont des hypothèses, pas des probabilités, et le résultat peut être plus bas. Livrets à leur taux d'aujourd'hui, comptes courants laissés tels quels. Ni impôts, ni frais, ni hausse des prix.`;

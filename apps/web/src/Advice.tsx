@@ -106,7 +106,7 @@ export function AdviceByline({ bundle }: { bundle: AdviceBundle | null }) {
       {open === "sent" && (
         <Dialog title="Ce qui a été envoyé à Claude" onClose={() => setOpen(null)}>
           <div className="sent">
-            <p>Voici le texte exact. Ton argent réel y est arrondi à la dizaine d’euros, ta simulation y figure en entier. Tes placements y figurent par leur total, au prix d’achat et à la valeur du jour, sans le nom des titres. De tes mouvements, il n’y a que des totaux par mois. Le geste où tu en es dans ton parcours y est aussi, sans le nom de ta plateforme ni de ton fonds. MTM n’y met ni ton nom, ni tes banques, ni ton revenu fiscal.</p>
+            <p>Voici le texte exact. Ton argent réel y est arrondi à la dizaine d’euros, ta simulation y figure en entier. Tes placements y figurent par leur total, au prix d’achat et à la valeur du jour, sans le nom des titres. De tes mouvements, il n’y a que des totaux par mois. Le geste où tu en es dans ton parcours et les étapes que tu as mises de côté y sont aussi, sans le nom de ta plateforme ni de ton fonds. MTM n’y met ni ton nom, ni tes banques, ni ton revenu fiscal.</p>
             <pre tabIndex={0}>{bundle.sent}</pre>
             {bundle.sentReview && (
               <>

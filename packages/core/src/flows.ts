@@ -1,4 +1,4 @@
-import type { Plan, StepId } from "./plan.ts";
+import { isAside, type Plan, type StepId } from "./plan.ts";
 import { type Account, inEuros, isSavings } from "./portfolio.ts";
 import { daysBetween } from "./rules.ts";
 import { about } from "./situation.ts";
@@ -261,6 +261,8 @@ export function flowsOf(moves: Move[], accounts: Account[], rules: MoveRules, to
 export function monthlyGesture(plan: Plan | null): { amount: number; to: "réserve" | "placements" } | null {
   const step: StepId | undefined = plan?.steps.find((s) => s.state === "maintenant")?.id;
   if (!plan || plan.capacity <= 0 || step === "dettes") return null;
+  // Une étape de côté ne se rappelle pas chaque mois.
+  if (plan.cushionMissing > 0 ? isAside(plan, "reserve") : isAside(plan, "pea") || isAside(plan, "investir")) return null;
   return plan.cushionMissing > 0 ? { amount: Math.min(plan.capacity, plan.cushionMissing), to: "réserve" } : { amount: plan.capacity, to: "placements" };
 }
 

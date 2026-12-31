@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Account, type BankConnection, buildPlan, choosePush, computePortfolio, DEFAULT_NOTIFICATIONS, isQuiet, type LedgerEvent, notificationSettings, parseEvent, pressing, type Profile, renderSignal, reservesOf, RULES, type StoredSignal, watch, type Watched } from "../src/index.ts";
+import { asideSteps, type Account, type BankConnection, buildPlan, choosePush, computePortfolio, DEFAULT_NOTIFICATIONS, isQuiet, type LedgerEvent, notificationSettings, parseEvent, pathChoices, pressing, type Profile, renderSignal, reservesOf, RULES, type StoredSignal, watch, type Watched } from "../src/index.ts";
 
 const today = "2027-03-10";
 const profile: Profile = { income: 2400, expenses: 1500, steady: true, costlyDebt: false, horizon: "long", reaction: "attendre", taxIncome: 60_000, taxParts: 1 };
@@ -12,7 +12,7 @@ const state = (more: Partial<Watched> = {}): Watched => {
   const accounts = more.accounts ?? [account("c", "Compte courant"), account("a", "Livret A")];
   const events = more.events ?? [balance("c", "1000"), balance("a", "1000")];
   const p = more.profile === undefined ? profile : more.profile;
-  const plan = p && buildPlan(p, reservesOf(accounts, computePortfolio(events)), RULES);
+  const plan = p && buildPlan(p, reservesOf(accounts, computePortfolio(events)), RULES, more.choices ? asideSteps(more.choices, more.today ?? today) : []);
   return { today, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, flows: null, review: null, choices: null, values: {}, news: [], tradesReviewed: false, trades: [], journey: null, market: { closes: {}, error: null }, rules: RULES, ...more, accounts, events, profile: p, plan };
 };
 const keys = (s: Watched, known?: Set<string>) => watch(s, known).map((x) => x.key);
@@ -131,5 +131,24 @@ describe("choix de la notification", () => {
     expect(pressing([info, action], "2027-03-12")?.key).toBe("action");
     expect(pressing([info, action], "2027-03-13")).toBeNull();
     expect(pressing([{ ...urgent, readAt: "x" }], today)).toBeNull();
+  });
+});
+
+describe("étape mise de côté", () => {
+  const unknown = { ...profile, taxIncome: undefined };
+  const lep = (day: string, until: string | null | undefined) => keys(state({ today: day, profile: unknown, events: [balance("c", "1000", day), balance("a", "1000", day)], choices: pathChoices({ aside: until === undefined ? {} : { lep: until } }) }));
+
+  it("ne rappelle pas le LEP en janvier tant qu'il est de côté", () => {
+    expect(lep("2027-01-02", undefined)).toContain("lep:2027");
+    expect(lep("2027-01-02", null)).toEqual([]);
+    expect(lep("2027-01-02", "2027-09-30")).toEqual([]);
+  });
+
+  it("annonce son retour, pendant deux semaines", () => {
+    expect(lep("2027-09-29", "2027-09-30")).toEqual([]);
+    expect(lep("2027-09-30", "2027-09-30")).toEqual(["reprise:lep:2027-09-30"]);
+    expect(lep("2027-10-14", "2027-09-30")).toEqual(["reprise:lep:2027-09-30"]);
+    expect(lep("2027-10-15", "2027-09-30")).toEqual([]);
+    expect(renderSignal({ kind: "reprise", data: { step: "lep" } }, { amounts: false }).title).toBe("Une étape revient : LEP");
   });
 });

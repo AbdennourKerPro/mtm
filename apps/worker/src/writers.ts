@@ -143,7 +143,7 @@ const conseils: Writer = {
   effort: "high",
   system: `${COMMON}
 
-Ta tâche : rédiger les conseils de la semaine à partir de la situation, du plan et des repères fournis. MTM a déjà tout calculé et décidé l'ordre des étapes et des gestes : tu expliques et tu rends concret, tu ne changes ni l'ordre ni les chiffres.
+Ta tâche : rédiger les conseils de la semaine à partir de la situation, du plan et des repères fournis. MTM a déjà tout calculé et décidé l'ordre des étapes et des gestes : tu expliques et tu rends concret, tu ne changes ni l'ordre ni les chiffres. Une étape « mise de côté » n'est pas possible pour la personne en ce moment : ne la rappelle pas et ne la reproche pas.
 
 1. « gestures » : un élément par geste de la liste « Gestes à détailler », avec son identifiant dans « id ». MTM affiche déjà le titre et l'explication de chaque geste : ne les répète pas, complète-les.
 - « why » : pourquoi ce geste compte pour cette personne maintenant, en une ou deux phrases, 200 caractères au plus.

@@ -16,6 +16,7 @@ import {
   describeOutlook,
   describeLadder,
   describeDecisions,
+  asideSteps,
   describePath,
   monthCard,
   describeRules,
@@ -165,7 +166,7 @@ export async function assistantContext(db: D1Database, now: Date) {
     readSignals(db, now),
   ]);
   const s = await readState(db, now, currentRules(facts));
-  const inputs: Inputs | null = s.profile && { accounts: s.accounts, portfolio: computePortfolio(s.events, s.market.held), profile: s.profile, rules: s.rules, flows: s.flows, today: s.today };
+  const inputs: Inputs | null = s.profile && { accounts: s.accounts, portfolio: computePortfolio(s.events, s.market.held), profile: s.profile, rules: s.rules, flows: s.flows, today: s.today, aside: asideSteps(s.choices, s.today) };
   const current = advice?.body;
   const action = (a: Action | null) => (a && s.plan ? actionTitle(a, s.plan, about) : null);
   const court = current && action(current.court);
@@ -194,6 +195,8 @@ async function askAdvice(db: D1Database, s: State): Promise<string> {
   const [facts, landmarks] = await Promise.all([readFacts(db), readContent<Landmarks>(db, "reperes")]);
   const plan = s.plan!;
   const now = plan.steps.findIndex((x) => x.state === "maintenant");
+  const later = plan.steps.findIndex((x, i) => i > now && x.state === "ensuite");
+  const paused = plan.steps.some((x) => x.state === "de côté");
   const step = (i: number) => (plan.steps[i] ? `${plan.steps[i].id} (${STEPS[plan.steps[i].id]})` : "aucune");
   const last = new Date(Date.parse(s.today) - 7 * 86_400_000).toISOString().slice(0, 10);
   const done = [last, s.today].flatMap((d) => (s.documents.find((x) => x.key === `week:${weekOf(d)}`)?.body as WeekLog | undefined)?.done ?? []);
@@ -207,7 +210,7 @@ async function askAdvice(db: D1Database, s: State): Promise<string> {
     situationOf(s),
     ...describeFlows(s.flows),
     "",
-    `Étape en cours : ${now < 0 ? "toutes les étapes sont faites, continuer les versements" : step(now)}. Étape suivante : ${now < 0 ? "aucune" : step(now + 1)}.`,
+    `Étape en cours : ${now >= 0 ? step(now) : paused ? "aucune, le reste attend une étape mise de côté" : "toutes les étapes sont faites, continuer les versements"}. Étape suivante : ${now < 0 ? "aucune" : step(later)}.`,
     ...(gestures.length > 0 ? ["Gestes à détailler, le premier est celui en cours :", ...gestures] : ["Gestes à détailler : aucun."]),
     "",
     "Montants utilisables, par leur nom :",
@@ -260,7 +263,7 @@ async function planReview(db: D1Database, now: Date) {
     ...describeFlows(s.flows),
     `Déclaré par la personne : ${about(s.profile.income)} de revenus et ${about(s.profile.expenses)} de dépenses par mois.`,
     gesture ? `Le plan prévoit de mettre de côté ${about(gesture.amount)} par mois, vers ${gesture.to === "réserve" ? "la réserve de sécurité" : "les placements et les livrets"}.` : "Le plan ne prévoit pas encore de versement mensuel.",
-    `Étape en cours : ${step ? STEPS[step.id] : "toutes les étapes sont faites, continuer les versements"}.`,
+    `Étape en cours : ${step ? STEPS[step.id] : s.plan.steps.some((x) => x.state === "de côté") ? "aucune, le reste attend une étape mise de côté" : "toutes les étapes sont faites, continuer les versements"}.`,
     `Faits remarqués pendant le mois : ${noticed.length > 0 ? noticed.join(", ") : "aucun"}.`,
   ].join("\n");
   await queue(db, "bilan", month, input, now);

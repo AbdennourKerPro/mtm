@@ -33,7 +33,7 @@ export const STEPS: Record<StepId, string> = {
   pea: "ouvrir un PEA",
   investir: "investir chaque mois à long terme",
 };
-const STATES = { fait: "fait", maintenant: "à faire maintenant", ensuite: "ensuite" } as const;
+const STATES = { fait: "fait", maintenant: "à faire maintenant", ensuite: "ensuite", "de côté": "mise de côté par la personne pour l'instant" } as const;
 
 /** À la dizaine d'euros : assez pour expliquer, sans livrer les montants exacts. */
 export const about = (v: Decimal.Value) => `${(new Decimal(v).div(10).round().times(10).toNumber() || 0).toLocaleString("fr-FR")} €`;
@@ -44,7 +44,7 @@ const daysBefore = (date: string, days: number) => new Date(Date.parse(date) - d
  * Il ne contient jamais le nom des comptes, des banques ou des titres, les notes, le détail du journal,
  * les identifiants ou le revenu fiscal. Toute donnée ajoutée ici doit d'abord être annoncée à l'écran.
  */
-export function describeSituation(accounts: Account[], events: LedgerEvent[], profile: Profile | null, today: string, rules?: Rules, quotes: Closes = {}): string {
+export function describeSituation(accounts: Account[], events: LedgerEvent[], profile: Profile | null, today: string, rules?: Rules, quotes: Closes = {}, aside: readonly StepId[] = []): string {
   const portfolio = computePortfolio(events, quotes);
   const lines = [`Date : ${today}.`];
 
@@ -76,7 +76,7 @@ export function describeSituation(accounts: Account[], events: LedgerEvent[], pr
     lines.push(
       `Revenus : ${about(profile.income)} par mois. Dépenses : ${about(profile.expenses)} par mois.`,
       `Horizon des placements : ${HORIZON[profile.horizon]}.`,
-      ...describePlan(buildPlan(profile, reserves, rules), reserves),
+      ...describePlan(buildPlan(profile, reserves, rules, aside), reserves),
     );
     if (profile.expenses > 0 && byEnvelope.size > 0) {
       const cash = (keep: (a: Account) => boolean) => totalsOf(accounts, portfolio, keep).cash;

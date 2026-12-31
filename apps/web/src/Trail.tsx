@@ -1,17 +1,16 @@
-import { GESTURE_NAMES, type GestureId, type PathStep, type Plan, type StepId } from "@mtm/core";
+import { GESTURE_NAMES, type GestureId, type PathStep, type Plan, STEP_NAMES } from "@mtm/core";
 import { useLayoutEffect, useState } from "react";
 
 export interface TrailPoint {
   name: string;
-  state: "fait" | "maintenant" | "ensuite";
+  state: "fait" | "maintenant" | "ensuite" | "de côté";
 }
 export interface TrailData {
   /** Sous quel nom l'appareil retient les points déjà vus. */
   id: string;
   points: TrailPoint[];
 }
-const NAMES: Record<StepId, string> = { dettes: "Dettes", lep: "LEP", reserve: "Réserve", pea: "PEA", investir: "Investir" };
-export const planTrail = (plan: Plan): TrailData => ({ id: "long", points: plan.steps.map((s) => ({ name: NAMES[s.id], state: s.state })) });
+export const planTrail = (plan: Plan): TrailData => ({ id: "long", points: plan.steps.map((s) => ({ name: STEP_NAMES[s.id], state: s.state })) });
 /** Les gestes d'une étape. Celui qu'on regarde est marqué, même s'il est déjà fait. */
 export const gestureTrail = (step: PathStep, shown: GestureId): TrailData => ({
   id: step.id,
@@ -44,7 +43,7 @@ export function Trail(trail: TrailData) {
         <li
           key={s.name}
           className={
-            [s.state === "fait" ? "done" : s.state === "maintenant" ? "now" : "", i < index || index < 0 ? "walked" : "", crossed.includes(s.name) && s.state === "fait" ? "crossed" : ""]
+            [s.state === "fait" ? "done" : s.state === "maintenant" ? "now" : "", i < index || (index < 0 && s.state === "fait") ? "walked" : "", s.state === "de côté" ? "aside" : "", crossed.includes(s.name) && s.state === "fait" ? "crossed" : ""]
               .filter(Boolean)
               .join(" ") || undefined
           }

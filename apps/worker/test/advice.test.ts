@@ -154,6 +154,17 @@ describe("conseils rédigés à l'avance", () => {
     expect(text).toMatch(/celui en cours :\n- objectif : /);
     expect(text.toLowerCase()).not.toMatch(/fortuneo|fr001400u5q4/);
   });
+  it("détaille la suite quand une étape est mise de côté", async () => {
+    await save("profile", { ...profile, taxIncome: undefined }, at(1));
+    await save("account:lep", { id: "lep", name: "LEP", envelope: "LEP", pocket: "reserve", hidden: true }, at(1));
+    for (const n of [0, 1, 2]) await run(n);
+    expect(String(claude.sent.at(-1)!.messages[0]!.content)).toContain("celui en cours :\n- droit : ");
+    await save("parcours", { aside: { lep: null } }, at(3));
+    await run(49);
+    const text = String(claude.sent.at(-1)!.messages[0]!.content);
+    expect(text).toMatch(/Étape en cours : reserve .+ Étape suivante : pea /);
+    expect(text).toContain("celui en cours :\n- ranger : ");
+  });
   it("laisse lire des conseils écrits par étape, et sert une application pas encore rechargée", async () => {
     base.sqlite.prepare("INSERT INTO advice (kind, written_at, body) VALUES ('conseils', '2026-12-20T06:00:00.000Z', ?)").run(JSON.stringify({ long: { title: "x", why: "y", amount: null }, court: null, changes: [], guides: [{ step: "reserve", how: ["x"], watch: null }], review: null, forStep: "reserve", forLevel: 0 }));
     expect((await bundle()).advice!.gestures).toBeUndefined();
