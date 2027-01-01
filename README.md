@@ -62,7 +62,7 @@ Tout le reste est calculé par `packages/core/src/flows.ts` : virements entre se
 
 ## Conseils et assistant
 
-Facultatifs. Ajouter le secret `ANTHROPIC_API_KEY` au Worker depuis Cloudflare suffit à les activer. Tout passe par Claude Opus 5.6.
+Facultatifs. Ajouter le secret `ANTHROPIC_API_KEY` au Worker depuis Cloudflare suffit à les activer. Claude Opus 5.6 écrit les conseils et fait les recherches, Claude Sonnet 5.6 répond dans l'assistant (`apps/worker/src/model.ts`). Quand les demandes automatiques du mois atteignent 25 $, les suivantes attendent le mois d'après ; l'assistant n'est pas concerné.
 
 Toutes les demi-heures, le Worker (`apps/worker/src/schedule.ts`) dépose des demandes par lots et relève les réponses prêtes :
 
@@ -70,8 +70,8 @@ Toutes les demi-heures, le Worker (`apps/worker/src/schedule.ts`) dépose des de
 | --- | --- | --- |
 | `reperes` | Chaque semaine | Sites publics |
 | `conseils` | Après `reperes`, ou quand la situation, l'étape ou le niveau change. Détaille les gestes restants de l'étape | Non |
-| `comparatifs` | Chaque mois | Sites des plateformes et des émetteurs |
-| `demarches` | Chaque mois | Sites des plateformes |
+| `comparatifs` | Tous les 30 jours | Sites des plateformes et des émetteurs |
+| `demarches` | Tous les 30 jours | Sites des plateformes |
 | `bilan` | Du 1er au 10, quand le mois précédent est entièrement lu | Non |
 
 Les consignes et le contrôle des réponses sont dans `apps/worker/src/writers.ts`. Une réponse hors format est rejetée, un fait sans page réellement lue sur un domaine autorisé est écarté, et les montants de la personne sont toujours insérés par le code. Les travaux qui cherchent sur Internet ne reçoivent rien de personnel. Sans conseil valide, les écrans affichent leurs textes calculés. L'accueil montre l'état de chaque travail et les jetons consommés.

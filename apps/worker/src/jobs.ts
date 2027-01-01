@@ -1,9 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { AdviceKind, JobReport } from "@mtm/core";
 import { parisDay } from "./contents.ts";
+import { batchCost, MONTHLY_CAP, WRITER } from "./model.ts";
 import { InvalidAnswer, normalUrl, WRITERS } from "./writers.ts";
 
-const MODEL = "claude-opus-5-6";
 const MAX_TOKENS = 32_000;
 const MAX_ATTEMPTS = 3;
 /** Un dépôt interrompu par une panne du serveur est repris après ce délai. */
@@ -46,7 +46,7 @@ export const queue = (db: D1Database, kind: AdviceKind, cause: string, input: st
 function params(job: Job): Anthropic.Messages.MessageCreateParamsNonStreaming {
   const w = WRITERS[job.kind];
   return {
-    model: MODEL,
+    model: WRITER.model,
     max_tokens: MAX_TOKENS,
     system: w.system,
     output_config: { effort: w.effort, format: { type: "json_schema", schema: w.schema } },
@@ -94,8 +94,18 @@ async function fail(db: D1Database, job: Job, error: unknown, now: Date) {
   ]);
 }
 
+/** Ce que les demandes du mois ont déjà coûté, essais ratés compris. */
+async function spent(db: D1Database, now: Date) {
+  const { results } = (await db.batch<{ usage: string }>([db.prepare("SELECT usage FROM jobs WHERE usage IS NOT NULL AND substr(created_at, 1, 7) = ?1").bind(now.toISOString().slice(0, 7))]))[0]!;
+  return results.reduce((sum, r) => sum + batchCost(JSON.parse(r.usage) as Usage), 0);
+}
+
 /** Dépose les demandes en attente. Chacune est réservée d'abord : deux passages simultanés ne la déposent pas deux fois. */
 export async function submit(db: D1Database, client: Anthropic, now: Date) {
+  if ((await spent(db, now)) >= MONTHLY_CAP) {
+    await db.batch([db.prepare("UPDATE jobs SET error = 'Plafond de dépense du mois atteint, reprise le mois prochain' WHERE state = 'attente'")]);
+    return;
+  }
   const [claimed] = await db.batch<Job>([
     db
       .prepare("UPDATE jobs SET state = 'envoi', updated_at = ?1 WHERE state = 'attente' OR (state = 'envoi' AND updated_at < ?2) RETURNING *")
@@ -104,7 +114,7 @@ export async function submit(db: D1Database, client: Anthropic, now: Date) {
   for (const job of claimed!.results)
     try {
       const batch = await client.messages.batches.create({ requests: [{ custom_id: job.id, params: params(job) }] });
-      await db.batch([db.prepare("UPDATE jobs SET state = 'envoyé', batch_id = ?2, updated_at = ?3 WHERE id = ?1").bind(job.id, batch.id, now.toISOString())]);
+      await db.batch([db.prepare("UPDATE jobs SET state = 'envoyé', error = NULL, batch_id = ?2, updated_at = ?3 WHERE id = ?1").bind(job.id, batch.id, now.toISOString())]);
     } catch (error) {
       await fail(db, job, error, now);
     }

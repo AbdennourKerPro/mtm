@@ -13,7 +13,7 @@ let signal: AbortSignal | null | undefined;
 /** Imite l'API Messages en flux, avec au besoin une demande de calcul à la fin. */
 const sse = (texts: string[], stop: string, tool?: unknown) => {
   const events = [
-    { type: "message_start", message: { id: "m1", type: "message", role: "assistant", model: "claude-opus-5-6", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } },
+    { type: "message_start", message: { id: "m1", type: "message", role: "assistant", model: "claude-sonnet-5-6", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } },
     { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "", signature: "" } },
     { type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "réflexion cachée" } },
     { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "sceau" } },
@@ -74,7 +74,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("assistant", () => {
   it("transmet le texte au fil de l'eau, sans la réflexion", async () => {
-    expect(await chunks(await ask("Où en suis-je ?"))).toEqual([{ text: "Ta réserve " }, { text: "est complète." }, { done: true, cost: expect.closeTo((4 + 5 * 20) / 1e6) }]);
+    expect(await chunks(await ask("Où en suis-je ?"))).toEqual([{ text: "Ta réserve " }, { text: "est complète." }, { done: true, cost: expect.closeTo((2 + 5 * 10) / 1e6) }]);
   });
 
   it("envoie exactement la situation montrée à l'écran, sans nom ni e-mail", async () => {
@@ -83,7 +83,7 @@ describe("assistant", () => {
     const { url, body, headers } = calls[0]!;
     expect(configured).toBe(true);
     expect(new URL(url).hostname).toBe("api.anthropic.com");
-    expect(body).toMatchObject({ model: "claude-opus-5-6", stream: true, fallbacks: "default", messages: [{ role: "user", content: "Où en suis-je ?" }] });
+    expect(body).toMatchObject({ model: "claude-sonnet-5-6", stream: true, fallbacks: "default", messages: [{ role: "user", content: "Où en suis-je ?" }] });
     expect(headers.get("anthropic-beta")).toContain("server-side-fallback-2026-07-01");
     expect(body.system).toHaveLength(2);
     expect(body.system[1].text.endsWith(situation)).toBe(true);
@@ -199,7 +199,7 @@ describe("assistant", () => {
 
   it("coupe l'appel à Claude quand la personne arrête la réponse", async () => {
     // Un flux qui commence puis ne finit jamais.
-    const start = `event: message_start\ndata: ${JSON.stringify({ type: "message_start", message: { id: "m1", type: "message", role: "assistant", model: "claude-opus-5-6", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } })}\n\n`;
+    const start = `event: message_start\ndata: ${JSON.stringify({ type: "message_start", message: { id: "m1", type: "message", role: "assistant", model: "claude-sonnet-5-6", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } })}\n\n`;
     reply = () => new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode(start)) }), { headers: { "content-type": "text/event-stream" } });
     const res = await ask("x");
     await vi.waitFor(() => expect(calls).toHaveLength(1));

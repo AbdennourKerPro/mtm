@@ -1,14 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { type AssistantChunk, type ChatMessage, describeRules, type Inputs, parseChange, QUESTION_LIMIT, QUESTIONS_PER_CHAT, type Rules, screenName, WHAT_IF_TOOL, whatIf } from "@mtm/core";
+import { CHAT } from "./model.ts";
 
-/** Claude Opus 5.6 : Anthropic supprime les échanges sous 30 jours et ne s'en sert pas pour entraîner ses modèles. */
-const MODEL = "claude-opus-5-6";
 const MAX_TOKENS = 16_000;
 const ANSWER_LIMIT = 60_000;
 /** Allers-retours de calcul pour une même question. */
 const MAX_CALCULATIONS = 4;
-/** Dollars par million de jetons : lus, mis en cache, relus du cache, écrits. */
-const PRICES = { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 };
 
 const INSTRUCTIONS = `Tu es l'assistant de MTM, l'application privée qu'une personne utilise pour suivre son argent. Elle débute complètement en épargne et en investissement. Tu l'aides à comprendre ses chiffres, son plan et les mots de la finance, à se servir de MTM, à approfondir ce qu'elle y lit et à voir ce qu'un changement donnerait pour elle.
 
@@ -90,7 +87,7 @@ function calculate(inputs: Inputs | null, input: unknown): { text: string; faile
 }
 
 const costOf = (u: Anthropic.Beta.Messages.BetaUsage) =>
-  (u.input_tokens * PRICES.input + (u.cache_creation_input_tokens ?? 0) * PRICES.cacheWrite + (u.cache_read_input_tokens ?? 0) * PRICES.cacheRead + u.output_tokens * PRICES.output) / 1e6;
+  (u.input_tokens * CHAT.input + (u.cache_creation_input_tokens ?? 0) * CHAT.cacheWrite + (u.cache_read_input_tokens ?? 0) * CHAT.cacheRead + u.output_tokens * CHAT.output) / 1e6;
 
 /** Après un relais en cours de réponse, la réflexion et les demandes du premier modèle ne se renvoient pas. */
 function afterFallback(content: Anthropic.Beta.Messages.BetaContentBlock[]) {
@@ -105,7 +102,7 @@ export function answer(apiKey: string, conversation: ChatMessage[], { site, situ
   const messages = conversation.map(toMessage);
   const next = () =>
     client.beta.messages.stream({
-      model: MODEL,
+      model: CHAT.model,
       max_tokens: MAX_TOKENS,
       output_config: { effort: "medium" },
       // Si un filtre de sécurité bloque la question par erreur, un autre modèle Claude prend le relais.

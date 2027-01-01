@@ -28,7 +28,7 @@ const advice = {
   review: null,
 };
 
-type Params = { messages: { role: string; content: unknown }[]; tools?: { allowed_domains: string[] }[]; system: string };
+type Params = { model: string; messages: { role: string; content: unknown }[]; tools?: { allowed_domains: string[] }[]; system: string };
 /** Un faux service de lots : chaque demande reçoit la réponse préparée pour elle. */
 class Claude {
   sent: Params[] = [];
@@ -176,6 +176,22 @@ describe("conseils rédigés à l'avance", () => {
     for (const n of [0, 1, 2]) await run(n);
     expect(claude.sent).toHaveLength(1);
   });
+  it("s'arrête au plafond du mois, et reprend le mois suivant", async () => {
+    const spend = (input: number) => base.sqlite.prepare("INSERT OR REPLACE INTO jobs (id, kind, state, cause, usage, created_at, updated_at) VALUES ('cher', 'bilan', 'fait', 'x', ?, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')").run(JSON.stringify({ input, output: 0, searches: 500 }));
+    // 500 recherches à 5 $, et 2 $ par million de jetons lus.
+    spend(10_000_000);
+    await run(0);
+    expect(claude.sent).toHaveLength(0);
+    expect((await bundle()).jobs.find((j) => j.kind === "reperes")).toMatchObject({ state: "attente", error: expect.stringContaining("Plafond") });
+    await run(48 * 5);
+    expect(claude.sent).toHaveLength(1);
+    expect((await bundle()).jobs.find((j) => j.kind === "reperes")!.error).toBeNull();
+  });
+  it("continue juste sous le plafond", async () => {
+    base.sqlite.prepare("INSERT INTO jobs (id, kind, state, cause, usage, created_at, updated_at) VALUES ('cher', 'bilan', 'fait', 'x', ?, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')").run(JSON.stringify({ input: 9_900_000, output: 0, searches: 500 }));
+    await run(0);
+    expect(claude.sent).toHaveLength(1);
+  });
   it("ne demande rien sans clé", async () => {
     delete env.ANTHROPIC_API_KEY;
     await run(0);
@@ -262,16 +278,19 @@ describe("démarches", () => {
   const PAGE = "https://www.lcl.fr/bourse/pea";
   const lcl = { id: "lcl", papers: ["Une pièce d'identité"], open: ["Fais la demande en ligne."], schedule: null, statement: "Dans ton espace.", source: PAGE };
   const found = (platforms: unknown) => claude.message([{ type: "web_search_tool_result", tool_use_id: "s", content: [PAGE, "https://blog.example.com/pea"].map((url) => ({ type: "web_search_result", url, title: "x" })) }, { type: "text", text: JSON.stringify({ platforms }) }]);
-  it("garde les pages officielles lues, une fois par mois, sans dire quelle plateforme est choisie", async () => {
+  it("garde les pages officielles lues, une fois tous les trente jours, sans dire quelle plateforme est choisie", async () => {
     await save("parcours", { platform: "fortuneo" });
     claude.replyProcedures = () => found([lcl, { ...lcl, id: "fortuneo", source: "https://blog.example.com/pea" }, { ...lcl, id: "revolut", source: `${PAGE}/jamais-lue` }, { ...lcl, id: "boursobank", open: [] }]);
     await run(0);
     await run(1);
     expect((await bundle()).procedures).toEqual([{ ...lcl, readOn: "2026-12-28" }]);
     expect(claude.procedures[0]!.messages).toEqual([{ role: "user", content: "Nous sommes le 2026-12-28. Relève les démarches." }]);
-    await run(48 * 3);
-    expect(claude.procedures).toHaveLength(1);
+    expect(claude.procedures[0]!.model).toBe("claude-opus-5-6");
+    // Le mois suivant commence quatre jours après : ce n'est pas une raison de repayer la même recherche.
     await run(48 * 4);
+    await run(48 * 29);
+    expect(claude.procedures).toHaveLength(1);
+    await run(48 * 30);
     expect(claude.procedures).toHaveLength(2);
   });
   it("rejette un lien glissé dans le texte", async () => {
@@ -291,7 +310,7 @@ describe("comparatifs", () => {
       { type: "web_search_tool_result", tool_use_id: "s", content: [FEES, FUND, "https://comparateur.example.com/pea"].map((url) => ({ type: "web_search_result", url, title: "x" })) },
       { type: "text", text: JSON.stringify(v) },
     ]);
-  it("garde les seuls tarifs lus sur un site officiel et plausibles, une fois par mois", async () => {
+  it("garde les seuls tarifs lus sur un site officiel et plausibles, une fois tous les trente jours", async () => {
     claude.replyCompared = () =>
       found({
         platforms: [lcl, { ...lcl, id: "fortuneo", source: "https://comparateur.example.com/pea" }, { ...lcl, id: "boursobank", perOrder: 400 }, { ...lcl, id: "revolut", source: FUND }],
@@ -303,9 +322,12 @@ describe("comparatifs", () => {
     expect(comparison!.platforms).toEqual([{ ...lcl, readOn: "2026-12-28" }]);
     expect(comparison!.funds).toEqual([{ ...fund, size: 1851, readOn: "2026-12-28" }]);
     expect(claude.compared[0]!.messages).toEqual([{ role: "user", content: "Nous sommes le 2026-12-28. Relève les tarifs." }]);
-    await run(48 * 3);
-    expect(claude.compared).toHaveLength(1);
+    expect(claude.compared[0]!.model).toBe("claude-opus-5-6");
+    // Le mois suivant commence quatre jours après : ce n'est pas une raison de repayer la même recherche.
     await run(48 * 4);
+    await run(48 * 29);
+    expect(claude.compared).toHaveLength(1);
+    await run(48 * 30);
     expect(claude.compared).toHaveLength(2);
   });
   it("garde les offres annexes lisibles et laisse les autres de côté", async () => {

@@ -269,16 +269,16 @@ async function planReview(db: D1Database, now: Date) {
   await queue(db, "bilan", month, input, now);
 }
 
-/** Une réponse valable un trimestre. Après un échec, on attend une semaine avant de repayer. */
+/** Une réponse sert pendant « days » jours. Après un échec, on attend une semaine avant de repayer. */
 const isDue = (job: Job | null, today: string, days: number) => !isActive(job) && (!job || daysBetween(createdOn(job), today) >= (job.state === "échec" ? 7 : days));
 /** Décide ce qu'il faut demander à Claude. */
 async function plan(db: D1Database, now: Date) {
   await planReview(db, now);
   const today = parisDay(now);
-  // Les tarifs et les démarches changent peu : un relevé par mois, au premier passage du mois.
+  // Les tarifs et les démarches changent peu, et ces recherches sont les plus chères : trente jours entre deux relevés.
   for (const [kind, what] of [["comparatifs", "les tarifs"], ["demarches", "les démarches"]] as const) {
     const last = await latestJob(db, kind);
-    if (isDue(last, today, 0) && (!last || last.state === "échec" || createdOn(last).slice(0, 7) !== today.slice(0, 7))) await queue(db, kind, today.slice(0, 7), `Nous sommes le ${today}. Relève ${what}.`, now);
+    if (isDue(last, today, 30)) await queue(db, kind, today.slice(0, 7), `Nous sommes le ${today}. Relève ${what}.`, now);
   }
   let landmarks = await latestJob(db, "reperes");
   if (!isActive(landmarks) && (!landmarks || weekOf(createdOn(landmarks)) !== weekOf(today))) {
