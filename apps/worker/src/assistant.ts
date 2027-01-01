@@ -1,14 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { type AssistantChunk, type ChatMessage, describeRules, type Inputs, parseChange, QUESTION_LIMIT, QUESTIONS_PER_CHAT, type Rules, screenName, WHAT_IF_TOOL, whatIf } from "@mtm/core";
+import { MODEL, PRICES } from "./model.ts";
 
-/** Claude Opus 5.6 : Anthropic supprime les échanges sous 30 jours et ne s'en sert pas pour entraîner ses modèles. */
-const MODEL = "claude-opus-5-6";
 const MAX_TOKENS = 16_000;
 const ANSWER_LIMIT = 60_000;
 /** Allers-retours de calcul pour une même question. */
 const MAX_CALCULATIONS = 4;
-/** Dollars par million de jetons : lus, mis en cache, relus du cache, écrits. */
-const PRICES = { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 };
 
 const INSTRUCTIONS = `Tu es l'assistant de MTM, l'application privée qu'une personne utilise pour suivre son argent. Elle débute complètement en épargne et en investissement. Tu l'aides à comprendre ses chiffres, son plan et les mots de la finance, à se servir de MTM, à approfondir ce qu'elle y lit et à voir ce qu'un changement donnerait pour elle.
 
