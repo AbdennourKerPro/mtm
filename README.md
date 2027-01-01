@@ -62,7 +62,7 @@ Tout le reste est calculé par `packages/core/src/flows.ts` : virements entre se
 
 ## Conseils et assistant
 
-Facultatifs. Ajouter le secret `ANTHROPIC_API_KEY` au Worker depuis Cloudflare suffit à les activer. Tout passe par Claude Opus 5.6 (`apps/worker/src/model.ts`). Quand les demandes automatiques du mois atteignent 25 $, les suivantes attendent le mois d'après ; l'assistant n'est pas concerné.
+Facultatifs. Ajouter le secret `ANTHROPIC_API_KEY` au Worker depuis Cloudflare suffit à les activer. Claude Opus 5.6 écrit les conseils et fait les recherches, Claude Sonnet 5.6 répond dans l'assistant (`apps/worker/src/model.ts`). Quand les demandes automatiques du mois atteignent 25 $, les suivantes attendent le mois d'après ; l'assistant n'est pas concerné.
 
 Toutes les demi-heures, le Worker (`apps/worker/src/schedule.ts`) dépose des demandes par lots et relève les réponses prêtes :
 

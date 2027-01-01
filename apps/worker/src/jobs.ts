@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { AdviceKind, JobReport } from "@mtm/core";
 import { parisDay } from "./contents.ts";
-import { batchCost, MODEL, MONTHLY_CAP } from "./model.ts";
+import { batchCost, MONTHLY_CAP, WRITER } from "./model.ts";
 import { InvalidAnswer, normalUrl, WRITERS } from "./writers.ts";
 
 const MAX_TOKENS = 32_000;
@@ -46,7 +46,7 @@ export const queue = (db: D1Database, kind: AdviceKind, cause: string, input: st
 function params(job: Job): Anthropic.Messages.MessageCreateParamsNonStreaming {
   const w = WRITERS[job.kind];
   return {
-    model: MODEL,
+    model: WRITER.model,
     max_tokens: MAX_TOKENS,
     system: w.system,
     output_config: { effort: w.effort, format: { type: "json_schema", schema: w.schema } },

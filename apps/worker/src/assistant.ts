@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { type AssistantChunk, type ChatMessage, describeRules, type Inputs, parseChange, QUESTION_LIMIT, QUESTIONS_PER_CHAT, type Rules, screenName, WHAT_IF_TOOL, whatIf } from "@mtm/core";
-import { MODEL, PRICES } from "./model.ts";
+import { CHAT } from "./model.ts";
 
 const MAX_TOKENS = 16_000;
 const ANSWER_LIMIT = 60_000;
@@ -87,7 +87,7 @@ function calculate(inputs: Inputs | null, input: unknown): { text: string; faile
 }
 
 const costOf = (u: Anthropic.Beta.Messages.BetaUsage) =>
-  (u.input_tokens * PRICES.input + (u.cache_creation_input_tokens ?? 0) * PRICES.cacheWrite + (u.cache_read_input_tokens ?? 0) * PRICES.cacheRead + u.output_tokens * PRICES.output) / 1e6;
+  (u.input_tokens * CHAT.input + (u.cache_creation_input_tokens ?? 0) * CHAT.cacheWrite + (u.cache_read_input_tokens ?? 0) * CHAT.cacheRead + u.output_tokens * CHAT.output) / 1e6;
 
 /** Après un relais en cours de réponse, la réflexion et les demandes du premier modèle ne se renvoient pas. */
 function afterFallback(content: Anthropic.Beta.Messages.BetaContentBlock[]) {
@@ -102,7 +102,7 @@ export function answer(apiKey: string, conversation: ChatMessage[], { site, situ
   const messages = conversation.map(toMessage);
   const next = () =>
     client.beta.messages.stream({
-      model: MODEL,
+      model: CHAT.model,
       max_tokens: MAX_TOKENS,
       output_config: { effort: "medium" },
       // Si un filtre de sécurité bloque la question par erreur, un autre modèle Claude prend le relais.
