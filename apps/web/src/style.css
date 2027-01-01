@@ -69,7 +69,7 @@ nav {
   inset: auto 0 0;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--feuille);
   border: solid var(--trait);
@@ -86,6 +86,14 @@ nav a {
   font-size: 0.75rem;
   font-weight: 550;
   text-decoration: none;
+}
+/* Cinq onglets tiennent sur une ligne, même sur un petit téléphone. */
+@media (max-width: 359px) {
+  nav a {
+    font-size: 0.6875rem;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
 }
 nav a[aria-current] {
   color: var(--encre);
@@ -1622,6 +1630,91 @@ dialog form + form {
   color: var(--discret);
   font-size: 0.875rem;
   list-style: disc;
+}
+
+.courses {
+  display: grid;
+  gap: 2rem;
+  max-width: 44rem;
+}
+.course-link {
+  font-size: 0.9375rem;
+}
+/* Dans un cours, un tableau reste un tableau, même sur téléphone. */
+:is(.years, .facts) thead {
+  display: table-header-group;
+}
+:is(.years, .facts) tr {
+  display: table-row;
+}
+:is(.years, .facts) td {
+  display: table-cell;
+}
+.facts caption {
+  padding-bottom: 0.5rem;
+  color: var(--discret);
+  font-size: 0.875rem;
+  text-align: left;
+}
+.facts :is(th, td) {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-top: 1px solid var(--trait);
+  font-size: 0.9375rem;
+  text-align: left;
+  vertical-align: top;
+}
+.facts :is(th, td):last-child {
+  padding-right: 0;
+}
+.facts thead :is(th, td) {
+  border: 0;
+  color: var(--discret);
+  font-size: 0.875rem;
+}
+/* Années passées : le chiffre d'abord, puis la barre autour du zéro. */
+.years {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.years caption {
+  padding-bottom: 0.5rem;
+  color: var(--discret);
+  font-size: 0.875rem;
+  text-align: left;
+}
+.years :is(th, td) {
+  padding: 0.3125rem 0.75rem 0.3125rem 0;
+  border-top: 1px solid var(--trait);
+  text-align: right;
+  white-space: nowrap;
+}
+.years :is(th, td):first-child {
+  text-align: left;
+}
+.years thead :is(th, td) {
+  border: 0;
+  color: var(--discret);
+  font-size: 0.875rem;
+  font-weight: 600;
+  vertical-align: bottom;
+  white-space: normal;
+}
+.years .bar {
+  position: relative;
+  width: 45%;
+  padding: 0;
+}
+.years .bar span {
+  position: absolute;
+  inset-block: 0.5rem;
+  min-width: 2px;
+  background: var(--foret);
+  border-radius: 0 0.25rem 0.25rem 0;
+}
+.years .bar .down {
+  background: var(--roche);
+  border-radius: 0.25rem 0 0 0.25rem;
 }
 
 /* Leçon : une colonne de lecture. */

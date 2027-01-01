@@ -1,4 +1,4 @@
-import { gestureOf, LESSONS, lessonNumber, SCREENS, type ScreenPath } from "@mtm/core";
+import { courseOfPath, COURSES, gestureOf, LESSONS, lessonNumber, SCREENS, type ScreenPath } from "@mtm/core";
 import { useEffect, useRef } from "react";
 import { Accounts } from "./Accounts.tsx";
 import { Active } from "./Active.tsx";
@@ -7,7 +7,8 @@ import { useAssistant } from "./useAssistant.ts";
 import { useBanks } from "./useBanks.ts";
 import { History } from "./History.tsx";
 import { Home } from "./Home.tsx";
-import { LessonScreen } from "./Lesson.tsx";
+import { CoursesScreen } from "./Courses.tsx";
+import { CourseScreen, LessonScreen } from "./Lesson.tsx";
 import { LogScreen } from "./Log.tsx";
 import { Logo } from "./Logo.tsx";
 import { LongTerm } from "./Path.tsx";
@@ -19,6 +20,7 @@ const tabs = [
   { path: "/", icon: "M4.5 11.6a2 2 0 0 1 .7-1.5l5.5-4.8a2 2 0 0 1 2.6 0l5.5 4.8a2 2 0 0 1 .7 1.5V17a2.5 2.5 0 0 1-2.5 2.5h-2v-3a2.5 2.5 0 0 0-5 0v3H7A2.5 2.5 0 0 1 4.5 17z" },
   { path: "/long-terme", icon: "M6 20V5.2c3.7-1.8 7 1.8 11.2.3.5-.2.8 0 .8.5v6.2c0 .5-.2.8-.7 1C13 14.6 9.7 11.2 6 13" },
   { path: "/court-terme", icon: "M4 16.5l4.2-5.2a1 1 0 0 1 1.5-.1l2.4 2.3a1 1 0 0 0 1.5-.2L17 8M14 7.5h3.5V11" },
+  { path: "/cours", icon: "M12 7.5C10.3 6 8 5.5 5.5 5.5a1.5 1.5 0 0 0-1.5 1.5v9.5A1.5 1.5 0 0 0 5.5 18c2.5 0 4.8.5 6.5 2 1.7-1.5 4-2 6.5-2a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5C16 5.5 13.7 6 12 7.5zV20" },
   { path: "/comptes", icon: "M16.5 5H7a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3H7.5M15.5 13.75h.5" },
 ] as const;
 const BUBBLE = "M12 4.5c4.7 0 8 3 8 7s-3.3 7-8 7c-1 0-2-.1-2.9-.4L5 19.5l.9-3.3C4.7 15 4 13.3 4 11.5c0-4 3.3-7 8-7M9 11.5h.01M12 11.5h.01M15 11.5h.01";
@@ -30,15 +32,16 @@ const BACK: Record<ScreenPath, string> = {
   "/long-terme/choix": "Retour à mes choix",
   "/long-terme/projection": "Retour à la projection",
   "/court-terme": "Retour au court terme",
+  "/cours": "Retour aux cours",
   "/comptes": "Retour aux comptes",
   "/historique": "Retour à l’historique",
   "/carnet": "Retour au carnet",
   "/reglages": "Retour aux notifications",
   "/assistant": "",
 };
-const known = (path: string): ScreenPath => (Object.hasOwn(SCREENS, path) ? (path as ScreenPath) : gestureOf(path) ? "/long-terme" : "/");
+const known = (path: string): ScreenPath => (Object.hasOwn(SCREENS, path) ? (path as ScreenPath) : gestureOf(path) ? "/long-terme" : courseOfPath(path) ? "/cours" : lessonNumber(path) > 0 ? "/court-terme" : "/");
 const isLong = (path: string) => known(path).startsWith("/long-terme");
-const tabOf = (path: string): ScreenPath => (lessonNumber(path) > 0 ? "/court-terme" : isLong(path) ? "/long-terme" : (PARENTS[known(path)] ?? known(path)));
+const tabOf = (path: string): ScreenPath => (isLong(path) ? "/long-terme" : (PARENTS[known(path)] ?? known(path)));
 
 export function App() {
   const path = usePath();
@@ -57,10 +60,11 @@ export function App() {
     go("/assistant");
   };
   const number = lessonNumber(path);
+  const course = courseOfPath(path);
   const screen = known(path);
-  const name = number > 0 ? LESSONS[number - 1]! : SCREENS[screen];
+  const name = number > 0 ? LESSONS[number - 1]! : course ? COURSES[course] : SCREENS[screen];
   const tab = tabOf(origin);
-  const back = asking ? origin : number > 0 || PARENTS[screen] ? tab : null;
+  const back = asking ? origin : course || number > 0 || PARENTS[screen] ? tab : null;
 
   useEffect(() => {
     document.title = name === SCREENS["/"] ? "MTM" : `${name}, MTM`;
@@ -91,12 +95,16 @@ export function App() {
         <SyncNotice store={store} />
         {back && (
           <a className="back" href={back} onClick={follow}>
-            {lessonNumber(back) > 0 ? "Retour à la leçon" : gestureOf(back) ? "Retour au geste" : BACK[known(back)]}
+            {lessonNumber(back) > 0 ? "Retour à la leçon" : courseOfPath(back) ? "Retour au cours" : gestureOf(back) ? "Retour au geste" : BACK[known(back)]}
           </a>
         )}
         <h1 className={number === 0 && screen === "/" ? "visually-hidden" : undefined}>{isLong(path) ? SCREENS["/long-terme"] : name}</h1>
         {!store.ready ? null : number > 0 ? (
           <LessonScreen key={number} number={number} store={store} askAbout={askAbout} />
+        ) : course ? (
+          <CourseScreen key={course} id={course} store={store} askAbout={askAbout} />
+        ) : screen === "/cours" ? (
+          <CoursesScreen store={store} />
         ) : screen === "/historique" ? (
           <History store={store} />
         ) : screen === "/comptes" ? (

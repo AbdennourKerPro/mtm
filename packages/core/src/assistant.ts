@@ -1,4 +1,5 @@
 import { LESSONS } from "./active.ts";
+import { courseOfPath, COURSES } from "./courses.ts";
 import { GESTURE_NAMES, gestureOf } from "./path.ts";
 
 export interface AssistantStatus {
@@ -33,6 +34,7 @@ export const SCREENS = {
   "/long-terme/choix": "Mes choix",
   "/long-terme/projection": "Projection",
   "/court-terme": "Court terme",
+  "/cours": "Cours",
   "/comptes": "Comptes",
   "/historique": "Historique",
   "/carnet": "Carnet de route",
@@ -44,6 +46,8 @@ export const lessonNumber = (path: string) => Number(path.match(/^\/court-terme\
 /** Null pour une adresse que MTM ne connaît pas. */
 export function screenName(path: string): string | null {
   if (Object.hasOwn(SCREENS, path)) return SCREENS[path as ScreenPath];
+  const course = courseOfPath(path);
+  if (course) return `Cours : ${COURSES[course]}`;
   const [lesson, gesture] = [lessonNumber(path), gestureOf(path)];
   return lesson > 0 ? `Leçon ${lesson} : ${LESSONS[lesson - 1]}` : gesture ? `Long terme, geste « ${GESTURE_NAMES[gesture]} »` : null;
 }

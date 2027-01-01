@@ -1,4 +1,4 @@
-import { answerParts, type AssistantStatus, type GestureId, gestureOf, lessonNumber, QUESTION_LIMIT, QUESTIONS_PER_CHAT } from "@mtm/core";
+import { answerParts, type AssistantStatus, courseOfPath, type GestureId, gestureOf, lessonNumber, QUESTION_LIMIT, QUESTIONS_PER_CHAT } from "@mtm/core";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { follow } from "./router.ts";
 import type { Snapshot } from "./store.ts";
@@ -11,6 +11,7 @@ const IDEAS: Record<string, string[]> = {
   "/long-terme/choix": ["Que change chacun de ces choix ?", "Puis-je changer de plateforme plus tard ?", "Et si mes dépenses augmentaient de 100 € par mois ?"],
   "/long-terme/projection": ["Comment est calculée la projection ?", "Et si je mettais 100 € de plus de côté chaque mois ?", "Et si j’avais besoin de cet argent dans 6 ans ?"],
   "/court-terme": ["Où j’en suis dans le parcours ?", "Pourquoi m’entraîner avant d’utiliser de l’argent réel ?", "Comment choisir un cours de sortie ?", "Pourquoi le gain ne compte pas pour changer de niveau ?"],
+  "/cours": ["Par quel cours commencer, vu ma situation ?", "Placer ou trader : quelle différence pour moi ?", "Combien peut rapporter un placement à long terme ?", "Quels styles de trading existent ?"],
   "/comptes": ["Que faire de l’argent qui dort sur mes comptes ?", "Que se passe-t-il si je change de banque ?", "Et si je plaçais 1 000 € sur un livret dès aujourd’hui ?", "Pourquoi un de mes comptes n’apparaît pas ?"],
   "/historique": ["Que dois-je noter dans l’historique ?", "Comment importer un relevé ?", "C’est quoi le prix de revient ?"],
   "/carnet": ["Qu’est-ce qui compte le plus dans mes dernières nouvelles ?", "Un taux qui change, ça a quel effet pour moi ?", "Quels gestes m’attendent ?"],
@@ -36,6 +37,7 @@ const GESTURE_IDEAS: Record<GestureId, string[]> = {
   achat: ["Comment passer mon premier achat ?", "Où trouver ces chiffres sur l’avis d’opéré ?", "C’est quoi, un ordre à cours limité ?"],
   cap: ["Que faire si la Bourse baisse ?", "Où en est mon versement du mois ?", "Et si je versais 50 € de plus chaque mois ?"],
 };
+const COURSE_IDEAS = ["Explique-moi ce cours plus simplement.", "Donne-moi un autre exemple chiffré.", "Quel lien avec ma situation ?"];
 const LESSON_IDEAS = ["Explique-moi cette leçon plus simplement.", "Donne-moi un autre exemple chiffré.", "Quel lien avec ma situation ?"];
 
 /** Relu après chaque synchronisation : le résumé montré est celui que le serveur enverrait maintenant. */
@@ -66,7 +68,7 @@ export function Assistant({ store, chat }: { store: Snapshot; chat: Chat }) {
   const { messages, draft, partial, error } = chat;
   const busy = partial !== null;
   const gesture = gestureOf(chat.from);
-  const ideas = lessonNumber(chat.from) > 0 ? LESSON_IDEAS : gesture ? ["Explique-moi ce geste plus simplement.", ...GESTURE_IDEAS[gesture]] : (IDEAS[chat.from] ?? IDEAS["/"]!);
+  const ideas = lessonNumber(chat.from) > 0 ? LESSON_IDEAS : courseOfPath(chat.from) ? COURSE_IDEAS : gesture ? ["Explique-moi ce geste plus simplement.", ...GESTURE_IDEAS[gesture]] : (IDEAS[chat.from] ?? IDEAS["/"]!);
   const full = messages.length >= QUESTIONS_PER_CHAT * 2;
   const last = useRef<HTMLLIElement>(null);
   // La question posée remonte en haut de l'écran, la réponse s'écrit dessous sans faire défiler la page.

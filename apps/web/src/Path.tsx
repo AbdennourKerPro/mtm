@@ -1,8 +1,9 @@
-import { type Choices, type GestureId, gestureOf, gesturePath, gestureText, isTick, type Path, type PathStep, placeOf, PLATFORM_NAMES, rulesAreStale, savingsLadder, type StepId } from "@mtm/core";
+import { type Choices, GESTURE_COURSES, type GestureId, gestureOf, gesturePath, gestureText, isTick, type Path, type PathStep, placeOf, PLATFORM_NAMES, rulesAreStale, savingsLadder, type StepId } from "@mtm/core";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { AccountForm } from "./AccountForm.tsx";
 import { GestureGuide } from "./Advice.tsx";
 import { MyChoices } from "./Choices.tsx";
+import { CourseLink } from "./Courses.tsx";
 import { FundChoice, OpeningDate, PaymentDay, PlatformChoice, WayChoice } from "./Decide.tsx";
 import { BuyDialog, PeaState, PlatformHelp } from "./Follow.tsx";
 import { day, glued, round } from "./format.ts";
@@ -182,6 +183,7 @@ function GestureScreen({ id, heading, view, store, banks, askAbout }: { id: Gest
       <Detail id={id} view={view} store={store} banks={banks} choices={choices} />
       <GestureGuide advice={store.advice?.advice ?? null} id={id} />
       {id === "objectif" && current && path.ahead.length > 0 && <Ahead view={view} path={path} />}
+      {GESTURE_COURSES[id] && <CourseLink id={GESTURE_COURSES[id]} />}
       <button type="button" className="link" onClick={() => askAbout(`J’ai une question sur le geste « ${title} » : `)}>
         Une question sur ce geste ?
       </button>

@@ -10,6 +10,8 @@ export * from "./advice.ts";
 export * from "./active.ts";
 export * from "./comparison.ts";
 export * from "./course.ts";
+export * from "./courses.ts";
+export * from "./library.ts";
 export * from "./lessons.ts";
 export * from "./market.ts";
 export * from "./journey.ts";

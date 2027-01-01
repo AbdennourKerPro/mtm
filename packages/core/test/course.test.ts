@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVE, courseOf, type Fact, LESSONS } from "../src/index.ts";
+import { checkSums } from "./sums.ts";
 
 const course = courseOf([]);
 const fact = (id: Fact["id"], value: number): Fact => ({ id, value, source: `https://www.service-public.gouv.fr/${id}`, readOn: "2027-03-01" });
@@ -26,20 +27,7 @@ describe("leçons", () => {
     expect(longest.length).toBeLessThanOrEqual(all.length / 2);
   });
   it("a des calculs justes dans chaque exemple", () => {
-    let checked = 0;
-    for (const { example } of course) {
-      const plain = example.replace(/[\u00a0\u202f]/g, " ").replace(/(\d) (?=\d{3}(?!\d))/g, "$1").replaceAll(",", ".").replace(/ ?€/g, "");
-      const term = "-?\\d[\\d.]*(?<!\\.)(?: %)?";
-      const sum = `${term}(?: [×÷+-] ${term})*`;
-      const value = (e: string) => Function(`return ${e.replace(/ %/g, "/100").replaceAll("×", "*").replaceAll("÷", "/")}`)() as number;
-      // Chaque côté d'un signe égal est recalculé, y compris dans une égalité à trois termes.
-      for (const { index } of plain.matchAll(/ = /g)) {
-        const left = plain.slice(0, index).match(new RegExp(`${sum}$`))?.[0];
-        const right = plain.slice(index + 3).match(new RegExp(`^${sum}`))?.[0];
-        expect([plain.slice(index - 20, index + 20), left && right && Math.abs(value(left) - value(right)) < 0.006]).toEqual([plain.slice(index - 20, index + 20), true]);
-        checked++;
-      }
-    }
+    const checked = course.reduce((sum, { example }) => sum + checkSums(example), 0);
     expect(checked).toBeGreaterThanOrEqual(25);
   });
   it("suit les taux relevés chaque semaine dans la leçon 3 seulement", () => {

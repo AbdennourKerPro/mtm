@@ -2,13 +2,16 @@ import { RHYTHM } from "./monthly.ts";
 import { ACTIVE, LESSONS, LEVELS } from "./active.ts";
 import { type Comparison, COST_YEARS, fundRows, PLATFORM_NAMES, type PlatformRow, platformRows, yearlyFees } from "./comparison.ts";
 import { courseOf } from "./course.ts";
+import { COURSE_PARTS, coursePath, COURSES } from "./courses.ts";
 import { FLOWS } from "./flows.ts";
+import type { Lesson } from "./lessons.ts";
 import { LEXICON, type Word } from "./lexicon.ts";
+import { courseText } from "./library.ts";
 import { GESTURE_NAMES, gesturePath, PATH, WAYS } from "./path.ts";
 import type { StepId } from "./plan.ts";
 import { type Procedure, procedures } from "./procedures.ts";
 import { BAD_YEAR, HYPOTHESES, YEARS } from "./projection.ts";
-import type { Fact } from "./rules.ts";
+import { currentRules, type Fact } from "./rules.ts";
 import { STEPS } from "./situation.ts";
 import { WATCH } from "./watch.ts";
 
@@ -59,6 +62,13 @@ Court terme [[/court-terme]]
 - « Avant l’argent réel » : les leçons réussies, ${ACTIVE.closed} ordres fictifs clôturés, ${ACTIVE.weeks} semaines de simulation, les règles respectées sur 9 ordres sur 10, une baisse maximale sous ${share(ACTIVE.drawdown)}, et une réserve complète avec un premier versement à long terme. Le gain n'est jamais une condition : sur quelques semaines, il tient surtout à la chance.
 - Niveaux 3 à 5, argent réel : plafond de ${ACTIVE.realShare.map(share).join(", puis ")} de ce qui est placé à long terme, avec au moins ${ACTIVE.realMonths} mois par niveau. Si la poche perd ${share(ACTIVE.setbackLoss)} des versements, retour à la simulation pendant ${ACTIVE.setbackDays} jours. MTM ne passe aucun ordre réel : la personne le fait chez son courtier, puis le note.
 - « Bilan de la semaine » : rédigé par Claude à partir du journal fictif.
+
+Cours [[/cours]]
+- Tous les cours au même endroit, à lire dans l'ordre voulu. Chacun tient en quelques minutes, avec de vrais chiffres, leurs sources et trois questions qui ne bloquent rien. Un cours est marqué « Lu » une fois ses questions faites. « Lire ce cours » ouvre le prochain.
+${COURSE_PARTS.map((p) => `- ${p.title} : ${p.courses.map((id) => `${COURSES[id]} [[${coursePath(id)}]]`).join(" ; ")}.`).join("\n")}
+- « Préparer la simulation » reprend les huit leçons du court terme. Seuls leurs quiz comptent pour ouvrir la simulation.
+- Sous un geste du parcours ou à côté des leçons du court terme, « Pour comprendre » mène au cours qui l'explique.
+- « Les mots à connaître » : le lexique.
 
 Comptes [[/comptes]]
 - Les comptes regroupés par usage. Toucher le nom d'un compte change son nom ou son type, ou permet de ne plus le suivre. « Ajouter un compte » crée un compte tenu à la main, par exemple un livret que la banque ne transmet pas. « Mettre à jour le solde » change son montant.
@@ -120,6 +130,21 @@ const offers = (p: PlatformRow): string =>
     .join("");
 
 /** Tout le contenu public des écrans. Rien n'y dépend de la personne, à part ce que ses propres écrans affichent à tous. */
+/** Une leçon ou un cours en texte, tableaux compris, sans les réponses du quiz. */
+const told = (name: string, l: Lesson) => [
+  name,
+  l.intro,
+  ...l.sections.flatMap((s) => [
+    `${s.title} :`,
+    s.text,
+    ...(s.table ? [`${s.table.caption} (${s.table.columns.filter(Boolean).join(" ; ")})`, ...s.table.rows.map((r) => `- ${r.join(" ; ")}`)] : []),
+    ...(s.years ? [`${s.years.caption} (${s.years.columns.join(" ; ")})`, ...s.years.rows.map((r) => `- ${r.label} : ${r.values.map((v) => (v === null ? "?" : n(v))).join(" ; ")}`)] : []),
+  ]),
+  `Exemple : ${l.example}`,
+  `À retenir : ${l.remember}`,
+  "",
+];
+
 export const describeSite = (facts: Fact[], comparison: Comparison | null, read: Procedure[] | null = null): string =>
   [
     "MODE D'EMPLOI DE MTM",
@@ -140,8 +165,10 @@ export const describeSite = (facts: Fact[], comparison: Comparison | null, read:
     "DÉMARCHES CHEZ CHAQUE PLATEFORME",
     ...procedures(read).map(steps),
     "",
+    "COURS",
+    ...COURSE_PARTS.flatMap((p) => p.courses).flatMap((id) => told(`Cours « ${COURSES[id]} » [[${coursePath(id)}]]`, courseText(id, facts, currentRules(facts)))),
     "LEÇONS DU COURT TERME",
-    ...courseOf(facts).flatMap((l, i) => [`Leçon ${i + 1} : ${LESSONS[i]}`, l.intro, ...l.sections.flatMap((s) => [`${s.title} :`, s.text]), `Exemple : ${l.example}`, `À retenir : ${l.remember}`, ""]),
+    ...courseOf(facts).flatMap((l, i) => told(`Leçon ${i + 1} : ${LESSONS[i]}`, l)),
   ]
     .join("\n")
     .trimEnd();
