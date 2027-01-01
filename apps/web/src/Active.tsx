@@ -1,6 +1,7 @@
 import { ACTIVE, closeOn, isOpen, isWaiting, type Journey, lessonPassed, LESSONS, LEVELS, loweredExit, type Trade, tradeResult, securityName } from "@mtm/core";
 import { Decimal } from "decimal.js";
 import { useState } from "react";
+import { CourseLink } from "./Courses.tsx";
 import { actionOf, Review } from "./Advice.tsx";
 import { Dialog } from "./Form.tsx";
 import { day, gain, percent, price, round, roundGain } from "./format.ts";
@@ -44,6 +45,7 @@ function Entry() {
             Commencer par les bases
           </button>
         </div>
+        <CourseLink id="styles" />
       </section>
       <section className="gates">
         <h2>Les cinq niveaux</h2>
@@ -289,6 +291,7 @@ function Journal({ trades }: { trades: Trade[] }) {
 const Lessons = ({ store }: { store: Snapshot }) => (
   <section className="lessons">
     <h2>Leçons</h2>
+    <CourseLink id="styles" />
     <ol>
       {LESSONS.map((title, i) => {
         const done = lessonPassed(store.progress, i + 1);

@@ -1,3 +1,4 @@
+import { type CourseId, isCourse } from "./courses.ts";
 import { PLATFORM_NAMES, type PlatformId } from "./comparison.ts";
 import { isDate } from "./events.ts";
 import type { FlowView } from "./flows.ts";
@@ -13,6 +14,8 @@ export const PATH = {
   pea: ["facon", "plateforme", "pieces", "ouvrir", "pea"],
   investir: ["fonds", "versement", "achat", "cap"],
 } as const satisfies Record<StepId, readonly string[]>;
+/** Le cours qui explique un geste, pour qui veut comprendre avant de choisir. */
+export const GESTURE_COURSES: Partial<Record<GestureId, CourseId>> = { droit: "enveloppes", ranger: "placements", objectif: "placements", facon: "frais", plateforme: "enveloppes", fonds: "fonds", versement: "temps", achat: "rendements", cap: "baisses" };
 export type GestureId = (typeof PATH)[StepId][number];
 
 /** Le nom court d'une étape. */
@@ -101,6 +104,8 @@ export interface Choices {
   statementOn: string | null;
   /** Étapes mises de côté, avec leur date de retour, AAAA-MM-JJ. Null : la personne la reprendra elle-même. */
   aside: Partial<Record<StepId, string | null>>;
+  /** Cours libres lus jusqu'au bout. */
+  courses: CourseId[];
   /** Ce que la personne se promet de faire en cas de forte baisse, avec ses mots. Ne part jamais chez Claude. */
   fall: string | null;
 }
@@ -131,6 +136,7 @@ export function pathChoices(body: unknown): Choices {
     openedOn: isDate(b.openedOn) ? b.openedOn : null,
     statementOn: isDate(b.statementOn) ? b.statementOn : null,
     aside: asideOf(b.aside),
+    courses: Array.isArray(b.courses) ? [...new Set(b.courses.filter(isCourse))] : [],
     fall: typeof b.fall === "string" && b.fall.trim() ? b.fall.trim().slice(0, FALL_LIMIT) : null,
   };
 }

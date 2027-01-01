@@ -6,10 +6,18 @@ export interface Question {
   answer: number;
   why: string;
 }
+export interface Section {
+  title: string;
+  text: string;
+  /** Un petit tableau. La première colonne nomme la ligne. */
+  table?: { caption: string; columns: string[]; rows: string[][] };
+  /** Des années passées, en % : un tableau qui se lit aussi comme un graphique. */
+  years?: { caption: string; columns: string[]; rows: { label: string; values: (number | null)[] }[] };
+}
 /** Une leçon : du texte brut, un paragraphe par ligne. */
 export interface Lesson {
   intro: string;
-  sections: { title: string; text: string }[];
+  sections: Section[];
   /** Un exemple chiffré, inventé. */
   example: string;
   /** Ce qu'il faut retenir, en une phrase. */

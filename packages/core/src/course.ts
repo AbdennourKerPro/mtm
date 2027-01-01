@@ -501,9 +501,14 @@ const journal: Lesson = {
 
 /** Espaces insécables à la française : un montant ou un guillemet ne se retrouve jamais seul en début de ligne. */
 const tidy = (s: string) => s.replace(/ (?=[€%?!:;»×÷=])/g, "\u00a0").replace(/« /g, "«\u00a0").replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u202f");
-const polish = (l: Lesson): Lesson => ({
+export const polish = (l: Lesson): Lesson => ({
   intro: tidy(l.intro),
-  sections: l.sections.map((s) => ({ title: tidy(s.title), text: tidy(s.text) })),
+  sections: l.sections.map((s) => ({
+    ...s,
+    title: tidy(s.title),
+    text: tidy(s.text),
+    ...(s.table && { table: { caption: tidy(s.table.caption), columns: s.table.columns.map(tidy), rows: s.table.rows.map((r) => r.map(tidy)) } }),
+  })),
   example: tidy(l.example),
   remember: tidy(l.remember),
   questions: l.questions.map((x) => ({ question: tidy(x.question), choices: x.choices.map(tidy), answer: x.answer, why: tidy(x.why) })),

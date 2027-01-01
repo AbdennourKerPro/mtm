@@ -1,6 +1,6 @@
 # MTM
 
-Assistant d'investissement personnel pour débuter, sur deux chemins en parallèle : un plan de placement à long terme, et l'apprentissage de l'investissement actif, d'abord avec de l'argent fictif. Claude rédige à l'avance les conseils des deux chemins, à partir de chiffres calculés par MTM et de sources publiques. Quatre onglets : Accueil, Long terme, Court terme, Comptes.
+Assistant d'investissement personnel pour débuter, sur deux chemins en parallèle : un plan de placement à long terme, et l'apprentissage de l'investissement actif, d'abord avec de l'argent fictif. Claude rédige à l'avance les conseils des deux chemins, à partir de chiffres calculés par MTM et de sources publiques. Cinq onglets : Accueil, Long terme, Court terme, Cours, Comptes.
 
 Application web installable, servie par un Worker Cloudflare sur mtm.abdennour.tech et protégée par Cloudflare Access. Ce dépôt ne contient que du code : les opérations vivent dans la base D1, les clés dans les secrets du Worker.
 
@@ -82,7 +82,7 @@ Ce qui part sur la personne est produit par `describeSituation` (totaux arrondis
 
 `apps/worker/src/assistant.ts` envoie à chaque question deux textes :
 
-- **Le site**, le même pour tous et gardé cinq minutes en cache chez Anthropic : mode d'emploi, lexique, leçons sans les réponses des quiz, comparatifs, démarches des plateformes (`packages/core/src/manual.ts`). Quand un écran change, relire `MANUAL` : un test vérifie que chaque bouton ou titre cité entre « » existe encore dans le code.
+- **Le site**, le même pour tous et gardé cinq minutes en cache chez Anthropic : mode d'emploi, lexique, cours et leçons sans les réponses des quiz, comparatifs, démarches des plateformes (`packages/core/src/manual.ts`). Quand un écran change, relire `MANUAL` : un test vérifie que chaque bouton ou titre cité entre « » existe encore dans le code.
 - **La situation**, affichée telle quelle dans l'écran : totaux arrondis, projection, geste en cours, choix du parcours avec le nom de la plateforme et du fonds (`decisions.ts`, seulement quand une question est posée), versement du mois, conseils en cours, nouvelles du carnet sans montant ni nom.
 
 Pour un « et si », Claude appelle l'outil `simuler`. MTM refait le plan et la projection, ou compare des frais sur 5, 10 et 20 ans (`packages/core/src/whatif.ts`), affiche le texte rendu à Claude et n'enregistre rien. Quatre calculs au plus par question. Claude désigne un écran par `[[/comptes]]`, que l'application change en lien si l'adresse est connue. Le coût affiché est estimé d'après les jetons consommés et les tarifs inscrits dans `PRICES`.
@@ -101,7 +101,9 @@ La simulation a les siens : ordre fictif passé ou expiré, vente ou cours de so
 
 Les notifications passent par Web Push, sans service payant (`apps/worker/src/push.ts`) : contenu chiffré pour l'appareil, une par jour au plus sauf urgence, rien pendant les heures calmes, aucun montant sauf réglage contraire. Le Worker crée lui-même ses clés de signature au premier besoin et les garde dans la base (`advice`, clé `vapid`). Effacer cette ligne oblige à réactiver les notifications sur chaque appareil.
 
-## Leçons
+## Cours et leçons
+
+L'onglet Cours réunit douze cours libres et les huit leçons. Les titres et l'ordre sont dans `packages/core/src/courses.ts`, les textes dans `basics.ts` (vue d'ensemble et long terme) et `trading.ts` (court terme), avec leurs sources. Les taux, plafonds et impôts suivent les repères de la semaine ; les années passées et les tarifs des plateformes sont figés au jour de lecture indiqué sous chaque cours. Rien n'y est bloquant : un cours est lu quand ses trois questions sont faites (`choices.courses`).
 
 Les huit leçons du court terme et leurs quiz sont écrits dans `packages/core/src/course.ts`. Seule la leçon 3 change toute seule : ses taux d'impôt et de taxe suivent les repères de la semaine.
 
