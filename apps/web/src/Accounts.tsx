@@ -105,7 +105,7 @@ export function Accounts({ store, banks }: { store: Snapshot; banks: BankState }
                 {view && (
                   <details>
                     <summary>Quel livret remplir en premier</summary>
-                    <LadderList ladder={savingsLadder(view.plan, view.reserves, view.rules)} />
+                    <LadderList ladder={savingsLadder(view.plan, view.reserves, view.rules)} advice={store.advice} />
                   </details>
                 )}
                 {reserve.some((a) => !inEuros(a)) && (

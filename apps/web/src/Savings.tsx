@@ -1,4 +1,4 @@
-import { bookPhrase, type Ladder } from "@mtm/core";
+import { type AdviceBundle, betterCash, bookPhrase, type CashRow, compareCash, type Ladder, PLATFORM_NAMES, taxOn, tiersText } from "@mtm/core";
 import { Source } from "./Advice.tsx";
 import { percent, round } from "./format.ts";
 import { Term } from "./Lexicon.tsx";
@@ -7,7 +7,7 @@ import { follow } from "./router.ts";
 const PAGES = { LEP: "F2367", "Livret A": "F2365", LDDS: "F2368" } as const;
 
 /** Chaque livret dans l'ordre où le remplir, avec ce qu'il porte et ce qui peut encore y entrer. */
-export function LadderList({ ladder }: { ladder: Ladder }) {
+export function LadderList({ ladder, advice }: { ladder: Ladder; advice: AdviceBundle | null }) {
   const next = bookPhrase(ladder);
   return (
     <div className="ladder">
@@ -39,6 +39,7 @@ export function LadderList({ ladder }: { ladder: Ladder }) {
         </p>
       )}
       {ladder.beyond > 0 && <Beyond amount={ladder.beyond} />}
+      <Paid ladder={ladder} advice={advice} />
       <p className="hint">
         Un seul livret de chaque sorte par personne. Un versement commence à rapporter le 1er ou le 16 qui suit. Ces intérêts ne sont pas imposés. Règles :{" "}
         {ladder.rungs.flatMap((r) =>
@@ -60,6 +61,70 @@ export function LadderList({ ladder }: { ladder: Ladder }) {
         , te guide.
       </p>
     </div>
+  );
+}
+
+const safety = ({ offer }: CashRow) => (!offer ? "Garanti par l’État" : offer.guaranteed ? "Garanti jusqu’à 100 000 €" : "Garanti en partie seulement");
+const net = (v: number) => percent(Math.round(100 * v) / 100);
+
+/** Les comptes rémunérés à côté des livrets, sur la même somme et impôt déduit. */
+function Paid({ ladder, advice }: { ladder: Ladder; advice: AdviceBundle | null }) {
+  const facts = advice?.facts ?? [];
+  const comparison = advice?.comparison ?? null;
+  const { amount, sample, rows } = compareCash(ladder, comparison, facts);
+  const better = betterCash(ladder, comparison, facts);
+  const { flat, social } = taxOn(facts);
+  return (
+    <details>
+      <summary>Et un compte rémunéré, comme Trade Republic ou Revolut ?</summary>
+      <p>
+        {better
+          ? `Aujourd’hui, l’offre garantie de ${PLATFORM_NAMES[better.offer.id]} rapporterait environ ${round(better.yearly)} de plus par an que ton ${better.envelope}, impôt déduit.`
+          : "Leur taux affiché est avant impôt, celui des livrets est net. Aucune offre entièrement garantie ne rapporte nettement plus que tes livrets aujourd’hui. Si cela change, MTM te prévient dans ton carnet."}
+      </p>
+      <table className="facts">
+        <caption>
+          {sample ? "Exemple avec" : "Pour"} {round(amount)} pendant un an, impôt déduit
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Où</th>
+            <th scope="col">Taux net</th>
+            <th scope="col">Gain</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.name}>
+              <th scope="row">
+                {r.name}
+                <small>{safety(r)}</small>
+              </th>
+              <td>{net(r.net)}</td>
+              <td>{round(r.yearly)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <dl>
+        {rows.flatMap(({ name, offer }) =>
+          offer ? (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>
+                {tiersText(offer.tiers)} avant impôt. {offer.how} {offer.stale && "La Banque centrale européenne a changé son taux depuis ce relevé : vérifie celui-ci. "}
+                <Source url={offer.source} readOn={offer.readOn} />
+              </dd>
+            </div>
+          ) : (
+            []
+          ),
+        )}
+      </dl>
+      <p className="hint">
+        Impôt compté : {percent(flat)}. Si ton revenu n’est pas imposable, tu peux demander le barème dans ta déclaration : il reste alors {percent(social)}. Ces taux peuvent changer à tout moment, et les offres de bienvenue ne sont pas comptées.
+      </p>
+    </details>
   );
 }
 

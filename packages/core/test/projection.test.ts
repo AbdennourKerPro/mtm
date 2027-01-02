@@ -111,7 +111,7 @@ describe("répartition", () => {
 });
 
 describe("dates et seuils", () => {
-  const state = (s: ReturnType<typeof setup>, more: Partial<Watched> = {}): Watched => ({ today, facts: [], news: [], tradesReviewed: false, trades: [], journey: null, market: { closes: {}, error: null }, advisedOn: null, banks: [], progress: null, progressOn: null, flows: null, review: null, choices: null, values: {}, profile, ...s, ...more });
+  const state = (s: ReturnType<typeof setup>, more: Partial<Watched> = {}): Watched => ({ today, facts: [], news: [], comparison: null, tradesReviewed: false, trades: [], journey: null, market: { closes: {}, error: null }, advisedOn: null, banks: [], progress: null, progressOn: null, flows: null, review: null, choices: null, values: {}, profile, ...s, ...more });
   const of = (kind: string, s: Watched) => watch(s).filter((x) => x.kind === kind);
   it("signale un écart de plus de dix points, une fois par trimestre", () => {
     expect(of("ecart", state(invested("6000", "7000")))).toEqual([]);

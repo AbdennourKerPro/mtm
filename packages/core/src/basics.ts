@@ -1,5 +1,5 @@
 import type { Lesson, Question } from "./lessons.ts";
-import type { Fact, FactId, Rules } from "./rules.ts";
+import { type Fact, type FactId, type Rules, taxOn } from "./rules.ts";
 
 /** Les cours du long terme, écrits et relus à la main. Taux, plafonds et impôts suivent les repères de la semaine ; les années passées ne bougent plus. */
 export const READ_ON = "2027-01-01";
@@ -60,7 +60,7 @@ export interface Live {
 }
 export const live = (facts: Fact[], rules: Rules): Live => {
   const get = (id: FactId, written: number) => facts.find((f) => f.id === id)?.value ?? written;
-  return { rules, flat: get("pfu", 31.4), social: get("prelevementsSociaux", 18.6), purchase: get("taxeAchat", 0.4) };
+  return { rules, ...taxOn(facts), purchase: get("taxeAchat", 0.4) };
 };
 
 export const essentiel = ({ rules }: Live): Lesson => ({

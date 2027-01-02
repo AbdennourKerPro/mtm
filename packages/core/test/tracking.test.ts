@@ -131,7 +131,7 @@ it("annonce ce qu'il reste à noter, sans nom ni montant sur l'écran verrouill�
   const profile: Profile = { income: 2000, expenses: 0, steady: true, costlyDebt: false, horizon: "long", reaction: "attendre", taxIncome: 60_000, taxParts: 1 };
   const events = [buy("2026-10-01", "100", "1", "0", undefined, { id: "PROFIL SECRET", name: "Profil secret" })];
   const view = flows([move("2027-01-02", -10, "CB CAFE"), move("2027-02-05", -150, "VIR BOURSOBANK"), move("2027-02-06", -150, "VIR PEA")]);
-  const s: Watched = { today, accounts, events, profile, plan: buildPlan(profile, reservesOf(accounts, computePortfolio(events)), RULES), rules: RULES, facts: [], news: [], advisedOn: null, tradesReviewed: false, banks: [], progress: null, progressOn: null, trades: [], journey: null, market: { closes: {}, error: null }, flows: view, review: null, choices: { ...choices, openedOn: "2022-02-20" }, values: {} };
+  const s: Watched = { today, accounts, events, profile, plan: buildPlan(profile, reservesOf(accounts, computePortfolio(events)), RULES), rules: RULES, facts: [], news: [], comparison: null, advisedOn: null, tradesReviewed: false, banks: [], progress: null, progressOn: null, trades: [], journey: null, market: { closes: {}, error: null }, flows: view, review: null, choices: { ...choices, openedOn: "2022-02-20" }, values: {} };
   const kinds: SignalKind[] = ["achat", "destination", "releve", "valeur"];
   const found = watch(s).filter((x) => kinds.includes(x.kind));
   expect(found.map((x) => x.kind).sort()).toEqual([...kinds].sort());

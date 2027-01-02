@@ -1,4 +1,4 @@
-import { type Advice, choosePush, currentRules, type Fact, type MonthReview, type News, notificationSettings, renderSignal, type Signal, type StoredSignal, watch } from "@mtm/core";
+import { type Advice, choosePush, type Comparison, currentRules, type Fact, type MonthReview, type News, notificationSettings, renderSignal, type Signal, type StoredSignal, watch } from "@mtm/core";
 import { listConnections } from "./bank.ts";
 import { parisDay, readContent, writeContent } from "./contents.ts";
 import { push, type PushMessage, type Subscription, vapid } from "./push.ts";
@@ -50,11 +50,12 @@ const UNDATED: readonly Signal["kind"][] = ["etape", "reserve", "lecon", "plafon
 
 /** Constate, enregistre, puis prévient si besoin. Un passage manqué ne perd rien, un passage répété ne répète rien. */
 export async function runWatch(db: D1Database, facts: Fact[], news: News[], request: typeof fetch, now: Date) {
-  const [state, banks, advice, review, log, stored] = await Promise.all([
+  const [state, banks, advice, review, comparison, log, stored] = await Promise.all([
     readState(db, now, currentRules(facts)),
     listConnections(db),
     readContent<Advice>(db, "conseils"),
     readContent<MonthReview>(db, "bilan"),
+    readContent<Comparison>(db, "comparatifs"),
     readContent<Log>(db, "veille"),
     rows<{ key: string; urgency: string; read_at: string | null }>(db.prepare("SELECT key, urgency, read_at FROM signals"), db),
   ]);
@@ -70,6 +71,7 @@ export async function runWatch(db: D1Database, facts: Fact[], news: News[], requ
       rules: state.rules,
       facts,
       news,
+      comparison: comparison?.body ?? null,
       advisedOn: advice && parisDay(new Date(advice.writtenAt)),
       tradesReviewed: Boolean(advice?.body.review),
       banks,

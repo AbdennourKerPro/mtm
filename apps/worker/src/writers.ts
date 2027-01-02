@@ -15,6 +15,9 @@ import {
   isFactId,
   isGesture,
   isPlausible,
+  CASH_IDS,
+  type CashRate,
+  type CashTier,
   type ManagedOffer,
   type Comparison,
   isIsin,
@@ -193,6 +196,18 @@ const within = (v: unknown, min: number, max: number): v is number => typeof v =
 
 const onSites = (url: string, sites: string[]) => sites.some((d) => new URL(url).hostname === d || new URL(url).hostname.endsWith(`.${d}`));
 
+/** Des tranches croissantes, chacune avec un taux plausible. Au-delà de 5 %, c'est une offre de bienvenue. */
+function tiersOf(v: unknown): CashTier[] | null {
+  if (!Array.isArray(v) || v.length === 0 || v.length > 5) return null;
+  let from = 0;
+  for (const [i, x] of v.entries()) {
+    const { upTo, rate } = loose(x);
+    if (!within(rate, 0, 5) || (upTo === null ? i < v.length - 1 : !within(upTo, from + 1, 10_000_000))) return null;
+    from = upTo === null ? from : (upTo as number);
+  }
+  return v.map(({ upTo, rate }: CashTier) => ({ upTo, rate }));
+}
+
 const managedSchema = object({ yearly: { type: "number" }, min: { type: "number" }, source: string });
 
 const comparatifs: Writer = {
@@ -216,8 +231,14 @@ ${platformIds.map((id) => `- ${id} : ${PLATFORM_NAMES[id]}`).join("\n")}
 - « how » : l'offre et sa condition principale, en une ou deux phrases.
 Omets une plateforme si sa page officielle ne donne pas le tarif.
 
-2. « funds » : au plus 6 fonds indiciels cotés à Paris, éligibles au PEA d'après leur émetteur, qui suivent un indice d'actions du monde entier ou des pays développés. « isin », « index » (nom court de l'indice), « fee » (frais annuels en %), « size » (taille en millions d'euros, ou null), « reinvests » (vrai s'il réinvestit les dividendes, faux s'il les verse, null si tu ne sais pas). « deals » : les plateformes ci-dessus qui le vendent à tarif réduit dans un PEA, offre en vigueur aujourd'hui, avec « perOrder », les frais d'un achat de 500 €, « min », l'achat minimal en euros, et la page officielle lue. Liste vide si tu n'en trouves pas.`,
+2. « funds » : au plus 6 fonds indiciels cotés à Paris, éligibles au PEA d'après leur émetteur, qui suivent un indice d'actions du monde entier ou des pays développés. « isin », « index » (nom court de l'indice), « fee » (frais annuels en %), « size » (taille en millions d'euros, ou null), « reinvests » (vrai s'il réinvestit les dividendes, faux s'il les verse, null si tu ne sais pas). « deals » : les plateformes ci-dessus qui le vendent à tarif réduit dans un PEA, offre en vigueur aujourd'hui, avec « perOrder », les frais d'un achat de 500 €, « min », l'achat minimal en euros, et la page officielle lue. Liste vide si tu n'en trouves pas.
+
+3. « cash » : ce que rapporte l'argent gardé hors du PEA, en euros, avec la formule gratuite, chez ${CASH_IDS.join(" et ")}.
+- « tiers » : le taux annuel permanent avant impôt, en %, par tranche de solde croissante. « upTo » : le haut de la tranche en euros, ou null s'il n'y en a pas. Jamais un taux de bienvenue ou limité dans le temps.
+- « guaranteed » : vrai seulement si la page dit que toute la somme est couverte par une garantie des dépôts. Faux si une partie peut aller dans des fonds monétaires, ou si la page ne le dit pas.
+Omets une plateforme si sa page officielle ne donne pas le taux.`,
   schema: object({
+    cash: list(object({ id: { type: "string", enum: [...CASH_IDS] }, tiers: list(object({ upTo: optional({ type: "number" }), rate: { type: "number" } })), guaranteed: { type: "boolean" }, source: string })),
     platforms: list(object({ id: { type: "string", enum: platformIds }, pea: { type: "boolean" }, at100: { type: "number" }, perOrder: { type: "number" }, at1000: { type: "number" }, perMonth: { type: "number" }, account: optional({ type: "boolean" }), auto: optional(object({ min: { type: "number" }, perOrder: { type: "number" } })), house: optional(managedSchema), managed: optional(managedSchema), how: string, source: string })),
     funds: list(object({ name: string, isin: string, index: string, fee: { type: "number" }, size: optional({ type: "number" }), reinvests: optional({ type: "boolean" }), deals: list(object({ platform: { type: "string", enum: platformIds }, perOrder: { type: "number" }, min: { type: "number" }, source: string })), source: string })),
   }),
@@ -261,9 +282,15 @@ Omets une plateforme si sa page officielle ne donne pas le tarif.
       });
       return [{ name: text(f.name, 120), isin: f.isin, index: text(f.index, 80), fee: f.fee, size: within(f.size, 1, 500_000) ? Math.round(f.size) : null, ...(typeof f.reinvests === "boolean" ? { reinvests: f.reinvests } : {}), ...(deals.length > 0 ? { deals } : {}), source, readOn: today }];
     });
+    const cash = (Array.isArray(a.cash) ? a.cash.slice(0, 4) : []).flatMap((v: unknown): CashRate[] => {
+      const c = loose(v);
+      const source = read(c.source, PLATFORM_SITES);
+      const tiers = tiersOf(c.tiers);
+      return source && tiers && CASH_IDS.includes(c.id as PlatformId) ? [{ id: c.id as PlatformId, tiers, guaranteed: c.guaranteed === true, source, readOn: today }] : [];
+    });
     if (platforms.length === 0 && funds.length === 0) refuse("aucun tarif avec une source vérifiée");
     const once = <T>(items: T[], key: (item: T) => string) => [...new Map(items.map((i) => [key(i), i])).values()];
-    return { platforms: once(platforms, (p) => p.id), funds: once(funds, (f) => f.isin) };
+    return { platforms: once(platforms, (p) => p.id), funds: once(funds, (f) => f.isin), ...(cash.length > 0 ? { cash: once(cash, (c) => c.id) } : {}) };
   },
 };
 

@@ -110,5 +110,11 @@ export const daysBetween = (from: string, to: string) => Math.round((Date.parse(
 /** Au-delà de 35 jours sans relevé, un taux a pu changer. */
 export const rulesAreStale = (rules: Rules, today: string) => daysBetween(rules.checkedOn, today) > 35;
 
+/** Impôt sur les intérêts et les gains, en % : le prélèvement forfaitaire, et la part de prélèvements sociaux qu'il contient. */
+export const taxOn = (facts: Fact[]) => {
+  const get = (id: FactId, written: number) => facts.find((f) => f.id === id)?.value ?? written;
+  return { flat: get("pfu", 31.4), social: get("prelevementsSociaux", 18.6) };
+};
+
 /** Plafond de revenu fiscal de référence pour ouvrir un LEP, en métropole. */
 export const lepCeiling = (parts: number, rules: Rules = RULES) => rules.lep.base + Math.round((parts - 1) * 2) * rules.lep.perHalfPart;

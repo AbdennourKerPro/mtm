@@ -119,7 +119,7 @@ export function describeSignals(signals: StoredSignal[], accounts: Account[]): s
   return [
     "Carnet de route, du plus récent au plus ancien :",
     ...signals.slice(0, RECENT).map((s) => {
-      const data = { ...s.data, ...(s.data.bank === undefined ? {} : { bank: "une de tes banques" }), ...(s.data.account === undefined ? {} : { account: kindOf(s) }) };
+      const data = { ...s.data, ...(s.data.bank === undefined ? {} : { bank: "une de tes banques" }), ...(s.data.account === undefined ? {} : { account: kindOf(s) }), ...(s.kind === "offre" ? { name: "Une offre garantie" } : {}) };
       const { title, text } = renderSignal({ kind: s.kind, data }, { amounts: false });
       return `- ${s.day}${s.urgency !== "info" && !s.readAt ? ", geste à faire" : ""} : ${title}. ${text}`;
     }),

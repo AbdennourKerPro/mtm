@@ -83,7 +83,7 @@ describe("valeur du jour", () => {
 
 describe("cours des placements qui n'arrivent plus", () => {
   const state = (today: string, error: string | null, held: Closes): Watched => ({
-    today, facts: [], news: [], advisedOn: null, tradesReviewed: false, banks: [], progress: null, progressOn: null, flows: null, review: null, choices: null, values: {}, trades: [], journey: null,
+    today, facts: [], news: [], comparison: null, advisedOn: null, tradesReviewed: false, banks: [], progress: null, progressOn: null, flows: null, review: null, choices: null, values: {}, trades: [], journey: null,
     rules: RULES, accounts, events, profile: null, plan: null, market: { closes: {}, error, held },
   });
   const prices = (s: Watched) => watch(s).filter((x) => x.kind === "cours");
