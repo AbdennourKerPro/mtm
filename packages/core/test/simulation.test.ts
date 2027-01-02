@@ -14,7 +14,7 @@ const closes: Closes = { [REFERENCE]: [["2027-03-09", 30]], AI: [["2027-03-09", 
 function state(more: { progress?: Progress | null; trades?: Trade[]; market?: Partial<Watched["market"]>; plan?: Plan | null; today?: string } = {}): Watched {
   const s = { accounts: [], events: [], progress: more.progress === undefined ? progress : more.progress, trades: more.trades ?? [], plan: more.plan ?? null, today: more.today ?? today };
   const market = { closes, error: null, ...more.market };
-  return { ...s, plan: null, market, journey: journeyOf({ ...s, closes: market.closes }), profile: null, rules: RULES, facts: [], news: [], advisedOn: null, tradesReviewed: false, banks: [], progressOn: null, flows: null, review: null, choices: null, values: {} };
+  return { ...s, plan: null, market, journey: journeyOf({ ...s, closes: market.closes }), profile: null, rules: RULES, facts: [], news: [], comparison: null, advisedOn: null, tradesReviewed: false, banks: [], progressOn: null, flows: null, review: null, choices: null, values: {} };
 }
 const keys = (s: Watched, known?: Set<string>) => watch(s, known).map((x) => x.key);
 const full = (kind: StoredSignal["kind"], data: StoredSignal["data"], amounts = true) => Object.values(renderSignal({ kind, data }, { amounts })).join(" ");

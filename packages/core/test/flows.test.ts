@@ -109,7 +109,7 @@ const balance = (accountId: string, amount: string, date = TODAY, deviceId = "ba
 function state(flows: FlowView | null, more: Partial<Watched> = {}): Watched {
   const events = more.events ?? [balance("c", "1000"), balance("a", "1000", "2027-01-15", "tel")];
   const p = more.profile ?? profile;
-  return { today: TODAY, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, rules: RULES, review: null, choices: null, values: {}, news: [], tradesReviewed: false, trades: [], journey: null, market: { closes: {}, error: null }, accounts, ...more, flows, events, profile: p, plan: buildPlan(p, reservesOf(accounts, computePortfolio(events)), RULES) };
+  return { today: TODAY, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, rules: RULES, review: null, choices: null, values: {}, news: [], comparison: null, tradesReviewed: false, trades: [], journey: null, market: { closes: {}, error: null }, accounts, ...more, flows, events, profile: p, plan: buildPlan(p, reservesOf(accounts, computePortfolio(events)), RULES) };
 }
 const of = (kind: string, s: Watched) => watch(s).filter((x) => x.kind === kind);
 

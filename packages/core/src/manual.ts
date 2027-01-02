@@ -1,6 +1,7 @@
 import { RHYTHM } from "./monthly.ts";
 import { ACTIVE, LESSONS, LEVELS } from "./active.ts";
-import { type Comparison, COST_YEARS, fundRows, PLATFORM_NAMES, type PlatformRow, platformRows, yearlyFees } from "./comparison.ts";
+import { CASH_GAIN, describeCash, PLATFORM_NOTES } from "./cash.ts";
+import { type Comparison, COST_YEARS, fundRows, PLATFORM_NAMES, type PlatformId, type PlatformRow, platformRows, yearlyFees } from "./comparison.ts";
 import { courseOf } from "./course.ts";
 import { COURSE_PARTS, coursePath, COURSES } from "./courses.ts";
 import { FLOWS } from "./flows.ts";
@@ -39,9 +40,10 @@ Long terme [[/long-terme]]
 - Les gestes, étape par étape :
 ${(Object.keys(PATH) as StepId[]).map((s) => `  - ${STEPS[s]} : ${PATH[s].map((g) => `${GESTURE_NAMES[g]} [[${gesturePath(g)}]]`).join(", ")}`).join("\n")}
 - Ordre des livrets, dans le geste « Range ta réserve sur des livrets » et dans Comptes, sous « Quel livret remplir en premier » : le livret garanti au taux le plus haut d'abord, jusqu'à son plafond. Le LEP n'y figure que si la personne y a droit ou en a un. À taux égal, le Livret A passe avant le LDDS. MTM dit aussi quelle somme déplacer vers un livret déjà ouvert et mieux payé.
+- « Et un compte rémunéré, comme Trade Republic ou Revolut ? », sous cet ordre : ce que chaque livret et chaque compte rapporte en un an sur la même somme, impôt déduit, et s'il est entièrement garanti. Les offres de bienvenue n'y sont pas. MTM relève ces taux avec les tarifs des plateformes, environ une fois par mois. Le carnet de route prévient si une offre entièrement garantie rapporte au moins ${n(CASH_GAIN)} € de plus par an, impôt déduit, que l'argent déjà sur un livret.
 - Quatre choix se fixent dans ces gestes : qui choisit les placements, la plateforme, le fonds et le jour du versement. MTM compare et trie par frais, la personne choisit. Il n'ouvre aucun compte.
 - Les frais y sont cumulés sur ${COST_YEARS} ans : frais d'achat, frais fixes, droits de garde et frais annuels, pour le versement en actions du plan, avec des placements à ${HYPOTHESES.mid} % par an. Sans versement prévu, le calcul prend 100 € par mois et le dit.
-- Plateforme : deux questions, « Ouvrir un compte dans une autre banque te convient ? » et « Tu veux que l’achat se fasse tout seul chaque mois ? ». Celles qui ne conviennent pas sont écartées, avec la raison. « La moins chère avec tes réponses » est un calcul de frais, pas un avis sur le service. À quelques euros près, elles sont à égalité.
+- Plateforme : deux questions, « Ouvrir un compte dans une autre banque te convient ? » et « Tu veux que l’achat se fasse tout seul chaque mois ? ». Celles qui ne conviennent pas sont écartées, avec la raison. « La moins chère avec tes réponses » est un calcul de frais, pas un avis sur le service. À quelques euros près, elles sont à égalité. « À savoir avant de choisir » donne ce que les frais ne disent pas, pour Trade Republic.
 - Changer de plateforme après l'ouverture passe par un transfert, plafonné à 150 €, qui garde la date du PEA.
 - « J’ai un LEP » et « J’ai un PEA » ajoutent ce compte et font avancer le parcours. « Noter un achat » enregistre un achat passé chez la plateforme : MTM prépare la date, le nombre de parts au dernier cours connu, les frais et le versement, et la personne corrige d'après l'avis d'opéré. « Noter autre chose » ouvre le formulaire complet.
 - Papiers, ouverture et achat programmé : les démarches relevées sur le site de la plateforme choisie, avec leur source.
@@ -161,6 +163,11 @@ export const describeSite = (facts: Fact[], comparison: Comparison | null, read:
     "",
     "COMPARATIF DES FONDS MONDE (triés par frais)",
     ...fundRows(comparison).map((f) => `- ${f.name}, ${f.isin}, indice ${f.index}, ${n(f.fee)} % de frais par an${f.size === null ? "" : `, ${n(f.size)} millions d'euros`}.${(f.deals ?? []).map((d) => ` Chez ${PLATFORM_NAMES[d.platform]}, ${n(d.perOrder)} € de frais pour un achat de 500 €, dès ${n(d.min)} €.`).join("")} Lu le ${f.readOn}.`),
+    "",
+    ...describeCash(comparison, facts, currentRules(facts)),
+    "",
+    "CE QUE LES FRAIS NE DISENT PAS",
+    ...Object.entries(PLATFORM_NOTES).map(([id, note]) => `- ${PLATFORM_NAMES[id as PlatformId]} : ${note.points.join(" ")} Lu le ${note.readOn}.`),
     "",
     "DÉMARCHES CHEZ CHAQUE PLATEFORME",
     ...procedures(read).map(steps),

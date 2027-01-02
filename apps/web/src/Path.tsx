@@ -263,7 +263,7 @@ function Detail({ id, view, store, banks, choices }: { id: GestureId; view: Plan
       return (
         <section className="ahead-of">
           <h2>Dans quel ordre les remplir</h2>
-          <LadderList ladder={savingsLadder(view.plan, view.reserves, view.rules)} />
+          <LadderList ladder={savingsLadder(view.plan, view.reserves, view.rules)} advice={store.advice} />
         </section>
       );
     case "objectif":

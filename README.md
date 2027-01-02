@@ -34,6 +34,7 @@ npm run dev:web   # http://localhost:5173, rechargement à chaud
 - **Rendez-vous du mois et cap** (`packages/core/src/monthly.ts`, `apps/web/src/Rhythm.tsx`) : `monthCard` suit les deux parts du versement mensuel, `yearReview` fait le bilan au premier anniversaire puis chaque année, `fallOf` repère une baisse de 10 % sous le plus haut d'un an. La phrase écrite par la personne pour ce jour-là (`fall`) ne part jamais chez Claude.
 - **Démarches** (`packages/core/src/procedures.ts`) : papiers, ouverture, achat programmé et relevés, par plateforme. Relevées à la main, puis chaque mois par Claude, pour toutes les plateformes : le choix de la personne n'est pas transmis.
 - **Ordre des livrets** (`packages/core/src/savings.ts`) : `savingsLadder` range la réserve du livret garanti le mieux payé au suivant, dans la limite des plafonds relevés.
+- **Comptes rémunérés** (`packages/core/src/cash.ts`) : `compareCash` met Trade Republic et Revolut à côté des livrets, sur la même somme et impôt déduit. `betterCash` ne signale qu'une offre entièrement garantie, au-delà de 20 € de gain par an, et se tait si la BCE a changé son taux depuis le relevé. Taux lus avec les comparatifs, sinon ceux de `BY_HAND`. `PLATFORM_NOTES` garde ce que les frais ne disent pas, relu à la main.
 - **Sentier** (`Trail.tsx`) : l'appareil retient les étapes déjà vues comme franchies ; une nouvelle étape franchie remplit son point une seule fois, sauf si le système demande moins de mouvement.
 - **Raccourcis de l'icône** : déclarés dans le manifeste (`vite.config.ts`).
 
@@ -121,6 +122,6 @@ Les cours de clôture viennent d'[EODHD](https://eodhd.com/financial-apis/api-fo
 
 ## Chiffres à relire
 
-Les taux du Livret A, du LEP et de la BCE sont relevés chaque jour à la source (`apps/worker/src/rates.ts`). `RULES` (`packages/core/src/rules.ts`) ne sert que si ce relevé manque. Restent à relire à la main, une fois par an : la composition du CAC 40 (`packages/core/src/market.ts`) et les tarifs de secours (`apps/web/src/Platforms.tsx`).
+Les taux du Livret A, du LEP et de la BCE sont relevés chaque jour à la source (`apps/worker/src/rates.ts`). `RULES` (`packages/core/src/rules.ts`) ne sert que si ce relevé manque. Restent à relire à la main, une fois par an : la composition du CAC 40 (`packages/core/src/market.ts`) et les tarifs et les taux de secours (`BY_HAND` dans `comparison.ts` et `cash.ts`), avec les points à savoir de `PLATFORM_NOTES`.
 
 Pour essayer le passage planifié en local : `npx wrangler dev --test-scheduled` dans `apps/worker`, puis `curl "http://localhost:8787/cdn-cgi/handler/scheduled"`.

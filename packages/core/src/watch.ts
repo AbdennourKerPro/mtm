@@ -4,6 +4,8 @@ import { type News, recentChanges, weekOf } from "./advice.ts";
 import { BANK_DEVICE, type BankConnection } from "./bank.ts";
 import { activeOperations, type LedgerEvent } from "./events.ts";
 import { cycleStart, type FlowView, investedStreak, monthlyGesture, type MonthReview, pendingTransfers, savedSince } from "./flows.ts";
+import { betterCash } from "./cash.ts";
+import { type Comparison, PLATFORM_NAMES } from "./comparison.ts";
 import { idleCash } from "./indicators.ts";
 import type { Journey } from "./journey.ts";
 import { KEY_REFUSED, REFERENCE, securityName } from "./market.ts";
@@ -13,6 +15,7 @@ import { isAside, type Plan, type Profile, type StepId } from "./plan.ts";
 import { type Account, computePortfolio, inEuros, isReserve, isSavings, type Portfolio, sumTotals } from "./portfolio.ts";
 import { addMonths, BAD_YEAR, splitOf } from "./projection.ts";
 import { daysBetween, type Fact, FACTS, type FactId, type Rules } from "./rules.ts";
+import { savingsLadder } from "./savings.ts";
 import { reservesOf } from "./situation.ts";
 import { fiveYears, isManual, statementDue, unknownTransfer, type Values, valueDue, waitingTransfer } from "./tracking.ts";
 
@@ -20,7 +23,7 @@ import { fiveYears, isManual, statementDue, unknownTransfer, type Values, valueD
  * Ce que MTM remarque tout seul. Tout est calculé et rédigé ici, sans Claude :
  * un signal est un fait daté, avec une clé stable. Le même fait donne toujours la même clé.
  */
-export type SignalKind = "etape" | "reserve" | "taux" | "dort" | "conseils" | "accord" | "muette" | "pointage" | "lecon" | "paie" | "geste" | "retard" | "profil" | "regulier" | "frais" | "creux" | "virement" | "bilan" | "versement" | "oubli" | "ecart" | "pea" | "plafond" | "lep" | "date" | "ordre" | "cloture" | "caduc" | "niveau" | "cours" | "achat" | "destination" | "releve" | "valeur" | "mois" | "annee" | "baisse" | "reprise";
+export type SignalKind = "etape" | "reserve" | "taux" | "dort" | "conseils" | "accord" | "muette" | "pointage" | "lecon" | "paie" | "geste" | "retard" | "profil" | "regulier" | "frais" | "creux" | "virement" | "bilan" | "versement" | "oubli" | "ecart" | "pea" | "plafond" | "lep" | "date" | "ordre" | "cloture" | "caduc" | "niveau" | "cours" | "achat" | "destination" | "releve" | "valeur" | "mois" | "annee" | "baisse" | "reprise" | "offre";
 /** `action` : un geste est utile. `urgent` : MTM ne peut plus travailler sans ce geste. */
 export type Urgency = "info" | "action" | "urgent";
 export interface Signal {
@@ -51,6 +54,8 @@ export interface Watched {
   facts: Fact[];
   /** Nouveautés et dates publiques de la semaine. */
   news: News[];
+  /** Tarifs et taux relevés chez les plateformes. */
+  comparison: Comparison | null;
   /** Jour de rédaction des derniers conseils. */
   advisedOn: string | null;
   /** Ils contiennent un bilan des ordres fictifs. */
@@ -212,6 +217,13 @@ function watchDates(s: Watched, portfolio: Portfolio, add: Add) {
   for (const n of s.news) {
     const left = n.day ? daysBetween(s.today, n.day) : -1;
     if (left >= 0 && left <= WATCH.newsDays) add("date", `${n.day}:${n.source}`, "info", { title: n.title, summary: n.summary, on: n.day!, source: n.source, readOn: n.readOn });
+  }
+
+  const better = s.plan && betterCash(savingsLadder(s.plan, reservesOf(s.accounts, portfolio), s.rules), s.comparison, s.facts);
+  if (better) {
+    const { offer, envelope, rate } = better;
+    const net = Math.round(100 * better.net) / 100;
+    add("offre", `${offer.id}:${net}:${envelope}:${rate}`, "info", { name: PLATFORM_NAMES[offer.id], envelope, rate, net, yearly: Math.round(better.yearly), source: offer.source, readOn: offer.readOn });
   }
 
   const split = s.plan && splitOf(s.plan, reservesOf(s.accounts, portfolio));
@@ -528,6 +540,13 @@ export function renderSignal({ kind, data: d }: Pick<Signal, "kind" | "data">, {
             link: "/comptes",
             label: "Voir mes comptes",
           };
+    case "offre":
+      return {
+        title: `${d.name} rapporte plus que ton ${d.envelope}, impôt déduit`,
+        text: `${number(d.net)} % par an contre ${number(d.rate)} %${amounts ? `, soit environ ${euros(d.yearly)} de plus par an sur ce que tu y as` : ""}. L’offre est garantie jusqu’à 100 000 €, mais son taux peut baisser à tout moment.`,
+        link: "/long-terme/geste/ranger",
+        label: "Comparer",
+      };
     case "reprise":
       return { title: `Une étape revient : ${STEP_NAMES[d.step as StepId]}`, text: "Tu l’avais mise de côté jusqu’à maintenant, et elle reprend sa place dans ton parcours. Toujours pas possible ? Tu peux la remettre de côté.", link: "/long-terme", label: "Voir l’étape" };
     case "lep":
@@ -626,7 +645,7 @@ export const SIGNAL_GROUPS = {
   banques: { name: "Connexions bancaires", hint: "Accord qui se termine, banque qui ne répond plus", kinds: ["accord", "muette"] },
   mouvements: { name: "Vie de tes comptes", hint: "Paiement régulier nouveau, frais, solde trop bas, paie en retard", kinds: ["creux", "retard", "regulier", "frais"] },
   plan: { name: "Étapes franchies", hint: "Geste du mois fait, réserve qui avance, étape terminée, répartition, bilan de l’année, baisse de ton fonds", kinds: ["etape", "reserve", "geste", "ecart", "annee", "baisse"] },
-  taux: { name: "Taux, plafonds et dates", hint: "Taux qui change, livret presque plein, date qui approche", kinds: ["taux", "plafond", "pea", "date"] },
+  taux: { name: "Taux, plafonds et dates", hint: "Taux qui change, livret presque plein, compte garanti mieux payé, date qui approche", kinds: ["taux", "plafond", "offre", "pea", "date"] },
   conseils: { name: "Conseils et bilans", hint: "Quand Claude a rédigé ta semaine ou ton mois", kinds: ["conseils", "bilan"] },
   simulation: { name: "Simulation", hint: "Ordre fictif passé ou expiré, cours de sortie touché, condition remplie, cours non lus", kinds: ["ordre", "cloture", "caduc", "niveau", "cours"] },
   lecons: { name: "Leçons", hint: "Un rappel par semaine, trois au plus", kinds: ["lecon"] },

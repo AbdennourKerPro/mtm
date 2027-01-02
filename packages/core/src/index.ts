@@ -9,6 +9,7 @@ export * from "./path.ts";
 export * from "./advice.ts";
 export * from "./active.ts";
 export * from "./comparison.ts";
+export * from "./cash.ts";
 export * from "./course.ts";
 export * from "./courses.ts";
 export * from "./library.ts";

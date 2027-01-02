@@ -1656,7 +1656,11 @@ dialog form + form {
   font-size: 0.875rem;
   text-align: left;
 }
-.facts :is(th, td) {
+.facts + dl {
+  margin-top: 1rem;
+}
+.facts :is(th, td),
+.facts thead th:not(:first-child) {
   padding: 0.5rem 0.75rem 0.5rem 0;
   border-top: 1px solid var(--trait);
   font-size: 0.9375rem;
@@ -2014,7 +2018,8 @@ textarea {
 
 /* Ordinateur : ce qu'on lit à gauche, ce qu'on consulte à droite. */
 @media (min-width: 70rem) {
-  .month li {
+  /* Seulement dans l'historique : les paiements d'un mois restent sur deux colonnes. */
+  .month li:not(.moves li) {
     grid-template: "when what where amount cancel" / 10rem 1fr 10rem 8rem auto;
     align-items: center;
   }

@@ -85,7 +85,7 @@ describe("bilan de l'année", () => {
 describe("tenir le cap", () => {
   const state = (today: string, events: LedgerEvent[], more: Partial<Watched> = {}): Watched => {
     const i = input(today, events);
-    return { today, accounts, events: i.events, profile, plan: i.plan, rules: RULES, facts: [], news: [], advisedOn: null, tradesReviewed: false, banks: [], progress: null, progressOn: null, trades: [], journey: null, market: { closes: {}, error: null }, flows: null, review: null, choices, values: {}, ...more };
+    return { today, accounts, events: i.events, profile, plan: i.plan, rules: RULES, facts: [], news: [], comparison: null, advisedOn: null, tradesReviewed: false, banks: [], progress: null, progressOn: null, trades: [], journey: null, market: { closes: {}, error: null }, flows: null, review: null, choices, values: {}, ...more };
   };
   const of = (kind: string, s: Watched) => watch(s).filter((x) => x.kind === kind);
   it("ne dit une baisse qu'au-delà de 10 %, et jamais pour une division du titre", () => {

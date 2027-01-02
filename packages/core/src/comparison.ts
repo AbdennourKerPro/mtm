@@ -1,3 +1,4 @@
+import type { CashRate } from "./cash.ts";
 import type { Way } from "./path.ts";
 import { HYPOTHESES } from "./projection.ts";
 
@@ -68,6 +69,8 @@ export interface WorldFund {
 export interface Comparison {
   platforms: PlatformFees[];
   funds: WorldFund[];
+  /** Taux des comptes rémunérés. Absent des relevés d'avant 2027, ou quand aucun n'a été trouvé. */
+  cash?: CashRate[];
 }
 
 /** Douze achats de 500 €, un par mois. */

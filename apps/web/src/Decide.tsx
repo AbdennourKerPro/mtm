@@ -9,6 +9,8 @@ import {
   LAST_DAY,
   type Plan,
   PLATFORM_NAMES,
+  PLATFORM_NOTES,
+  type PlatformId,
   rankFunds,
   rankPlatforms,
   SAMPLE,
@@ -99,6 +101,27 @@ function Question({ text, hint, value, no, answer }: { text: string; hint?: stri
   );
 }
 
+/** Ce que les frais ne disent pas de cette plateforme. */
+function Notes({ id }: { id: PlatformId }) {
+  const note = PLATFORM_NOTES[id];
+  if (!note) return null;
+  return (
+    <details>
+      <summary>À savoir avant de choisir</summary>
+      <ul className="rules">
+        {note.points.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+      {note.sources.map((url) => (
+        <p key={url}>
+          <Source url={url} readOn={note.readOn} />
+        </p>
+      ))}
+    </details>
+  );
+}
+
 const MINE = { actuelle: "Ta banque", future: "Ta future banque" } as const;
 
 export function PlatformChoice({ choices, comparison, opened, plan, banks, nextBank }: { choices: Choices; comparison: Comparison | null; opened: boolean; plan: Plan; banks: string[]; nextBank: string | null }) {
@@ -150,6 +173,7 @@ export function PlatformChoice({ choices, comparison, opened, plan, banks, nextB
             {row.account && !mine && <p>Demande d’y ouvrir aussi un compte bancaire.</p>}
             {row.account === undefined && !mine && choices.newBank === false && <p>MTM n’a pas trouvé si un compte bancaire y est obligatoire : vérifie avant d’ouvrir.</p>}
             <Source url={source} readOn={row.readOn} />
+            <Notes id={row.id} />
           </Option>
         ))}
       </ul>

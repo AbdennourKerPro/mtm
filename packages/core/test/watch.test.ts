@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asideSteps, type Account, type BankConnection, buildPlan, choosePush, computePortfolio, DEFAULT_NOTIFICATIONS, isQuiet, type LedgerEvent, notificationSettings, parseEvent, pathChoices, pressing, type Profile, renderSignal, reservesOf, RULES, type StoredSignal, watch, type Watched } from "../src/index.ts";
+import { asideSteps, type Account, type BankConnection, buildPlan, choosePush, computePortfolio, DEFAULT_NOTIFICATIONS, describeSignals, isQuiet, type LedgerEvent, notificationSettings, parseEvent, pathChoices, pressing, type Profile, renderSignal, reservesOf, RULES, type StoredSignal, watch, type Watched } from "../src/index.ts";
 
 const today = "2027-03-10";
 const profile: Profile = { income: 2400, expenses: 1500, steady: true, costlyDebt: false, horizon: "long", reaction: "attendre", taxIncome: 60_000, taxParts: 1 };
@@ -13,7 +13,7 @@ const state = (more: Partial<Watched> = {}): Watched => {
   const events = more.events ?? [balance("c", "1000"), balance("a", "1000")];
   const p = more.profile === undefined ? profile : more.profile;
   const plan = p && buildPlan(p, reservesOf(accounts, computePortfolio(events)), RULES, more.choices ? asideSteps(more.choices, more.today ?? today) : []);
-  return { today, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, flows: null, review: null, choices: null, values: {}, news: [], tradesReviewed: false, trades: [], journey: null, market: { closes: {}, error: null }, rules: RULES, ...more, accounts, events, profile: p, plan };
+  return { today, facts: [], advisedOn: null, banks: [], progress: null, progressOn: null, flows: null, review: null, choices: null, values: {}, news: [], comparison: null, tradesReviewed: false, trades: [], journey: null, market: { closes: {}, error: null }, rules: RULES, ...more, accounts, events, profile: p, plan };
 };
 const keys = (s: Watched, known?: Set<string>) => watch(s, known).map((x) => x.key);
 
@@ -43,6 +43,15 @@ describe("signaux", () => {
     expect(keys(state({ ...rich, accounts: [{ ...account("c", "Compte courant"), currency: "TRY" }, account("a", "Livret A")] })).filter((k) => k.startsWith("dort"))).toEqual([]);
     expect(keys(state({ ...rich, profile: { ...profile, costlyDebt: true } }))).toEqual([]);
     expect(keys(state({ events: [balance("c", "2700"), balance("a", "22950")] }))).toEqual(["etape:reserve", "plafond:a:22950:100"]);
+  });
+
+  it("signale une offre garantie qui dépasse un livret, sans la nommer à l'assistant", () => {
+    const cash = [{ id: "revolut" as const, tiers: [{ upTo: null, rate: 4 }], guaranteed: true, source: "https://www.revolut.com/x", readOn: today }];
+    const s = state({ events: [balance("a", "4000")], comparison: { platforms: [], funds: [], cash } });
+    const offer = watch(s).find((x) => x.kind === "offre")!;
+    expect(offer).toMatchObject({ key: "offre:revolut:2.74:Livret A:1.7", urgency: "info", data: { name: "Revolut", yearly: 42 } });
+    expect(describeSignals([{ ...offer, createdAt: today, readAt: null }], s.accounts).join("\n")).not.toContain("Revolut");
+    expect(keys({ ...s, comparison: null }).filter((k) => k.startsWith("offre"))).toEqual([]);
   });
 
   it("prévient avant la fin d'un accord, puis le jour venu", () => {

@@ -344,6 +344,21 @@ describe("comparatifs", () => {
     expect(comparison!.platforms).toEqual([{ ...lcl, at100: 0.5, auto: null, managed, readOn: "2026-12-28" }]);
     expect(comparison!.funds).toEqual([{ ...fund, size: 1851, reinvests: true, deals: [{ platform: "lcl", perOrder: 0, min: 100 }], readOn: "2026-12-28" }]);
   });
+  it("relève les taux permanents des comptes rémunérés, et écarte les offres de bienvenue", async () => {
+    const cash = { id: "revolut", tiers: [{ upTo: 500, rate: 2 }, { upTo: null, rate: 0.5 }], guaranteed: true, source: FEES };
+    const read = async (list: unknown, day: number) => {
+      claude.replyCompared = () => found({ platforms: [lcl], funds: [], cash: list });
+      await run(48 * day);
+      await run(48 * day + 1);
+      return (await bundle()).comparison!.cash;
+    };
+    const bad = [[{ upTo: null, rate: 5.25 }], [{ upTo: null, rate: 1 }, { upTo: 500, rate: 1 }], [{ upTo: 500, rate: 1 }, { upTo: 400, rate: 1 }], []].map((tiers) => ({ ...cash, tiers }));
+    expect(await read([...bad, { ...cash, id: "lcl" }, { ...cash, source: FUND }], 0)).toBeUndefined();
+    expect(await read([cash, { ...cash, id: "trade-republic", tiers: [{ upTo: null, rate: 2.5 }], guaranteed: null }], 30)).toEqual([
+      { ...cash, readOn: "2027-01-27" },
+      { id: "trade-republic", tiers: [{ upTo: null, rate: 2.5 }], guaranteed: false, source: FEES, readOn: "2027-01-27" },
+    ]);
+  });
   it("s'arrête après trois échecs, une semaine", async () => {
     for (let n = 0; n < 12; n++) await run(n);
     expect(claude.compared).toHaveLength(3);
